@@ -33,7 +33,8 @@ import {
   FileText,
   Activity,
   PlusCircle,
-  Download
+  Download,
+  Network
 } from 'lucide-react';
 import {
   MARKMAP_EPITEMIC_TOPOLOGY,
@@ -66,6 +67,40 @@ import {
   type BundledVisualEdge,
   type ScreenRect
 } from '../utils/graphSpatialEngine';
+import {
+  ACTIVE_CLUSTER_DIMENSIONS,
+  ALL_CLUSTER_DIMENSIONS,
+  CLUSTER_NODE_BUDGET,
+  createClusterTransitionController,
+  DEFAULT_TRANSITION_DURATION_MS,
+  type ActiveClusterDimension,
+  type ClusterTransitionController,
+  type ClusterTransitionSnapshot,
+  type EpistemicClusterEnvelope,
+  type LayoutMode
+} from '../utils/epistemicClusterEngine';
+import {
+  adaptKgPayloadToCanvasGraph,
+  fetchKgGraph,
+  ingestKgMarkdownFile,
+  KG_NODE_TYPE_PALETTE,
+  type AdaptedCanvasGraph
+} from '../services/kgApi';
+import {
+  projectKgCanvasGraph,
+  type GhostGapArc,
+  type NodeSizeMetric
+} from '../utils/kgCanvasLayout';
+import {
+  EvidenceInsightsPanel,
+  type RightPanelTab
+} from './EvidenceInsightsPanel';
+import type {
+  KgDiscourseEdgeRecord,
+  KgEdgeRecord,
+  KgGraphPayload,
+  KgNodeRecord
+} from '../../shared/kgTypes';
 
 /**
  * Universal cross-platform fallback for CanvasRenderingContext2D.roundRect
@@ -219,7 +254,50 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   // Tracks manually expanded Document and Section Hubs
   const [expandedClusterIds, setExpandedClusterIds] = useState<Set<string>>(new Set());
 
-  // Ingested Graph State
+  // Unified Layout & Clustering Configuration State (single source of truth)
+  const [layoutPanelExpanded, setLayoutPanelExpanded] = useState<boolean>(true);
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>('standard');
+  const [clusterDimension, setClusterDimension] = useState<ActiveClusterDimension>('part');
+  const [clusterGravity, setClusterGravity] = useState<number>(0.55);
+  const [nodeSpacing, setNodeSpacing] = useState<number>(10);
+  const [smoothTransitions, setSmoothTransitions] = useState<boolean>(true);
+  const [showClusterHulls, setShowClusterHulls] = useState<boolean>(true);
+  const [focusedClusterId, setFocusedClusterId] = useState<string | null>(null);
+  const [clusterLegendItems, setClusterLegendItems] = useState<EpistemicClusterEnvelope[]>([]);
+  const [settledNodesState, setSettledNodesState] = useState<PositionedVisualNode[] | null>(null);
+
+  // Live SQLite v1.0.0 Knowledge Graph State (Primary Source of Truth) + Demo Baseline Toggle
+  const [corpusSourceMode, setCorpusSourceMode] = useState<'sqlite' | 'demo'>('sqlite');
+  const [kgPayload, setKgPayload] = useState<KgGraphPayload | null>(null);
+  const [kgLoading, setKgLoading] = useState<boolean>(true);
+  const [kgError, setKgError] = useState<string | null>(null);
+  const [kgReloadTick, setKgReloadTick] = useState<number>(0);
+
+  // Toggleable Corpus & Reading Layers
+  const [includeWikiVault, setIncludeWikiVault] = useState<boolean>(false);
+  const [includeLayerB, setIncludeLayerB] = useState<boolean>(false);
+  const [includeQuotes, setIncludeQuotes] = useState<boolean>(false);
+  const [showGhostGaps, setShowGhostGaps] = useState<boolean>(false);
+  const [showIsolatedNodes, setShowIsolatedNodes] = useState<boolean>(true);
+  const [nodeSizeMetric, setNodeSizeMetric] = useState<NodeSizeMetric>('degree');
+  const [expandedCommunityIds, setExpandedCommunityIds] = useState<Set<number>>(new Set());
+  const [legendOpen, setLegendOpen] = useState<boolean>(true);
+  const [quickUploadStatus, setQuickUploadStatus] = useState<string | null>(null);
+  const quickFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Right Evidence / Structural Insights / Audit Ledger Drawer State
+  const [evidencePanelOpen, setEvidencePanelOpen] = useState<boolean>(false);
+  const [evidencePanelTab, setEvidencePanelTab] = useState<RightPanelTab>('inspect');
+  const [selectedKgNode, setSelectedKgNode] = useState<KgNodeRecord | null>(null);
+  const [selectedKgEdge, setSelectedKgEdge] = useState<KgEdgeRecord | null>(null);
+  const [selectedDiscourseEdge, setSelectedDiscourseEdge] = useState<KgDiscourseEdgeRecord | null>(null);
+
+  const selectedKgEdgeRef = useRef<KgEdgeRecord | null>(null);
+  selectedKgEdgeRef.current = selectedKgEdge;
+  const selectedDiscourseEdgeRef = useRef<KgDiscourseEdgeRecord | null>(null);
+  selectedDiscourseEdgeRef.current = selectedDiscourseEdge;
+
+  // Ingested Graph State (Demo / Legacy IndexedDB)
   const [ingestedGraph, setIngestedGraph] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] }>(() =>
     GraphStorage.getIngestedGraphSync()
   );
@@ -233,6 +311,72 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     GraphStorage.hydrateCache().then(() => {
       setIngestedGraph(GraphStorage.getIngestedGraphSync());
     });
+  }, []);
+
+  const hasFittedInitialKgRef = useRef<boolean>(false);
+
+  // Fetch live SQLite corpus graph from /api/kg/graph on boot & whenever layers toggle
+  useEffect(() => {
+    if (corpusSourceMode !== 'sqlite') return;
+    const controller = new AbortController();
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    setKgLoading(true);
+    setKgError(null);
+
+    const loadGraph = (attempt: number) => {
+      fetchKgGraph({
+        includeWikiVault,
+        includeLayerB,
+        includeQuotes,
+        signal: controller.signal
+      })
+        .then((payload) => {
+          if (controller.signal.aborted) return;
+          setKgPayload(payload);
+          setKgError(null);
+          setKgLoading(false);
+        })
+        .catch((err) => {
+          if (controller.signal.aborted || err?.name === 'AbortError') return;
+          if (attempt < 1) {
+            retryTimer = setTimeout(() => {
+              if (!controller.signal.aborted) loadGraph(attempt + 1);
+            }, 800);
+            return;
+          }
+          setKgError(err?.message || 'Failed to load SQLite corpus');
+          setKgLoading(false);
+        });
+    };
+
+    loadGraph(0);
+
+    return () => {
+      controller.abort();
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [corpusSourceMode, includeWikiVault, includeLayerB, includeQuotes, kgReloadTick]);
+
+  const handleQuickMarkmapFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    setQuickUploadStatus(`Ingesting ${file.name}…`);
+    try {
+      const contentText = await file.text();
+      const res = await ingestKgMarkdownFile({
+        filename: file.name,
+        contentText,
+        mediaType: 'text/markdown+markmap'
+      });
+      setQuickUploadStatus(
+        `${res.already_ingested ? 'Already registered' : 'Ingested'}: ${res.nodes_count} nodes, ${res.quotes_count} quotes`
+      );
+      setCorpusSourceMode('sqlite');
+      setKgReloadTick((t) => t + 1);
+    } catch (err: any) {
+      setQuickUploadStatus(`Error: ${err?.message || 'Upload failed'}`);
+    }
   }, []);
 
   const handleIngestionComplete = useCallback(async (_items?: IngestionBatchItem[]) => {
@@ -251,6 +395,11 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       onConfirm: async () => {
         setConfirmModalConfig((prev) => ({ ...prev, isOpen: false }));
         await GraphStorage.clearIngestedGraph();
+        transitionControllerRef.current?.reset();
+        transitionStartMsRef.current = null;
+        lastTransitionFrameMsRef.current = null;
+        setSettledNodesState(null);
+        setClusterLegendItems([]);
         setIngestedGraph(GraphStorage.getIngestedGraphSync());
         setSelectedNode(null);
         setDrawerOpen(false);
@@ -390,8 +539,68 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     return getLoDTier(viewport.scale);
   }, [viewport.scale]);
 
-  // 2. Active ViewGraph Projection via Pure Spatial Engine
+  // 2. Active ViewGraph Projection (Live SQLite Corpus vs. Demo 50-Node Baseline)
+  const adaptedKgGraph: AdaptedCanvasGraph | null = useMemo(() => {
+    if (corpusSourceMode !== 'sqlite' || !kgPayload) return null;
+    return adaptKgPayloadToCanvasGraph(kgPayload, {
+      showIsolatedNodes,
+      includeLayerB,
+      expandedCommunityIds,
+      nodeBudget: CLUSTER_NODE_BUDGET
+    });
+  }, [corpusSourceMode, kgPayload, showIsolatedNodes, includeLayerB, expandedCommunityIds]);
+
+  const kgNodeByIdRef = useRef<Map<string, KgNodeRecord>>(new Map());
+  const kgEdgeByIdRef = useRef<Map<string, KgEdgeRecord>>(new Map());
+  const kgDiscourseByIdRef = useRef<Map<string, KgDiscourseEdgeRecord>>(new Map());
+  kgNodeByIdRef.current = adaptedKgGraph?.kgNodeById ?? new Map();
+  kgEdgeByIdRef.current = adaptedKgGraph?.kgEdgeById ?? new Map();
+  kgDiscourseByIdRef.current = adaptedKgGraph?.kgDiscourseById ?? new Map();
+
+  const projectedKg = useMemo(() => {
+    if (!adaptedKgGraph) return null;
+    return projectKgCanvasGraph({
+      adapted: adaptedKgGraph,
+      densityMode,
+      lodTier: currentLoDTier,
+      searchQuery,
+      selectedNodeId: selectedNode?.id || null,
+      hoveredNodeId,
+      nodeSizeMetric,
+      showGhostGaps,
+      insights: kgPayload?.insights ?? null,
+      layoutOptions
+    });
+  }, [
+    adaptedKgGraph,
+    densityMode,
+    currentLoDTier,
+    searchQuery,
+    selectedNode?.id,
+    hoveredNodeId,
+    nodeSizeMetric,
+    showGhostGaps,
+    kgPayload?.insights,
+    layoutOptions
+  ]);
+
+  const ghostGapsRef = useRef<GhostGapArc[]>([]);
+  ghostGapsRef.current = projectedKg?.ghostGaps ?? [];
+
   const viewGraph = useMemo(() => {
+    if (corpusSourceMode === 'sqlite') {
+      if (projectedKg) {
+        return {
+          positionedNodes: projectedKg.positionedNodes,
+          bundledEdges: projectedKg.bundledEdges
+        };
+      }
+      // Never silently fall back to the 50-node Demo fixture while SQLite corpus is loading
+      return {
+        positionedNodes: [] as PositionedVisualNode[],
+        bundledEdges: [] as BundledVisualEdge[]
+      };
+    }
     return projectViewGraph({
       treeData,
       ingestedGraph,
@@ -404,6 +613,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       layoutOptions
     });
   }, [
+    corpusSourceMode,
+    projectedKg,
     treeData,
     ingestedGraph,
     densityMode,
@@ -415,9 +626,155 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     layoutOptions
   ]);
 
-  const layoutTree = viewGraph.positionedNodes;
-  const layoutTreeRef = useRef(layoutTree);
-  layoutTreeRef.current = layoutTree;
+  // 3. Ref-Driven Smooth D3 Force Transition Engine (Single bound stateRef, 200ms budget)
+  const transitionControllerRef = useRef<ClusterTransitionController | null>(null);
+  if (!transitionControllerRef.current) {
+    transitionControllerRef.current = createClusterTransitionController();
+  }
+  const transitionStateRef = useRef<ClusterTransitionSnapshot>(
+    transitionControllerRef.current.stateRef.current
+  );
+  const hasInitializedTransitionRef = useRef<boolean>(false);
+  const transitionStartMsRef = useRef<number | null>(null);
+  const lastTransitionFrameMsRef = useRef<number | null>(null);
+
+  const clusterGravityRef = useRef<number>(clusterGravity);
+  clusterGravityRef.current = clusterGravity;
+
+  const nodeSpacingRef = useRef<number>(nodeSpacing);
+  nodeSpacingRef.current = nodeSpacing;
+
+  const layoutOptionsRef = useRef<LayoutPhysicsOptions>(layoutOptions);
+  layoutOptionsRef.current = layoutOptions;
+
+  const layoutTree = settledNodesState ?? viewGraph.positionedNodes;
+
+  const showClusterHullsRef = useRef<boolean>(showClusterHulls);
+  showClusterHullsRef.current = showClusterHulls;
+
+  const focusedClusterIdRef = useRef<string | null>(focusedClusterId);
+  focusedClusterIdRef.current = focusedClusterId;
+
+  // Bind transitionStateRef directly to the controller's in-place stateRef; reset cleanly on unmount
+  useEffect(() => {
+    const controller = transitionControllerRef.current;
+    if (!controller) return;
+    const unbind = controller.bindStateRef(transitionStateRef);
+    return () => {
+      unbind();
+      transitionStartMsRef.current = null;
+      lastTransitionFrameMsRef.current = null;
+      controller.reset();
+    };
+  }, []);
+
+  // Discrete settlement callback (invoked at most once per transition when settled within 200ms)
+  const onTransitionSettledRef = useRef<
+    ((nodes: PositionedVisualNode[], clusters: EpistemicClusterEnvelope[]) => void) | null
+  >(null);
+  onTransitionSettledRef.current = (nodes, clusters) => {
+    setSettledNodesState(nodes);
+    setClusterLegendItems(clusters);
+  };
+
+  // Start / reconcile force-directed layout transition on structural graph or mode updates
+  useEffect(() => {
+    const controller = transitionControllerRef.current;
+    if (!controller) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const isInitialStandardMount =
+      !hasInitializedTransitionRef.current && layoutMode === 'standard';
+    hasInitializedTransitionRef.current = true;
+
+    transitionStartMsRef.current = null;
+    lastTransitionFrameMsRef.current = null;
+
+    const snapshot = controller.startTransition({
+      mode: layoutMode,
+      dimension: clusterDimension,
+      sourceNodes: viewGraph.positionedNodes,
+      sourceEdges: viewGraph.bundledEdges,
+      clusterGravity: clusterGravityRef.current,
+      nodeSpacing: nodeSpacingRef.current,
+      layoutOptions,
+      maxDurationMs: DEFAULT_TRANSITION_DURATION_MS,
+      instant: isInitialStandardMount || !smoothTransitions || prefersReducedMotion
+    });
+
+    setClusterLegendItems(snapshot.clusters);
+    if (!snapshot.running) {
+      setSettledNodesState(snapshot.positionedNodes);
+    }
+  }, [
+    viewGraph,
+    layoutMode,
+    clusterDimension,
+    smoothTransitions,
+    layoutOptions
+  ]);
+
+  const prevForceSlidersRef = useRef<{ clusterGravity: number; nodeSpacing: number }>({
+    clusterGravity,
+    nodeSpacing
+  });
+
+  // Synchronize gravity & spacing sliders in-place without tearing down node identity
+  useEffect(() => {
+    const prev = prevForceSlidersRef.current;
+    const slidersChanged =
+      prev.clusterGravity !== clusterGravity || prev.nodeSpacing !== nodeSpacing;
+    prevForceSlidersRef.current = { clusterGravity, nodeSpacing };
+    if (!slidersChanged) return;
+
+    const controller = transitionControllerRef.current;
+    if (!controller || !hasInitializedTransitionRef.current || layoutMode !== 'clustered') return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!smoothTransitions || prefersReducedMotion) {
+      const snap = controller.startTransition({
+        mode: 'clustered',
+        dimension: clusterDimension,
+        sourceNodes: viewGraph.positionedNodes,
+        sourceEdges: viewGraph.bundledEdges,
+        clusterGravity,
+        nodeSpacing,
+        layoutOptions: layoutOptionsRef.current,
+        maxDurationMs: DEFAULT_TRANSITION_DURATION_MS,
+        instant: true
+      });
+      setClusterLegendItems(snap.clusters);
+      setSettledNodesState(snap.positionedNodes);
+      return;
+    }
+
+    transitionStartMsRef.current = null;
+    lastTransitionFrameMsRef.current = null;
+    controller.syncForceParameters({
+      clusterGravity,
+      nodeSpacing,
+      forceMult: layoutOptionsRef.current.forceStrength,
+      maxDurationMs: DEFAULT_TRANSITION_DURATION_MS
+    });
+  }, [clusterGravity, nodeSpacing, layoutMode, clusterDimension, smoothTransitions, viewGraph]);
+
+  // Clear focused cluster if mode resets or focused category no longer exists
+  useEffect(() => {
+    if (
+      layoutMode === 'standard' ||
+      (focusedClusterId && !clusterLegendItems.some((c) => c.id === focusedClusterId))
+    ) {
+      setFocusedClusterId(null);
+    }
+  }, [layoutMode, clusterDimension, clusterLegendItems, focusedClusterId]);
 
   // Matching nodes for instant search highlight & auto-pan
   const matchingNodes = useMemo(() => {
@@ -426,10 +783,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   }, [layoutTree, searchQuery]);
 
   const searchMatchCount = matchingNodes.length;
-
   const bundledEdges = viewGraph.bundledEdges;
-  const bundledEdgesRef = useRef(bundledEdges);
-  bundledEdgesRef.current = bundledEdges;
 
   // Lookup map for fast node retrieval by ID across the entire topology
   const allNodesMap = useMemo(() => {
@@ -463,12 +817,28 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         processingMode: n.processingMode,
         confidenceStatus: n.confidenceStatus,
         sourceSpans: n.sourceSpans,
-        sourceFile: n.sourceFile
+        sourceFile: n.sourceFile,
+        isIngested: true,
+        documentId: n.documentId,
+        warrant: n.warrant,
+        epistemicStatus: n.epistemicStatus,
+        type: n.type,
+        color: n.color,
+        glowColor: n.glowColor,
+        voidWeight: n.voidWeight,
+        resonanceWeight: n.resonanceWeight,
+        evidenceDensity: n.evidenceDensity
       });
     });
 
     return map;
   }, [treeData, ingestedGraph.nodes, customRenames]);
+
+  // Read-only memoized ingested document records for node-scoped analytics
+  const ingestedDocuments = useMemo(
+    () => GraphStorage.getSnapshot().documents,
+    [ingestedGraph.nodes.length, ingestedGraph.edges.length]
+  );
 
   // Toggle expansion of an individual Document or Section Hub
   const handleToggleClusterExpansion = useCallback((clusterId: string) => {
@@ -485,7 +855,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
   // Center camera smoothly on any selected topology node
   const handleCenterNode = useCallback((node: EpistemicTopologyNode) => {
-    const pos = layoutTreeRef.current.find((n) => n.id === node.id);
+    const pos = transitionStateRef.current.positionedNodes.find((n) => n.id === node.id);
     if (!pos) return;
     const dim = canvasDimensionsRef.current;
     const drawerOffset = window.innerWidth >= 640 ? 180 : 0;
@@ -516,7 +886,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       const worldCoords = getViewportCenterWorldCoords(
         dim,
         { x: vp.x, y: vp.y, k: vp.scale },
-        layoutTreeRef.current
+        transitionStateRef.current.positionedNodes
       );
 
       const newId = `node_custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -671,7 +1041,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       if (target) {
         setSelectedNode(target);
         setDrawerOpen(true);
-        const pos = layoutTreeRef.current.find((n) => n.id === nodeId);
+        const pos = transitionStateRef.current.positionedNodes.find((n) => n.id === nodeId);
         if (pos) {
           handleCenterNode(pos);
         }
@@ -724,7 +1094,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       const worldY = (canvasY - safeY) / safeScale;
 
       let hitId: string | null = null;
-      const currentNodes = layoutTreeRef.current;
+      const currentNodes = transitionStateRef.current.positionedNodes;
       for (let i = currentNodes.length - 1; i >= 0; i--) {
         const node = currentNodes[i];
         const hitRadius = Math.max(node.radius || 12, 16);
@@ -793,7 +1163,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
   const handleResetView = useCallback(() => {
     const canvas = canvasRef.current;
-    const nodes = layoutTreeRef.current;
+    const nodes = transitionStateRef.current.positionedNodes;
     if (!canvas || !nodes || nodes.length === 0) return;
     const dim = canvasDimensionsRef.current;
     const clientWidth = dim.width || (typeof window !== 'undefined' ? window.innerWidth : 1200);
@@ -953,7 +1323,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     const worldY = (canvasY - safeY) / safeScale;
 
     let found: PositionedVisualNode | null = null;
-    const currentNodes = layoutTreeRef.current;
+    const currentNodes = transitionStateRef.current.positionedNodes;
     for (let i = currentNodes.length - 1; i >= 0; i--) {
       const node = currentNodes[i];
       const hitRadius = Math.max(node.radius || 12, 18);
@@ -965,15 +1335,99 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     }
 
     if (found) {
+      // Community super-node click expands that community cleanly in SQLite mode (>1,500 cap)
+      const metaEntries = Array.isArray(found.metadata) ? found.metadata : [];
+      const isSuperComm = metaEntries.some((m) => m.label === 'isCommunitySuperNode' && m.value === true);
+      if (isSuperComm) {
+        const commEntry = metaEntries.find((m) => m.label === 'communityId');
+        const commId = Number(commEntry?.value);
+        if (Number.isInteger(commId)) {
+          setExpandedCommunityIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(commId)) next.delete(commId);
+            else next.add(commId);
+            return next;
+          });
+          return;
+        }
+      }
+
       if (found.isClusterHub && (found.childCount || 0) > 0) {
         handleToggleClusterExpansion(found.id);
       }
       setSelectedNode(found);
-      setDrawerOpen(true);
-    } else {
-      setDrawerOpen(false);
-      setSelectedNode(null);
+      setSelectedKgEdge(null);
+      setSelectedDiscourseEdge(null);
+
+      const kgMatch = kgNodeByIdRef.current.get(found.id) || null;
+      if (corpusSourceMode === 'sqlite' && kgMatch) {
+        setSelectedKgNode(kgMatch);
+        setEvidencePanelTab('inspect');
+        setEvidencePanelOpen(true);
+        setDrawerOpen(false);
+      } else {
+        setDrawerOpen(true);
+      }
+      return;
     }
+
+    // Edge click hit-testing (<= 2 clicks from Canvas to exact verified .md span & 400-char context)
+    if (corpusSourceMode === 'sqlite') {
+      const currentEdges = transitionStateRef.current.bundledEdges;
+      const thresholdWorld = Math.max(8, 10 / safeScale);
+      let hitEdge: BundledVisualEdge | null = null;
+      let bestDist = thresholdWorld;
+
+      for (let i = currentEdges.length - 1; i >= 0; i--) {
+        const edge = currentEdges[i];
+        if (
+          !Number.isFinite(edge.sourceX) ||
+          !Number.isFinite(edge.sourceY) ||
+          !Number.isFinite(edge.targetX) ||
+          !Number.isFinite(edge.targetY)
+        ) {
+          continue;
+        }
+        const midX = (edge.sourceX + edge.targetX) / 2;
+        const midY = (edge.sourceY + edge.targetY) / 2;
+        const dist = Math.hypot(edge.targetX - edge.sourceX, edge.targetY - edge.sourceY) || 1;
+        const curveAmp = edge.relationType === 'CO_OCCURRENCE' ? 62 : 32;
+        const ctrlX = midX - ((edge.targetY - edge.sourceY) / dist) * curveAmp;
+        const ctrlY = midY + ((edge.targetX - edge.sourceX) / dist) * curveAmp;
+
+        for (let step = 1; step <= 9; step++) {
+          const tt = step / 10;
+          const omt = 1 - tt;
+          const px = omt * omt * edge.sourceX + 2 * omt * tt * ctrlX + tt * tt * edge.targetX;
+          const py = omt * omt * edge.sourceY + 2 * omt * tt * ctrlY + tt * tt * edge.targetY;
+          const d = Math.hypot(px - worldX, py - worldY);
+          if (d < bestDist) {
+            bestDist = d;
+            hitEdge = edge;
+          }
+        }
+      }
+
+      if (hitEdge) {
+        const kgEdge = kgEdgeByIdRef.current.get(hitEdge.id) || null;
+        const discEdge = kgDiscourseByIdRef.current.get(hitEdge.id) || null;
+        if (kgEdge || discEdge) {
+          setSelectedKgEdge(kgEdge);
+          setSelectedDiscourseEdge(discEdge);
+          setSelectedKgNode(null);
+          setSelectedNode(null);
+          setDrawerOpen(false);
+          setEvidencePanelTab('inspect');
+          setEvidencePanelOpen(true);
+          return;
+        }
+      }
+    }
+
+    setDrawerOpen(false);
+    setSelectedNode(null);
+    setSelectedKgEdge(null);
+    setSelectedDiscourseEdge(null);
   };
 
   // Double-click center-to-node focus
@@ -991,7 +1445,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     const worldY = (canvasY - safeY) / safeScale;
 
     let found: PositionedVisualNode | null = null;
-    const currentNodes = layoutTreeRef.current;
+    const currentNodes = transitionStateRef.current.positionedNodes;
     for (let i = currentNodes.length - 1; i >= 0; i--) {
       const node = currentNodes[i];
       const hitRadius = Math.max(node.radius || 12, 18);
@@ -1007,7 +1461,17 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         handleToggleClusterExpansion(found.id);
       }
       setSelectedNode(found);
-      setDrawerOpen(true);
+      const kgMatch = kgNodeByIdRef.current.get(found.id) || null;
+      if (corpusSourceMode === 'sqlite' && kgMatch) {
+        setSelectedKgNode(kgMatch);
+        setSelectedKgEdge(null);
+        setSelectedDiscourseEdge(null);
+        setEvidencePanelTab('inspect');
+        setEvidencePanelOpen(true);
+        setDrawerOpen(false);
+      } else {
+        setDrawerOpen(true);
+      }
       const targetScale = Math.min(4.0, Math.max(1.35, vp.scale));
       const dim = canvasDimensionsRef.current;
       const drawerOffset = window.innerWidth >= 640 ? 180 : 0;
@@ -1023,7 +1487,27 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     handleResetView();
   }, [handleResetView]);
 
+  // Auto-fit viewport once when the live SQLite corpus finishes its initial load
+  useEffect(() => {
+    if (
+      corpusSourceMode === 'sqlite' &&
+      !hasFittedInitialKgRef.current &&
+      projectedKg &&
+      projectedKg.positionedNodes.length > 0
+    ) {
+      hasFittedInitialKgRef.current = true;
+      const raf = requestAnimationFrame(() => handleResetView());
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [corpusSourceMode, projectedKg, handleResetView]);
+
   const handleExpandAll = () => {
+    if (corpusSourceMode === 'sqlite' && kgPayload) {
+      setExpandedCommunityIds(
+        new Set(kgPayload.insights.communities.map((c) => c.community_id))
+      );
+      return;
+    }
     const toggle = (node: EpistemicTopologyNode): EpistemicTopologyNode => ({
       ...node,
       _collapsed: false,
@@ -1041,6 +1525,10 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   };
 
   const handleCollapseAll = () => {
+    if (corpusSourceMode === 'sqlite') {
+      setExpandedCommunityIds(new Set());
+      return;
+    }
     const toggle = (node: EpistemicTopologyNode, depth: number = 0): EpistemicTopologyNode => ({
       ...node,
       _collapsed: depth >= 1,
@@ -1100,9 +1588,39 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       timeRef.current += lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 1 / 60;
       lastFrame = now;
       const t = timeRef.current;
+
+      // Advance live D3 force transition using per-frame elapsedMs within the 200ms budget
+      const activeController = transitionControllerRef.current;
+      if (activeController && activeController.isRunning()) {
+        if (transitionStartMsRef.current === null) {
+          transitionStartMsRef.current = now;
+          lastTransitionFrameMsRef.current = now;
+        }
+        const dtMs = Math.max(1, now - (lastTransitionFrameMsRef.current ?? now));
+        lastTransitionFrameMsRef.current = now;
+        const elapsedMs = Math.max(0, now - transitionStartMsRef.current);
+        const liveState = transitionStateRef.current;
+        const budgetMs = liveState.durationBudgetMs || DEFAULT_TRANSITION_DURATION_MS;
+        const maxSubSteps = liveState.positionedNodes.length > CLUSTER_NODE_BUDGET ? 3 : 6;
+        const budgetTicks =
+          budgetMs > 0
+            ? Math.min(maxSubSteps, Math.max(1, Math.ceil((dtMs / budgetMs) * 48)))
+            : 1;
+
+        activeController.stepTick(budgetTicks, elapsedMs);
+        if (!activeController.isRunning()) {
+          transitionStartMsRef.current = null;
+          lastTransitionFrameMsRef.current = null;
+          onTransitionSettledRef.current?.(
+            transitionStateRef.current.positionedNodes,
+            transitionStateRef.current.clusters
+          );
+        }
+      }
+
       const vp = viewportRef.current;
-      const activeNodes = layoutTreeRef.current;
-      const activeEdges = bundledEdgesRef.current;
+      const activeNodes = transitionStateRef.current.positionedNodes;
+      const activeEdges = transitionStateRef.current.bundledEdges;
       const activeHoverId = hoveredNodeIdRef.current;
 
       const width = canvasDimensionsRef.current.width;
@@ -1218,6 +1736,93 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       }
       ctx.restore();
 
+      // 5B. Render Epistemic Metadata Cluster Envelopes (Convex Hulls & Centroid Headers with Smooth Fade)
+      const activeClusterEnvelopes = transitionStateRef.current.clusters;
+      const activeFocusedClusterId = focusedClusterIdRef.current;
+      const activeNodeClusterMap = transitionStateRef.current.nodeClusterMap;
+      const activeHullFade = transitionStateRef.current.hullAlpha;
+      const shouldDrawHulls =
+        showClusterHullsRef.current &&
+        activeClusterEnvelopes.length > 0 &&
+        activeHullFade > 0.01;
+
+      if (shouldDrawHulls) {
+        activeClusterEnvelopes.forEach((cluster) => {
+          const isClusterFocused =
+            !activeFocusedClusterId || activeFocusedClusterId === cluster.id;
+          const baseHullAlpha = activeFocusedClusterId ? (isClusterFocused ? 1.0 : 0.22) : 0.92;
+          const hullAlpha = baseHullAlpha * activeHullFade;
+
+          ctx.save();
+          ctx.globalAlpha = hullAlpha;
+
+          if (cluster.hull.length >= 3) {
+            const pts = cluster.hull;
+            ctx.beginPath();
+            const last = pts[pts.length - 1];
+            const first = pts[0];
+            ctx.moveTo((last[0] + first[0]) / 2, (last[1] + first[1]) / 2);
+            for (let i = 0; i < pts.length; i++) {
+              const curr = pts[i];
+              const next = pts[(i + 1) % pts.length];
+              ctx.quadraticCurveTo(curr[0], curr[1], (curr[0] + next[0]) / 2, (curr[1] + next[1]) / 2);
+            }
+            ctx.closePath();
+          } else {
+            ctx.beginPath();
+            ctx.arc(cluster.centroid.x, cluster.centroid.y, Math.max(48, cluster.radius), 0, Math.PI * 2);
+          }
+
+          ctx.fillStyle = cluster.fillColor;
+          ctx.fill();
+
+          const dashLen = Math.max(2, 6 / safeScale);
+          ctx.setLineDash(activeFocusedClusterId === cluster.id ? [] : [dashLen, dashLen * 0.75]);
+          ctx.strokeStyle =
+            activeFocusedClusterId === cluster.id ? cluster.color : cluster.strokeColor;
+          ctx.lineWidth = (activeFocusedClusterId === cluster.id ? 2.0 : 1.2) / safeScale;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Floating cluster header above top crown of envelope
+          let crownY = cluster.centroid.y - Math.max(48, cluster.radius);
+          if (cluster.hull.length >= 3) {
+            crownY = cluster.hull.reduce((minY, pt) => (pt[1] < minY ? pt[1] : minY), Infinity);
+          }
+          const headerY = crownY - 14 / Math.max(0.4, safeScale);
+          const headerText = `${cluster.label.toUpperCase()} · ${cluster.count}`;
+          const fontPx = Math.max(9.5, Math.min(13, 11 / Math.sqrt(Math.max(0.35, safeScale))));
+
+          ctx.font = `600 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+          const textW = ctx.measureText(headerText).width;
+          const padX = 8 / Math.max(0.5, safeScale);
+          const padY = 4 / Math.max(0.5, safeScale);
+          const boxH = fontPx + padY * 2;
+
+          ctx.fillStyle = 'rgba(11, 14, 20, 0.88)';
+          ctx.strokeStyle = cluster.strokeColor;
+          ctx.lineWidth = 1 / safeScale;
+          ctx.beginPath();
+          drawRoundRect(
+            ctx,
+            cluster.centroid.x - textW / 2 - padX,
+            headerY - boxH / 2,
+            textW + padX * 2,
+            boxH,
+            5 / Math.max(0.5, safeScale)
+          );
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = cluster.color;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(headerText, cluster.centroid.x, headerY);
+
+          ctx.restore();
+        });
+      }
+
       // 6. 1-Hop Ego-Network Spotlight Calculation
       const activeSelectedNode = selectedNodeRef.current;
       const spotlightActive = Boolean(activeSelectedNode || activeHoverId);
@@ -1247,8 +1852,14 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
               p.id === activeSpotlightId ||
               spotlightNeighborIds.has(node.id)));
 
-        // Spotlight dimming: 15% opacity for unrelated background paths
-        const edgeAlpha = spotlightActive ? (isHighlighted ? 0.95 : 0.15) : 0.35;
+        const inFocusedCluster =
+          !activeFocusedClusterId ||
+          activeNodeClusterMap.get(node.id) === activeFocusedClusterId ||
+          activeNodeClusterMap.get(p.id) === activeFocusedClusterId;
+
+        // Spotlight & cluster-focus dimming
+        const baseEdgeAlpha = spotlightActive ? (isHighlighted ? 0.95 : 0.15) : 0.35;
+        const edgeAlpha = inFocusedCluster ? baseEdgeAlpha : Math.min(baseEdgeAlpha, 0.08);
         ctx.globalAlpha = edgeAlpha;
 
         const dx = node.x - p.x;
@@ -1290,6 +1901,36 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         relationType: string;
       }> = [];
 
+      // 7B. Render Optional Ghost Structural Holes (Faint Dashed Amber Arcs — Open Questions, Not Claims)
+      const activeGhostGaps = ghostGapsRef.current;
+      if (activeGhostGaps.length > 0) {
+        const livePosMap = new Map(activeNodes.map((n) => [n.id, n]));
+        ctx.save();
+        const dashGap = Math.max(3, 6 / safeScale);
+        ctx.setLineDash([dashGap, dashGap * 1.4]);
+        ctx.strokeStyle = 'rgba(230, 159, 0, 0.52)';
+        ctx.lineWidth = 1.6 / safeScale;
+        activeGhostGaps.forEach((gap) => {
+          const fromNode = livePosMap.get(gap.anchorAId);
+          const toNode = livePosMap.get(gap.anchorBId);
+          const fx = fromNode && Number.isFinite(fromNode.x) ? fromNode.x : gap.fromX;
+          const fy = fromNode && Number.isFinite(fromNode.y) ? fromNode.y : gap.fromY;
+          const tx = toNode && Number.isFinite(toNode.x) ? toNode.x : gap.toX;
+          const ty = toNode && Number.isFinite(toNode.y) ? toNode.y : gap.toY;
+          const midX = (fx + tx) / 2;
+          const midY = (fy + ty) / 2;
+          const dist = Math.hypot(tx - fx, ty - fy) || 1;
+          const ctrlX = midX + ((ty - fy) / dist) * 70;
+          const ctrlY = midY - ((tx - fx) / dist) * 70;
+          ctx.beginPath();
+          ctx.moveTo(fx, fy);
+          ctx.quadraticCurveTo(ctrlX, ctrlY, tx, ty);
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
       activeEdges.forEach((edge) => {
         if (
           !Number.isFinite(edge.sourceX) ||
@@ -1299,59 +1940,122 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         )
           return;
 
+        const kgEdgeMeta = kgEdgeByIdRef.current.get(edge.id);
+        const isLayerB = edge.relationType === 'CO_OCCURRENCE' || kgDiscourseByIdRef.current.has(edge.id);
+        const isEdgeSelected =
+          selectedKgEdgeRef.current?.id === edge.id ||
+          selectedDiscourseEdgeRef.current?.id === edge.id;
+
         const isHighlighted = Boolean(
-          edge.isHighlighted ||
+          isEdgeSelected ||
+            edge.isHighlighted ||
             (activeSpotlightId &&
               (edge.source === activeSpotlightId ||
                 edge.target === activeSpotlightId ||
                 (spotlightNeighborIds.has(edge.source) && spotlightNeighborIds.has(edge.target))))
         );
 
-        const edgeAlpha = spotlightActive ? (isHighlighted ? 1.0 : 0.12) : 0.45;
+        const edgeAlpha = isEdgeSelected
+          ? 1.0
+          : spotlightActive
+          ? isHighlighted
+            ? 0.96
+            : 0.1
+          : isLayerB
+          ? 0.24
+          : 0.44;
         ctx.globalAlpha = edgeAlpha;
 
-        // Quadratic Bézier curve with gentle orthogonal arc
+        // Quadratic Bézier curve with wider orthogonal arc for Layer B so it never overlaps Layer A
         const midX = (edge.sourceX + edge.targetX) / 2;
         const midY = (edge.sourceY + edge.targetY) / 2;
-        const dist = Math.hypot(edge.targetX - edge.sourceX, edge.targetY - edge.sourceY);
-        const nx = -((edge.targetY - edge.sourceY) / (dist || 1)) * 32;
-        const ny = ((edge.targetX - edge.sourceX) / (dist || 1)) * 32;
+        const dist = Math.hypot(edge.targetX - edge.sourceX, edge.targetY - edge.sourceY) || 1;
+        const curveAmp = isLayerB ? 62 : 32;
+        const nx = -((edge.targetY - edge.sourceY) / dist) * curveAmp;
+        const ny = ((edge.targetX - edge.sourceX) / dist) * curveAmp;
         const ctrlX = midX + nx;
         const ctrlY = midY + ny;
 
-        ctx.beginPath();
-        ctx.moveTo(edge.sourceX, edge.sourceY);
-        ctx.quadraticCurveTo(ctrlX, ctrlY, edge.targetX, edge.targetY);
-
         const baseWidth = edge.isMetaEdge
           ? Math.min(6, 1.4 + Math.log2(edge.bundleCount + 1))
-          : 1.4;
-        const strokeW = (isHighlighted ? baseWidth * 1.6 : baseWidth) / safeScale;
+          : isLayerB
+          ? 1.15
+          : 1.45;
+        const strokeW = (isEdgeSelected ? baseWidth * 2.4 : isHighlighted ? baseWidth * 1.6 : baseWidth) / safeScale;
 
-        if (edge.relationType === 'proposed-contradiction' || edge.relationType === 'contradicts') {
-          const dash = Math.max(1, 5 / safeScale);
-          ctx.setLineDash([dash, dash]);
-          ctx.strokeStyle = isHighlighted ? 'rgba(244, 63, 94, 0.95)' : 'rgba(244, 63, 94, 0.7)';
-        } else if (edge.edgeCategory === 'philosophical') {
+        const status = kgEdgeMeta?.status;
+
+        if (isLayerB) {
+          // Layer B Co-occurrence: translucent curved violet arc (never mistaken for Layer A assertion)
           ctx.setLineDash([]);
-          ctx.strokeStyle = isHighlighted ? 'rgba(16, 185, 129, 0.95)' : 'rgba(16, 185, 129, 0.55)';
+          ctx.strokeStyle = isEdgeSelected ? '#e879f9' : 'rgba(192, 132, 252, 0.55)';
+          ctx.lineWidth = strokeW;
+          ctx.beginPath();
+          ctx.moveTo(edge.sourceX, edge.sourceY);
+          ctx.quadraticCurveTo(ctrlX, ctrlY, edge.targetX, edge.targetY);
+          ctx.stroke();
+        } else if (status === 'disputed' || edge.relationType === 'CONTRADICTS' || edge.relationType === 'contradicts') {
+          // Disputed / Contradicts: double parallel stroke (non-hue-only visual distinction)
+          const pxOff = (-(edge.targetY - edge.sourceY) / dist) * (2.2 / safeScale);
+          const pyOff = ((edge.targetX - edge.sourceX) / dist) * (2.2 / safeScale);
+          ctx.setLineDash([]);
+          ctx.strokeStyle = isHighlighted ? 'rgba(244, 63, 94, 0.98)' : 'rgba(244, 63, 94, 0.72)';
+          ctx.lineWidth = Math.max(0.8, strokeW * 0.75);
+          ctx.beginPath();
+          ctx.moveTo(edge.sourceX + pxOff, edge.sourceY + pyOff);
+          ctx.quadraticCurveTo(ctrlX + pxOff, ctrlY + pyOff, edge.targetX + pxOff, edge.targetY + pyOff);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(edge.sourceX - pxOff, edge.sourceY - pyOff);
+          ctx.quadraticCurveTo(ctrlX - pxOff, ctrlY - pyOff, edge.targetX - pxOff, edge.targetY - pyOff);
+          ctx.stroke();
+        } else if (status === 'editorial') {
+          // Editorial comparative edge: dotted stroke + warm amber Okabe-Ito hue
+          const dot = Math.max(1.5, 2.2 / safeScale);
+          ctx.setLineDash([dot, dot * 2.2]);
+          ctx.strokeStyle = isHighlighted ? 'rgba(230, 159, 0, 0.98)' : 'rgba(230, 159, 0, 0.68)';
+          ctx.lineWidth = strokeW;
+          ctx.beginPath();
+          ctx.moveTo(edge.sourceX, edge.sourceY);
+          ctx.quadraticCurveTo(ctrlX, ctrlY, edge.targetX, edge.targetY);
+          ctx.stroke();
+        } else if (status === 'inferential') {
+          // Inferential edge: medium dashed stroke + sky blue hue
+          const dash = Math.max(3, 7 / safeScale);
+          ctx.setLineDash([dash, dash * 0.6]);
+          ctx.strokeStyle = isHighlighted ? 'rgba(86, 180, 233, 0.98)' : 'rgba(86, 180, 233, 0.65)';
+          ctx.lineWidth = strokeW;
+          ctx.beginPath();
+          ctx.moveTo(edge.sourceX, edge.sourceY);
+          ctx.quadraticCurveTo(ctrlX, ctrlY, edge.targetX, edge.targetY);
+          ctx.stroke();
         } else {
+          // Textual (span-verified) edge: solid stroke + emerald/teal
           ctx.setLineDash([]);
-          ctx.strokeStyle = isHighlighted ? 'rgba(0, 240, 255, 0.9)' : 'rgba(56, 189, 248, 0.4)';
+          ctx.strokeStyle =
+            edge.edgeCategory === 'philosophical' || status === 'textual'
+              ? isHighlighted
+                ? 'rgba(0, 158, 115, 0.98)'
+                : 'rgba(0, 158, 115, 0.52)'
+              : isHighlighted
+              ? 'rgba(0, 240, 255, 0.9)'
+              : 'rgba(56, 189, 248, 0.4)';
+          ctx.lineWidth = strokeW;
+          ctx.beginPath();
+          ctx.moveTo(edge.sourceX, edge.sourceY);
+          ctx.quadraticCurveTo(ctrlX, ctrlY, edge.targetX, edge.targetY);
+          ctx.stroke();
         }
-
-        ctx.lineWidth = strokeW;
-        ctx.stroke();
         ctx.setLineDash([]);
 
         // Collect edge badge for post-node-label collision culling so node titles keep label budget priority
         const shouldShowEdgeLabel =
-          lodTier >= 3
-            ? true
-            : isHighlighted || (edge.isMetaEdge && lodTier >= 1);
+          isEdgeSelected || (lodTier >= 3 && !isLayerB) || (isHighlighted && !isLayerB) || (edge.isMetaEdge && lodTier >= 1);
 
         if (shouldShowEdgeLabel && lodTier >= 1) {
-          const badgeText = edge.isMetaEdge && lodTier < 3
+          const badgeText = isLayerB
+            ? 'Co-occurrence'
+            : edge.isMetaEdge && lodTier < 3
             ? `${edge.bundleCount} links`
             : edge.relationType || `${edge.bundleCount} links`;
 
@@ -1532,16 +2236,20 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         const isHovered = activeHoverId === node.id;
         const isMatch = node.isMatch;
 
-        // Spotlight dimming
+        // Spotlight & epistemic cluster-focus dimming
+        const isInFocusedCluster =
+          !activeFocusedClusterId ||
+          activeNodeClusterMap.get(node.id) === activeFocusedClusterId;
         const isSpotlightNode =
-          !spotlightActive ||
-          node.id === activeSpotlightId ||
-          spotlightNeighborIds.has(node.id);
+          (!spotlightActive ||
+            node.id === activeSpotlightId ||
+            spotlightNeighborIds.has(node.id)) &&
+          isInFocusedCluster;
 
         ctx.globalAlpha = isSpotlightNode ? 1.0 : 0.15;
 
         // Aura Particles around Major Hubs
-        if (node.particleCount && (isSpotlightNode || !spotlightActive)) {
+        if (node.particleCount && (isSpotlightNode || (!spotlightActive && isInFocusedCluster))) {
           ctx.fillStyle = node.color || '#00f0ff';
           for (let p = 0; p < node.particleCount; p++) {
             const pAngle = t * 0.8 + (p * Math.PI * 2) / node.particleCount;
@@ -1777,30 +2485,197 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                 </span>
               </div>
 
-              {/* Node Counters Card */}
-              <div className="bg-[#121824]/70 rounded-xl p-2.5 border border-white/10 space-y-1.5 font-mono text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Visible on Canvas:</span>
-                  <span className="text-cyan-300 font-semibold">{layoutTree.length} nodes</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Corpus Capacity:</span>
-                  <span className="text-slate-300">
-                    {ingestedGraph.nodes.length > 0
-                      ? `${50 + ingestedGraph.nodes.length} nodes`
-                      : '50 baseline'}
-                  </span>
-                </div>
-                {ingestedGraph.nodes.length > 0 && (
-                  <div className="flex items-center justify-between text-emerald-400 text-[11px] pt-1 border-t border-white/10">
-                    <span>Ingested Documents:</span>
-                    <span>
-                      +{ingestedGraph.nodes.length} from{' '}
-                      {new Set(ingestedGraph.nodes.map((n) => n.sourceFile)).size} docs
-                    </span>
-                  </div>
+              {/* Corpus Mode Switch: Live SQLite Corpus vs. Explicit Demo Baseline */}
+              <div
+                role="tablist"
+                aria-label="Corpus source mode"
+                className="grid grid-cols-2 gap-1 bg-[#121824]/90 p-1 rounded-xl border border-white/10 text-[11px] font-mono"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={corpusSourceMode === 'sqlite'}
+                  onClick={() => {
+                    setCorpusSourceMode('sqlite');
+                    if (clusterDimension === 'originType') setClusterDimension('part');
+                  }}
+                  className={`py-1.5 px-2 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
+                    corpusSourceMode === 'sqlite'
+                      ? 'bg-emerald-950/90 text-emerald-200 border border-emerald-600/60 font-semibold'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  SQLite Corpus
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={corpusSourceMode === 'demo'}
+                  onClick={() => {
+                    setCorpusSourceMode('demo');
+                    setEvidencePanelOpen(false);
+                    setClusterDimension('originType');
+                  }}
+                  className={`py-1.5 px-2 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
+                    corpusSourceMode === 'demo'
+                      ? 'bg-amber-950/90 text-amber-200 border border-amber-600/60 font-semibold'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  Demo (50)
+                </button>
+              </div>
+
+              {/* Node Counters Card (Tabular Live Denominators) */}
+              <div className="bg-[#121824]/70 rounded-xl p-2.5 border border-white/10 space-y-1.5 font-mono tabular-nums text-xs">
+                {corpusSourceMode === 'sqlite' ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Visible on Canvas:</span>
+                      <span className="text-cyan-300 font-semibold">
+                        {kgLoading && !kgPayload
+                          ? 'Loading…'
+                          : `${layoutTree.length.toLocaleString()} / ${(kgPayload?.counts.total_nodes_in_store ?? layoutTree.length).toLocaleString()}`}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Layer A / Quotes:</span>
+                      <span className="text-slate-200">
+                        {(kgPayload?.counts.returned_layer_a_edges ?? 0).toLocaleString()} ·{' '}
+                        {(kgPayload?.counts.verified_quotes ?? 0).toLocaleString()} qte
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-white/10 text-emerald-300">
+                      <span>53 Voices · Merged:</span>
+                      <span>
+                        {kgPayload?.counts.voices_count ?? 0} ·{' '}
+                        {(kgPayload?.counts.duplicate_occurrences_merged ?? 0).toLocaleString()} dup
+                      </span>
+                    </div>
+                    {kgError && (
+                      <div className="text-[11px] text-rose-400 pt-1.5 border-t border-white/10 flex items-center justify-between gap-2">
+                        <span className="truncate" title={kgError}>{kgError}</span>
+                        <button
+                          type="button"
+                          onClick={() => setKgReloadTick((t) => t + 1)}
+                          className="px-2 py-0.5 rounded bg-rose-950/80 border border-rose-500/50 text-rose-200 hover:bg-rose-900 cursor-pointer shrink-0"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Visible on Canvas:</span>
+                      <span className="text-cyan-300 font-semibold">{layoutTree.length} nodes</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Demo Fixture:</span>
+                      <span className="text-amber-300">
+                        {ingestedGraph.nodes.length > 0
+                          ? `${50 + ingestedGraph.nodes.length} nodes`
+                          : '50 baseline (Demo)'}
+                      </span>
+                    </div>
+                  </>
                 )}
               </div>
+
+              {/* Layer & Structural Reading Toggles (SQLite Mode) */}
+              {corpusSourceMode === 'sqlite' && (
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-2 gap-1 text-[10px] font-mono">
+                    <button
+                      type="button"
+                      aria-pressed={includeWikiVault}
+                      onClick={() => setIncludeWikiVault((v) => !v)}
+                      className={`py-1.5 px-2 rounded-lg border transition cursor-pointer text-left truncate ${
+                        includeWikiVault
+                          ? 'bg-cyan-950/70 border-cyan-600/60 text-cyan-200 font-semibold'
+                          : 'bg-[#121824]/80 border-white/10 text-slate-400 hover:text-slate-200'
+                      }`}
+                      title="Toggle Wiki Vault Export layer (lines 8710–23566)"
+                    >
+                      Wiki Vault: {includeWikiVault ? 'On' : 'Off'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={includeLayerB}
+                      onClick={() => setIncludeLayerB((v) => !v)}
+                      className={`py-1.5 px-2 rounded-lg border transition cursor-pointer text-left truncate ${
+                        includeLayerB
+                          ? 'bg-purple-950/70 border-purple-500/60 text-purple-200 font-semibold'
+                          : 'bg-[#121824]/80 border-white/10 text-slate-400 hover:text-slate-200'
+                      }`}
+                      title="Toggle Layer B moving-window co-occurrence (not assertion)"
+                    >
+                      Layer B: {includeLayerB ? 'On' : 'Off'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={showGhostGaps}
+                      onClick={() => setShowGhostGaps((v) => !v)}
+                      className={`py-1.5 px-2 rounded-lg border transition cursor-pointer text-left truncate ${
+                        showGhostGaps
+                          ? 'bg-amber-950/70 border-amber-500/60 text-amber-200 font-semibold'
+                          : 'bg-[#121824]/80 border-white/10 text-slate-400 hover:text-slate-200'
+                      }`}
+                      title="Show dashed ghost arcs for candidate Structural Holes (questions, not claims)"
+                    >
+                      Ghost Gaps: {showGhostGaps ? 'On' : 'Off'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={showIsolatedNodes}
+                      onClick={() => setShowIsolatedNodes((v) => !v)}
+                      className={`py-1.5 px-2 rounded-lg border transition cursor-pointer text-left truncate ${
+                        !showIsolatedNodes
+                          ? 'bg-slate-800 border-slate-500 text-white font-semibold'
+                          : 'bg-[#121824]/80 border-white/10 text-slate-400 hover:text-slate-200'
+                      }`}
+                      title="Show or hide isolated degree-0 nodes"
+                    >
+                      Isolated: {showIsolatedNodes ? 'Show' : 'Hide'}
+                    </button>
+                  </div>
+
+                  {/* Quick Open Evidence / Insights / Audit Panel */}
+                  <div className="grid grid-cols-3 gap-1 text-[10px] font-mono">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEvidencePanelTab('inspect');
+                        setEvidencePanelOpen(true);
+                      }}
+                      className="py-1.5 px-1.5 rounded-lg border border-white/10 bg-[#121824]/90 hover:border-cyan-500/50 text-slate-200 transition cursor-pointer whitespace-nowrap"
+                    >
+                      Evidence
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEvidencePanelTab('insights');
+                        setEvidencePanelOpen(true);
+                      }}
+                      className="py-1.5 px-1.5 rounded-lg border border-white/10 bg-[#121824]/90 hover:border-cyan-500/50 text-cyan-200 transition cursor-pointer whitespace-nowrap"
+                    >
+                      Insights
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEvidencePanelTab('audit');
+                        setEvidencePanelOpen(true);
+                      }}
+                      className="py-1.5 px-1.5 rounded-lg border border-white/10 bg-[#121824]/90 hover:border-emerald-500/50 text-emerald-200 transition cursor-pointer whitespace-nowrap"
+                    >
+                      Audit
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Density Mode Segmented Selector */}
               <div className="space-y-1">
@@ -1846,6 +2721,256 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* Unified Collapsible Layout & Clustering Configuration Panel */}
+              <div
+                className="space-y-2.5 pt-2.5 border-t border-white/10"
+                data-testid="layout-configuration-panel"
+              >
+                {/* Collapsible Section Header */}
+                <button
+                  type="button"
+                  onClick={() => setLayoutPanelExpanded((prev) => !prev)}
+                  aria-expanded={layoutPanelExpanded}
+                  className="w-full flex items-center justify-between text-left group cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 rounded"
+                >
+                  <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-300 group-hover:text-white flex items-center gap-1.5 transition">
+                    <Network className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                    <span>Layout Configuration</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[10px] font-mono text-slate-400 tabular-nums">
+                    {layoutMode === 'clustered' && clusterLegendItems.length > 0 && (
+                      <span className="text-cyan-300">{clusterLegendItems.length} groups</span>
+                    )}
+                    <ChevronRight
+                      className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                        layoutPanelExpanded ? 'rotate-90' : ''
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                {layoutPanelExpanded && (
+                  <div className="space-y-3">
+                    {/* 1. Single-Source-of-Truth Layout Mode Segmented Switch */}
+                    <div
+                      role="tablist"
+                      aria-label="Graph layout mode"
+                      className="grid grid-cols-2 gap-1 bg-[#121824]/90 p-1 rounded-xl border border-white/10 text-[10px] font-mono"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={layoutMode === 'standard'}
+                        onClick={() => setLayoutMode('standard')}
+                        className={`py-1.5 px-2 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
+                          layoutMode === 'standard'
+                            ? 'bg-slate-800 text-white border border-slate-600/80 font-semibold shadow-sm'
+                            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                        }`}
+                        title="Standard canonical force-directed topology layout"
+                      >
+                        Standard Layout
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={layoutMode === 'clustered'}
+                        onClick={() => setLayoutMode('clustered')}
+                        className={`py-1.5 px-2 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
+                          layoutMode === 'clustered'
+                            ? 'bg-cyan-950/90 text-cyan-200 border border-cyan-600/70 font-semibold shadow-sm'
+                            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                        }`}
+                        title="Group nodes by epistemic metadata using smooth force-directed clustering"
+                      >
+                        Metadata Clustering
+                      </button>
+                    </div>
+
+                    {/* 2. Grouping Dimension Selector (Visible in Clustered Mode) */}
+                    {layoutMode === 'clustered' && (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                          <span>Grouping Dimension</span>
+                          <span className="text-slate-500">
+                            {ALL_CLUSTER_DIMENSIONS.find((d) => d.id === clusterDimension)?.shortLabel}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1 bg-[#121824]/90 p-1 rounded-xl border border-white/10 text-[10px] font-mono">
+                          {(corpusSourceMode === 'sqlite'
+                            ? ALL_CLUSTER_DIMENSIONS
+                            : ACTIVE_CLUSTER_DIMENSIONS
+                          ).map((opt) => {
+                            const isActive = clusterDimension === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  setClusterDimension(opt.id);
+                                  setFocusedClusterId(null);
+                                }}
+                                className={`py-1 px-1 rounded-md transition text-center whitespace-nowrap truncate cursor-pointer ${
+                                  isActive
+                                    ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/70 font-semibold'
+                                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                                }`}
+                                title={opt.description}
+                              >
+                                {opt.shortLabel}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 3. Physics & Display Controls */}
+                    <div className="bg-[#121824]/70 rounded-xl p-2.5 border border-white/10 space-y-2.5">
+                      {layoutMode === 'clustered' && (
+                        <>
+                          {/* Cluster Gravity Slider (15% - 95%, default 55%) */}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[10px] font-mono">
+                              <span className="text-slate-400">Cluster Gravity</span>
+                              <span className="text-cyan-300 tabular-nums">
+                                {Math.round(clusterGravity * 100)}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={15}
+                              max={95}
+                              step={5}
+                              value={Math.round(clusterGravity * 100)}
+                              onChange={(e) => setClusterGravity(Number(e.target.value) / 100)}
+                              aria-label="Cluster gravity strength"
+                              className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                            />
+                          </div>
+
+                          {/* Node Spacing Slider (4px - 24px, default 10px) */}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[10px] font-mono">
+                              <span className="text-slate-400">Node Spacing</span>
+                              <span className="text-cyan-300 tabular-nums">{nodeSpacing}px</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={4}
+                              max={24}
+                              step={1}
+                              value={nodeSpacing}
+                              onChange={(e) => setNodeSpacing(Number(e.target.value))}
+                              aria-label="Cluster node collision spacing"
+                              className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      {/* Motion & Hull Visibility Toggles */}
+                      <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono">
+                        <button
+                          type="button"
+                          onClick={() => setSmoothTransitions((prev) => !prev)}
+                          aria-pressed={smoothTransitions}
+                          className={`py-1 px-2 rounded-lg border transition cursor-pointer whitespace-nowrap text-center ${
+                            smoothTransitions
+                              ? 'bg-cyan-950/60 border-cyan-700/60 text-cyan-300'
+                              : 'bg-slate-900 border-slate-700/70 text-slate-400 hover:text-slate-200'
+                          }`}
+                          title="Animate layout changes smoothly via D3 force transitions (honors prefers-reduced-motion)"
+                        >
+                          Smooth: {smoothTransitions ? 'On' : 'Off'}
+                        </button>
+
+                        {layoutMode === 'clustered' ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowClusterHulls((prev) => !prev)}
+                            aria-pressed={showClusterHulls}
+                            className={`py-1 px-2 rounded-lg border transition cursor-pointer whitespace-nowrap text-center ${
+                              showClusterHulls
+                                ? 'bg-cyan-950/60 border-cyan-700/60 text-cyan-300'
+                                : 'bg-slate-900 border-slate-700/70 text-slate-400 hover:text-slate-200'
+                            }`}
+                            title="Show or hide translucent convex cluster hulls"
+                          >
+                            Hulls: {showClusterHulls ? 'On' : 'Off'}
+                          </button>
+                        ) : (
+                          <div className="py-1 px-2 text-right text-slate-500 whitespace-nowrap truncate">
+                            Canonical Space
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 4. Clickable Category Legend (Focus & Pan to Centroid) */}
+                      {layoutMode === 'clustered' && clusterLegendItems.length > 0 && (
+                        <div className="pt-2 border-t border-white/10 space-y-1.5">
+                          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                            <span>Detected Categories</span>
+                            {focusedClusterId ? (
+                              <button
+                                type="button"
+                                onClick={() => setFocusedClusterId(null)}
+                                className="text-cyan-300 hover:text-cyan-200 underline cursor-pointer whitespace-nowrap"
+                              >
+                                Show all
+                              </button>
+                            ) : (
+                              <span className="text-slate-500">Click to focus</span>
+                            )}
+                          </div>
+
+                          <div className="max-h-36 overflow-y-auto pr-0.5 space-y-1">
+                            {clusterLegendItems.map((cluster) => {
+                              const isFocused = focusedClusterId === cluster.id;
+                              return (
+                                <button
+                                  key={cluster.id}
+                                  type="button"
+                                  onClick={() => {
+                                    if (isFocused) {
+                                      setFocusedClusterId(null);
+                                    } else {
+                                      setFocusedClusterId(cluster.id);
+                                      const liveMatch = transitionStateRef.current.clusters.find(
+                                        (c) => c.id === cluster.id
+                                      );
+                                      const target = liveMatch?.centroid ?? cluster.centroid;
+                                      handlePanToWorld(target.x, target.y);
+                                    }
+                                  }}
+                                  className={`w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-left text-[11px] font-mono transition cursor-pointer ${
+                                    isFocused
+                                      ? 'bg-slate-800/90 border-cyan-500/60 text-white'
+                                      : 'bg-[#0B0E14]/70 border-white/5 hover:border-white/15 text-slate-300 hover:text-white'
+                                  }`}
+                                  title={`Focus and center on ${cluster.label} (${cluster.count} nodes)`}
+                                >
+                                  <span className="flex items-center gap-1.5 min-w-0">
+                                    <span
+                                      className="w-2 h-2 rounded-xs shrink-0"
+                                      style={{ backgroundColor: cluster.color }}
+                                    />
+                                    <span className="truncate">{cluster.label}</span>
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
+                                    {cluster.count}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Section 2: Action Triggers */}
@@ -1875,23 +3000,42 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                   <span className="text-[10px] font-mono text-indigo-300/80 uppercase">N</span>
                 </button>
 
-                {/* Primary Document Ingestion Button */}
+                {/* Direct SQLite Markmap File Upload (Zero-JSON Upload) */}
+                <input
+                  ref={quickFileInputRef}
+                  type="file"
+                  accept=".md,.markdown,.txt"
+                  onChange={handleQuickMarkmapFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => quickFileInputRef.current?.click()}
+                  className="w-full py-2 px-3 rounded-lg text-xs font-semibold text-emerald-200 border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 transition-colors flex items-center justify-between cursor-pointer"
+                  title="Upload a Markdown or Markmap file directly into SQLite with span verification"
+                >
+                  <span className="flex items-center gap-2">
+                    <Upload className="w-4 h-4 text-emerald-400" />
+                    <span>Ingest Markmap (.md)</span>
+                  </span>
+                  <span className="text-[10px] font-mono text-emerald-300/90">SQLite</span>
+                </button>
+                {quickUploadStatus && (
+                  <p className="text-[10px] font-mono text-emerald-300 px-1">{quickUploadStatus}</p>
+                )}
+
+                {/* Legacy Multi-Format Document Ingestion Modal */}
                 <button
                   type="button"
                   onClick={() => setIsIngestionOpen(true)}
-                  className="w-full py-2 px-3 rounded-lg text-xs font-semibold text-emerald-200 border transition-all duration-200 hover:text-white flex items-center justify-between active:scale-[0.98] cursor-pointer group"
-                  style={{
-                    backgroundColor: 'rgba(6, 78, 59, 0.75)',
-                    borderColor: 'rgba(52, 211, 153, 0.8)',
-                    boxShadow: '0 0 12px rgba(16, 185, 129, 0.25)'
-                  }}
-                  title="Ingest philosophical writings (Markdown, Text, PDF, JSON, CSV)"
+                  className="w-full py-1.5 px-3 rounded-lg text-xs font-medium text-slate-200 border border-white/10 bg-[#121824]/90 hover:border-emerald-500/50 transition-colors flex items-center justify-between cursor-pointer"
+                  title="Open legacy PDF / CSV / JSON document ingestion workbench"
                 >
                   <span className="flex items-center gap-2">
-                    <Upload className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
-                    <span>Ingest Documents</span>
+                    <FileText className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Legacy Import Modal</span>
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-300/80 uppercase">Upload</span>
+                  <span className="text-[10px] font-mono text-slate-400">PDF/CSV</span>
                 </button>
 
                 {/* Google Workspace & Drive Button */}
@@ -2120,6 +3264,145 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           className="w-full h-full cursor-grab active:cursor-grabbing block focus-visible:outline focus-visible:outline-cyan-400"
         />
 
+        {/* Declared Cap & Active Mode Banner (Top-Center, Never Hidden Truncation) */}
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-auto max-w-[90%]">
+          {corpusSourceMode === 'sqlite' && kgLoading && !kgPayload && (
+            <div className="px-3 py-1 rounded-md bg-[#0F141F]/95 border border-cyan-500/50 text-[11px] font-mono text-cyan-200 whitespace-nowrap">
+              Loading live SQLite knowledge graph corpus…
+            </div>
+          )}
+          {corpusSourceMode === 'demo' && (
+            <div className="px-3 py-1 rounded-md bg-amber-950/90 border border-amber-500/50 text-[11px] font-mono text-amber-200 whitespace-nowrap">
+              Demo Baseline Mode (50-node sample fixture) · Switch to SQLite Corpus in sidebar
+            </div>
+          )}
+          {corpusSourceMode === 'sqlite' && adaptedKgGraph?.isAggregatedOverBudget && (
+            <div className="px-3 py-1.5 rounded-md bg-[#0F141F]/95 border border-cyan-500/50 text-[11px] font-mono text-cyan-200 flex items-center gap-2">
+              <span>
+                Canvas budget cap ({CLUSTER_NODE_BUDGET.toLocaleString()} nodes): {adaptedKgGraph.totalBeforeCap.toLocaleString()} active nodes aggregated into clickable community super-nodes.
+              </span>
+              {expandedCommunityIds.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedCommunityIds(new Set())}
+                  className="text-amber-300 underline cursor-pointer whitespace-nowrap"
+                >
+                  Fold all
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Open-by-Default Colorblind-Safe Epistemic Legend & Node Size Selector (Bottom-Left, Clear of Top-Right HUD) */}
+        {corpusSourceMode === 'sqlite' && (
+          <div className="absolute bottom-14 left-4 z-20 w-[244px] bg-[#0B0E14]/95 border border-slate-800 rounded-lg text-[11px] text-slate-200">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-800">
+              <span className="font-medium text-slate-100">Legend & Sizing</span>
+              <button
+                type="button"
+                onClick={() => setLegendOpen((o) => !o)}
+                className="text-[10px] font-mono text-slate-400 hover:text-white cursor-pointer"
+              >
+                {legendOpen ? 'Hide' : 'Show'}
+              </button>
+            </div>
+            {legendOpen && (
+              <div className="p-3 space-y-3">
+                {/* Node Size Metric Switch */}
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono text-slate-400">Node Radius Metric</div>
+                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-md bg-[#0F141F] border border-slate-800 font-mono text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => setNodeSizeMetric('degree')}
+                      className={`py-1 rounded cursor-pointer transition-colors ${
+                        nodeSizeMetric === 'degree'
+                          ? 'bg-slate-800 text-cyan-300 font-semibold'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Degree
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNodeSizeMetric('betweenness')}
+                      className={`py-1 rounded cursor-pointer transition-colors ${
+                        nodeSizeMetric === 'betweenness'
+                          ? 'bg-slate-800 text-cyan-300 font-semibold'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Betweenness
+                    </button>
+                  </div>
+                </div>
+
+                {/* Non-Hue-Only Edge Status Key */}
+                <div className="space-y-1 pt-2 border-t border-slate-800 font-mono text-[10px]">
+                  <div className="text-slate-400 mb-1">Edge Styles (click edge to inspect)</div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-emerald-300">━━━━ Solid</span>
+                    <span className="text-slate-400">Textual (span)</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sky-300">╌╌╌ Dashed</span>
+                    <span className="text-slate-400">Inferential</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-amber-300">•••• Dotted</span>
+                    <span className="text-slate-400">Editorial</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-rose-300">════ Double</span>
+                    <span className="text-slate-400">Disputed</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-purple-300">⌒⌒ Curve</span>
+                    <span className="text-slate-400">Layer B Co-occur</span>
+                  </div>
+                </div>
+
+                {/* Colorblind-Safe Okabe-Ito Node Swatches */}
+                <div className="space-y-1 pt-2 border-t border-slate-800 text-[10px]">
+                  <div className="font-mono text-slate-400 mb-1">Node Types (Okabe-Ito)</div>
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                    {(['thinker', 'text', 'concept', 'position', 'aporia', 'tradition', 'distinction', 'quote'] as const).map(
+                      (k) => {
+                        const sw = KG_NODE_TYPE_PALETTE[k];
+                        return (
+                          <div key={k} className="flex items-center gap-1.5 min-w-0">
+                            <span style={{ color: sw.hex }} className="shrink-0">
+                              {sw.shape}
+                            </span>
+                            <span className="text-slate-300 truncate">{sw.label.split(' ')[0]}</span>
+                          </div>
+                        );
+                      }
+                    )}
+                  </div>
+                </div>
+
+                {/* Quote Leaf Toggle */}
+                <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[10px] font-mono">
+                  <span className="text-slate-400">Quote Leaves</span>
+                  <button
+                    type="button"
+                    onClick={() => setIncludeQuotes((v) => !v)}
+                    className={`px-2 py-0.5 rounded border cursor-pointer ${
+                      includeQuotes
+                        ? 'border-cyan-500/60 bg-cyan-950/60 text-cyan-200'
+                        : 'border-slate-700 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {includeQuotes ? 'Shown' : 'Hidden'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Cosmic Glassmorphic Floating HUD (Minimap, Search & Auto-Pan, Layout Physics Sliders, Controls) */}
         <CosmicFloatingHUD
           nodes={layoutTree}
@@ -2132,7 +3415,17 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           matchingNodes={matchingNodes}
           onSelectNode={(node) => {
             setSelectedNode(node);
-            setDrawerOpen(true);
+            const kgMatch = kgNodeByIdRef.current.get(node.id) || null;
+            if (corpusSourceMode === 'sqlite' && kgMatch) {
+              setSelectedKgNode(kgMatch);
+              setSelectedKgEdge(null);
+              setSelectedDiscourseEdge(null);
+              setEvidencePanelTab('inspect');
+              setEvidencePanelOpen(true);
+              setDrawerOpen(false);
+            } else {
+              setDrawerOpen(true);
+            }
           }}
           onPanToWorld={handlePanToWorld}
           layoutOptions={layoutOptions}
@@ -2236,6 +3529,9 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           onFilterConnected={handleFilterConnected}
           onSelectNode={handleSelectNodeById}
           allNodesMap={allNodesMap}
+          edges={ingestedGraph.edges}
+          bundledEdges={bundledEdges}
+          ingestedDocuments={ingestedDocuments}
           isClusterExpanded={selectedNode ? expandedClusterIds.has(selectedNode.id) : false}
           onToggleClusterExpansion={handleToggleClusterExpansion}
           onDeleteNode={handleDeleteNode}
@@ -2285,6 +3581,53 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         <ExportTopologyModal
           isOpen={isExportModalOpen}
           onClose={() => setIsExportModalOpen(false)}
+        />
+
+        {/* Evidence Inspector, Structural Insights & Audit Ledger Panel */}
+        <EvidenceInsightsPanel
+          isOpen={evidencePanelOpen}
+          activeTab={evidencePanelTab}
+          onTabChange={setEvidencePanelTab}
+          onClose={() => {
+            setEvidencePanelOpen(false);
+            setSelectedKgEdge(null);
+            setSelectedDiscourseEdge(null);
+          }}
+          selectedKgNode={selectedKgNode}
+          selectedKgEdge={selectedKgEdge}
+          selectedDiscourseEdge={selectedDiscourseEdge}
+          allKgNodes={adaptedKgGraph?.kgNodeById ?? new Map()}
+          allKgEdges={kgPayload?.edges ?? []}
+          allKgQuotes={kgPayload?.quotes ?? []}
+          insights={kgPayload?.insights ?? null}
+          onFocusNode={(nodeId) => {
+            const liveNode = transitionStateRef.current.positionedNodes.find((n) => n.id === nodeId);
+            const kgRec = kgNodeByIdRef.current.get(nodeId) || null;
+            if (kgRec) {
+              setSelectedKgNode(kgRec);
+              setSelectedKgEdge(null);
+              setSelectedDiscourseEdge(null);
+              setEvidencePanelTab('inspect');
+            }
+            if (liveNode) {
+              setSelectedNode(liveNode);
+              handlePanToWorld(liveNode.x, liveNode.y);
+            }
+          }}
+          onFocusCommunity={(communityId) => {
+            setLayoutMode('clustered');
+            setClusterDimension('community');
+            setExpandedCommunityIds((prev) => new Set(prev).add(communityId));
+          }}
+          onSelectEdge={(edge) => {
+            setSelectedKgEdge(edge);
+            setSelectedDiscourseEdge(null);
+            setEvidencePanelTab('inspect');
+            setEvidencePanelOpen(true);
+          }}
+          onAfterRebuild={() => {
+            setKgReloadTick((t) => t + 1);
+          }}
         />
       </main>
     </div>

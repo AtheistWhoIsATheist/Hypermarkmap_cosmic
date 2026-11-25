@@ -91,6 +91,7 @@ export interface NodeCitation {
   quoteSnippet?: string;
   sourceSpanId?: string;
   isAttributedThirdPartyQuote?: boolean;
+  year?: number;
 }
 
 export interface GraphNode {
@@ -132,6 +133,9 @@ export interface GraphNode {
   isIngested?: boolean;
   documentId?: string;
   modality?: PropositionModality;
+  voidWeight?: number;
+  resonanceWeight?: number;
+  evidenceDensity?: number;
 }
 
 export interface GraphEdge {

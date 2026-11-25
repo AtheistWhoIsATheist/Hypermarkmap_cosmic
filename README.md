@@ -58,18 +58,16 @@ Requires **Bun 1.2+** (the runtime, the test runner, and the package manager). N
 bun install          # installs exactly the pinned versions in package.json
 bun run typecheck    # tsc --noEmit
 bun run build        # tsc && vite build  → client bundle in dist/
-bun run dev          # development server on port 58306 (hot reload)
+bun run dev          # development server on port 3000 (hot reload)
 ```
 
-Development URLs:
+Development URLs (default `PORT=3000` in `server.ts` and `package.json`; override via `PORT` env var):
 
 | Surface | URL |
 |---|---|
-| Visualiser | `http://127.0.0.1:58306/` |
-| Workbench | `http://127.0.0.1:58306/architect` |
-| Health | `http://127.0.0.1:58306/api/health` |
-
-Port `3000` belongs to another workspace occupant and is never used by this project.
+| Visualiser | `http://127.0.0.1:3000/` |
+| Workbench | `http://127.0.0.1:3000/architect` |
+| Health | `http://127.0.0.1:3000/api/health` |
 
 ---
 
@@ -95,15 +93,17 @@ Every suite uses a temporary SQLite database and synthetic or mock provider resp
 No suite touches the user database, and no source text is ever sent to a provider.
 
 ```bash
-bun run test                  # 15 server acceptance tests      (tests/runner.ts)
-bun run test:regression       # 18 regression tests             (tests/regression.test.ts)
-bun run test:client:spatial   # 9 spatial-engine tests          (tests/spatial.test.ts)
-bun run test:client:export    # 7 export-engine tests           (tests/export.test.ts)
-bun run test:client:ingestion # 20 ingestion/telemetry tests     (tests/ingestion.test.ts)
-bun run test:client:workspace # 2 Google Workspace tests        (tests/workspace.test.ts)
-bun run test:runtime          # live fetch-bridge smoke         (tests/runtime.zosite.ts)
-bun run test:runtime:bundle   # CJS bundle smoke                (tests/runtime.ts)
-bun run test:all              # all of the above, in order
+bun run test                            # 15 server acceptance tests        (tests/runner.ts)
+bun run test:regression                 # 18 regression tests               (tests/regression.test.ts)
+bun run test:client:spatial             # 9 spatial-engine tests            (tests/spatial.test.ts)
+bun tests/epistemicClusterEngine.test.ts # 17 force-clustering & transition tests (tests/epistemicClusterEngine.test.ts)
+bun tests/nodeMetrics.test.ts           # 6 node-analytics metric tests     (tests/nodeMetrics.test.ts)
+bun run test:client:export              # 7 export-engine tests             (tests/export.test.ts)
+bun run test:client:ingestion           # 20 ingestion/telemetry tests      (tests/ingestion.test.ts)
+bun run test:client:workspace           # 2 Google Workspace tests          (tests/workspace.test.ts)
+bun run test:runtime                    # live fetch-bridge smoke           (tests/runtime.zosite.ts)
+bun run test:runtime:bundle             # CJS bundle smoke                  (tests/runtime.ts)
+bun run test:all                        # core scripts above, in order
 ```
 
 Coverage summary:

@@ -113,6 +113,7 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
 
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -127,22 +128,30 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
-  // Focus management & Escape key handling
+  // Focus management & layered Escape key handling
   useEffect(() => {
     if (isOpen) {
       closeButtonRef.current?.focus();
       const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape' && !isProcessing) {
+        if (e.defaultPrevented || e.key !== 'Escape') return;
+        e.preventDefault();
+        if (showResetConfirm) {
+          if (!isResetting) setShowResetConfirm(false);
+          return;
+        }
+        if (!isProcessing) {
           onClose();
         }
       };
       document.addEventListener('keydown', handleKeyDown);
       return () => document.removeEventListener('keydown', handleKeyDown);
     }
-  }, [isOpen, isProcessing, onClose]);
+  }, [isOpen, isProcessing, showResetConfirm, isResetting, onClose]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       if (fileClickTimerRef.current) clearTimeout(fileClickTimerRef.current);
     };
@@ -279,6 +288,7 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
       const results = await processIngestionBatch(
         files,
         (idx, total, item) => {
+          if (!mountedRef.current) return;
           setActiveStageLabel(item.stageLabel || `Processing ${idx + 1} of ${total}...`);
           setBatchResults((prev) => {
             const next = [...prev];
@@ -289,12 +299,14 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
         { processingMode }
       );
 
+      if (!mountedRef.current) return;
       setBatchResults(results);
       setActiveStageLabel('Batch commit finalized.');
       // Auto-notify parent if needed
       onIngestionComplete?.(results);
     } catch (err) {
       console.error('[IngestionModal] Batch processing error:', err);
+      if (!mountedRef.current) return;
       const msg = err instanceof Error ? err.message : 'Batch processing failed';
       setActiveStageLabel(`Error: ${msg}`);
       setBatchResults((prev) =>
@@ -305,7 +317,9 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
         )
       );
     } finally {
-      setIsProcessing(false);
+      if (mountedRef.current) {
+        setIsProcessing(false);
+      }
     }
   };
 
@@ -313,11 +327,13 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     try {
       await navigator.clipboard.writeText(text);
+      if (!mountedRef.current) return;
       setCopiedHash(id);
-      copyTimerRef.current = setTimeout(() => setCopiedHash(null), 2000);
-    } catch {
-      setCopiedHash(id);
-      copyTimerRef.current = setTimeout(() => setCopiedHash(null), 2000);
+      copyTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setCopiedHash(null);
+      }, 2000);
+    } catch (err) {
+      console.warn('[IngestionModal] Clipboard write unavailable:', err);
     }
   };
 
@@ -325,6 +341,7 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
     setIsResetting(true);
     try {
       await GraphStorage.clearIngestedGraph();
+      if (!mountedRef.current) return;
       setSelectedFiles([]);
       setBatchResults([]);
       setShowResetConfirm(false);
@@ -332,7 +349,9 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
     } catch (err) {
       console.error('[IngestionModal] Reset failed:', err);
     } finally {
-      setIsResetting(false);
+      if (mountedRef.current) {
+        setIsResetting(false);
+      }
     }
   };
 
@@ -351,7 +370,7 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
       aria-label="Document Ingestion & Epistemic Graph Pipeline"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={() => {
-        if (!isProcessing) onClose();
+        if (!isProcessing && !isResetting) onClose();
       }}
     >
       <div

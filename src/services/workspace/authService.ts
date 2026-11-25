@@ -31,23 +31,42 @@ const resolvedFirebaseConfig = {
   appId: env?.VITE_FIREBASE_APP_ID || rawConfig.appId || ''
 };
 
-let app: FirebaseApp;
-if (!getApps().length) {
-  app = initializeApp(resolvedFirebaseConfig);
-} else {
-  app = getApp();
+let cachedAuth: Auth | null = null;
+let authInitAttempted = false;
+
+function getAuthSafe(): Auth | null {
+  if (cachedAuth) return cachedAuth;
+  if (authInitAttempted) return null;
+  authInitAttempted = true;
+  if (!resolvedFirebaseConfig.apiKey || !resolvedFirebaseConfig.appId) {
+    return null;
+  }
+  try {
+    const app: FirebaseApp = !getApps().length
+      ? initializeApp(resolvedFirebaseConfig)
+      : getApp();
+    cachedAuth = getAuth(app);
+    return cachedAuth;
+  } catch {
+    return null;
+  }
 }
 
-export const auth: Auth = getAuth(app);
+export function getFirebaseAuth(): Auth | null {
+  return getAuthSafe();
+}
 
-const provider = new GoogleAuthProvider();
-GOOGLE_WORKSPACE_SCOPES.forEach((scope) => {
-  provider.addScope(scope);
-});
-provider.setCustomParameters({
-  prompt: 'consent',
-  access_type: 'offline'
-});
+function createGoogleProvider(): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  GOOGLE_WORKSPACE_SCOPES.forEach((scope) => {
+    provider.addScope(scope);
+  });
+  provider.setCustomParameters({
+    prompt: 'consent',
+    access_type: 'offline'
+  });
+  return provider;
+}
 
 // Flag to indicate if we are in the middle of a sign-in flow
 let isSigningIn = false;
@@ -70,7 +89,7 @@ const listeners = new Set<AuthCallback>();
 
 export const subscribeAuthState = (callback: AuthCallback): (() => void) => {
   listeners.add(callback);
-  callback(auth.currentUser, getActiveToken());
+  callback(cachedAuth?.currentUser ?? null, getActiveToken());
   return () => {
     listeners.delete(callback);
   };
@@ -87,20 +106,24 @@ const notifyListeners = (user: User | null, token: string | null) => {
 };
 
 /**
- * Initialize auth state listener. Call this on app load.
+ * Initialize auth state listener. Call when Google Workspace integration is opened.
  */
 export const initAuth = (
   onAuthSuccess?: (user: User, token: string) => void,
   onAuthFailure?: () => void
 ): (() => void) => {
-  return onAuthStateChanged(auth, async (user: User | null) => {
+  const authInstance = getAuthSafe();
+  if (!authInstance) {
+    if (onAuthFailure) onAuthFailure();
+    return () => {};
+  }
+  return onAuthStateChanged(authInstance, async (user: User | null) => {
     if (user) {
       const token = getActiveToken();
       if (token) {
         if (onAuthSuccess) onAuthSuccess(user, token);
         notifyListeners(user, token);
       } else if (!isSigningIn) {
-        // User is known to firebase but we need a valid OAuth access token for Google Workspace APIs
         notifyListeners(user, null);
         if (onAuthFailure) onAuthFailure();
       }
@@ -117,9 +140,13 @@ export const initAuth = (
  * Must be triggered from a button click or user interaction.
  */
 export const googleSignIn = async (): Promise<{ user: User; accessToken: string }> => {
+  const authInstance = getAuthSafe();
+  if (!authInstance) {
+    throw new Error('Google Workspace sign-in is unavailable in this environment.');
+  }
   try {
     isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
+    const result = await signInWithPopup(authInstance, createGoogleProvider());
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
       throw new Error('Failed to retrieve OAuth access token from Firebase credential');
@@ -142,17 +169,17 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
  */
 export const getAccessToken = async (): Promise<string | null> => {
   const token = getActiveToken();
-  if (!token && auth.currentUser) {
-    notifyListeners(auth.currentUser, null);
+  if (!token && cachedAuth?.currentUser) {
+    notifyListeners(cachedAuth.currentUser, null);
   }
   return token;
 };
 
 /**
- * Returns current authenticated Firebase user.
+ * Returns current authenticated Firebase user without forcing eager SDK initialization on boot.
  */
 export const getCurrentUser = (): User | null => {
-  return auth.currentUser;
+  return cachedAuth?.currentUser ?? null;
 };
 
 /**
@@ -160,7 +187,9 @@ export const getCurrentUser = (): User | null => {
  */
 export const logout = async (): Promise<void> => {
   try {
-    await signOut(auth);
+    if (cachedAuth) {
+      await signOut(cachedAuth);
+    }
     cachedAccessToken = null;
     cachedTokenExpiresAt = 0;
     notifyListeners(null, null);

@@ -1,0 +1,3004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Nihiltheism — Knowledge Graph · Hardened Ω (Verified)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet"/>
+  <style>
+    /* ============================================================
+       NIHILTHEISM KNOWLEDGE GRAPH — HARDENED STYLESHEET v3.0 (Ω)
+       Audited, XSS-Hardened, Gravity-Well Spatial Engine Enabled
+       ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: #050508;
+      color: #c9cdd4;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      user-select: none;
+    }
+
+    .mono-font { font-family: 'JetBrains Mono', monospace; }
+    .selectable { user-select: text; }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #23232f; border-radius: 2px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b3b4f; }
+
+    /* ── HEADER ─────────────────────────────────────────────── */
+    #app-header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 50;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      background: rgba(5, 5, 8, 0.94);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .pulse-dot { animation: pulse-soft 3s ease-in-out infinite; }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 0.45; transform: scale(0.95); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+
+    /* ── MODE & ACTION BUTTONS ──────────────────────────────── */
+    .mode-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.06em;
+      padding: 4px 9px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      color: #64687a;
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .mode-btn:hover { color: #b4b8c8; background: rgba(255,255,255,0.03); }
+    .mode-btn-active {
+      color: #e9d5ff !important;
+      background: rgba(124, 58, 237, 0.16) !important;
+      border-color: rgba(124, 58, 237, 0.42) !important;
+      box-shadow: 0 0 14px rgba(124, 58, 237, 0.14);
+    }
+
+    .tool-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.05em;
+      padding: 4px 8px;
+      border-radius: 5px;
+      border: 1px solid rgba(255,255,255,0.07);
+      color: #8e93a6;
+      background: rgba(14,14,20,0.85);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .tool-btn:hover {
+      color: #fff;
+      border-color: rgba(124,58,237,0.45);
+      background: rgba(124,58,237,0.12);
+    }
+    .tool-btn.active {
+      color: #34d399;
+      border-color: rgba(16,185,129,0.45);
+      background: rgba(16,185,129,0.12);
+    }
+
+    /* ── WORKSPACE LAYOUT ───────────────────────────────────── */
+    #workspace {
+      position: fixed;
+      top: 44px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      overflow: hidden;
+    }
+
+    #left-rail {
+      width: 252px;
+      background: rgba(8, 8, 13, 0.96);
+      border-right: 1px solid rgba(255,255,255,0.05);
+      display: flex;
+      flex-direction: column;
+      z-index: 30;
+      transition: margin-left 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      flex-shrink: 0;
+    }
+    #left-rail.collapsed { margin-left: -252px; }
+
+    #canvas-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(30, 18, 56, 0.14) 0%, rgba(5, 5, 8, 0.98) 72%),
+        linear-gradient(rgba(255,255,255,0.014) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.014) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    #graph-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #graph-svg:active { cursor: grabbing; }
+
+    #right-panel {
+      width: 396px;
+      background: rgba(8, 8, 13, 0.97);
+      border-left: 1px solid rgba(255,255,255,0.055);
+      display: flex;
+      flex-direction: column;
+      z-index: 30;
+      transition: margin-right 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      flex-shrink: 0;
+    }
+    #right-panel.collapsed { margin-right: -396px; }
+
+    .section-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #5b6073;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ── SVG GRAPH & GRAVITY WELL STYLING ───────────────────── */
+    .gravity-well-disc {
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    .gravity-well-ring {
+      fill: none;
+      stroke: rgba(139, 92, 246, 0.24);
+      stroke-width: 1;
+      stroke-dasharray: 5, 5;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    .gravity-well-inner-ring {
+      fill: none;
+      stroke: rgba(52, 211, 153, 0.20);
+      stroke-width: 0.85;
+      stroke-dasharray: 2, 4;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    .gravity-well-tether {
+      stroke: rgba(167, 139, 250, 0.15);
+      stroke-width: 0.9;
+      stroke-dasharray: 2, 3;
+      pointer-events: none;
+    }
+    .gravity-well-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8px;
+      fill: rgba(196, 181, 253, 0.55);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-anchor: middle;
+      pointer-events: none;
+    }
+
+    .graph-link {
+      fill: none;
+      transition: stroke-opacity 0.2s ease, stroke-width 0.2s ease;
+      cursor: pointer;
+    }
+    .graph-link:hover {
+      stroke-opacity: 1 !important;
+      stroke-width: 2.6px !important;
+    }
+    .graph-link-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 10px;
+      cursor: pointer;
+    }
+    .node-group { cursor: pointer; }
+    .node-core { transition: r 0.18s ease, stroke-width 0.18s ease, opacity 0.2s ease; }
+    .node-halo {
+      fill: none;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .node-selected-ring {
+      fill: none;
+      stroke: #f8fafc;
+      stroke-width: 1.6px;
+      stroke-dasharray: 3,2;
+      pointer-events: none;
+    }
+    .node-label {
+      font-family: 'Inter', sans-serif;
+      font-size: 10.5px;
+      font-weight: 500;
+      fill: #b8bcc9;
+      pointer-events: none;
+      text-shadow: 0 1px 4px #050508, 0 0 8px #050508;
+      transition: opacity 0.2s ease;
+    }
+    .node-glyph {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8.5px;
+      fill: #ffffff;
+      text-anchor: middle;
+      dominant-baseline: central;
+      pointer-events: none;
+    }
+    .axis-guide {
+      stroke: rgba(124, 58, 237, 0.22);
+      stroke-width: 1;
+      stroke-dasharray: 4, 4;
+    }
+    .axis-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      fill: #6d7288;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    /* ── FLOATING HUD & TRAY ────────────────────────────────── */
+    #mode-banner {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      z-index: 20;
+      padding: 6px 11px;
+      border-radius: 6px;
+      background: rgba(9, 9, 15, 0.86);
+      border: 1px solid rgba(255,255,255,0.06);
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+    }
+
+    #canvas-controls {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #workspace-tray {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      z-index: 20;
+      max-width: calc(100% - 95px);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      background: rgba(9, 9, 15, 0.9);
+      border: 1px solid rgba(255,255,255,0.07);
+      backdrop-filter: blur(12px);
+    }
+
+    #status-bar {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      z-index: 25;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      padding: 5px 10px;
+      border-radius: 5px;
+      background: rgba(17, 15, 28, 0.92);
+      border: 1px solid rgba(124, 58, 237, 0.35);
+      color: #d8b4fe;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    #search-results {
+      position: absolute;
+      top: 38px;
+      left: 0;
+      width: 320px;
+      max-height: 340px;
+      overflow-y: auto;
+      background: #0b0b12;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 7px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.75);
+      z-index: 100;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.74);
+      backdrop-filter: blur(5px);
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+  </style>
+</head>
+<body>
+
+  <!-- ── HEADER ──────────────────────────────────────────────── -->
+  <header id="app-header">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button id="btn-toggle-left" class="tool-btn" title="Toggle Ontology & REN Filter Rail">☰ Filters</button>
+      <div class="w-6 h-6 rounded-full border border-violet-600/40 flex items-center justify-center flex-shrink-0">
+        <div class="w-2 h-2 rounded-full bg-violet-500/80 pulse-dot"></div>
+      </div>
+      <div class="min-w-0 hidden sm:block">
+        <div class="text-white font-bold tracking-widest uppercase text-[10.5px] mono-font">Nihiltheism</div>
+        <div class="text-[8.5px] text-neutral-500 mono-font tracking-widest">KNOWLEDGE GRAPH · HARDENED Ω</div>
+      </div>
+    </div>
+
+    <!-- Center: Graph Modes -->
+    <div class="flex items-center gap-0.5 overflow-x-auto px-2" id="mode-bar">
+      <button data-mode="clarity"   class="mode-btn mode-btn-active" title="Explicit relations only (Key: 1)">◎ Clarity</button>
+      <button data-mode="discovery" class="mode-btn" title="Show suggested edges, structural holes & similar nodes (Key: 2)">⟡ Discovery</button>
+      <button data-mode="tension"   class="mode-btn" title="Foreground aporias, fractures & critiques (Key: 3)">⚡ Tension</button>
+      <button data-mode="genealogy" class="mode-btn" title="Historical lineage across thinkers & works (Key: 4)">⌖ Genealogy</button>
+      <button data-mode="evidence"  class="mode-btn" title="Scale luminance by textual provenance density (Key: 5)">⊡ Evidence</button>
+      <button data-mode="corpus"    class="mode-btn" title="Source works, citations & REN movements (Key: 6)">▣ Corpus</button>
+    </div>
+
+    <!-- Right: Search + Gravity Well + Phase-Space + Audit + Verify + Export -->
+    <div class="flex items-center gap-1.5">
+      <div class="relative">
+        <input id="search-input" type="text" placeholder="Search nodes / quotes [/]"
+          class="w-36 lg:w-48 bg-neutral-950 border border-neutral-800 focus:border-violet-600/60 rounded px-2.5 py-1 text-[11px] text-neutral-200 placeholder-neutral-600 outline-none mono-font transition-all"/>
+        <div id="search-results" class="hidden"></div>
+      </div>
+      <button id="btn-gravity-well" class="tool-btn active" title="Toggle Subtle Cluster Gravity Well in graphSpatialEngine">◉ Well</button>
+      <button id="btn-phase-space" class="tool-btn" title="Project nodes onto Void-Weight × Resonance-Weight Phase Plane">◫ Phase</button>
+      <button id="btn-socratech" class="tool-btn" title="Open Journal314 & Socratech Ω Structural Auditor">Ω Audit</button>
+      <button id="btn-verify-suite" class="tool-btn active" title="Run Deterministic Self-Verification Suite">✓ Verify</button>
+      <button id="btn-add-node" class="tool-btn" title="Inscribe new Node or Edge into Graph">+ Inscribe</button>
+      <button id="btn-export" class="tool-btn" title="Export Graph Dossier (Markdown / JSON)">↓ Export</button>
+    </div>
+  </header>
+
+  <!-- ── WORKSPACE ───────────────────────────────────────────── -->
+  <div id="workspace">
+
+    <!-- LEFT RAIL -->
+    <aside id="left-rail" class="overflow-y-auto p-3.5 space-y-5">
+      <div>
+        <div class="section-label">
+          <span>Node Ontology (9)</span>
+          <button id="btn-reset-filters" class="text-[8.5px] text-violet-400 hover:underline">Reset</button>
+        </div>
+        <div id="filter-types" class="space-y-1"></div>
+      </div>
+
+      <div class="border-t border-neutral-900 pt-4">
+        <div class="section-label"><span>REN Six-Part Architecture</span></div>
+        <div id="filter-ren" class="space-y-1"></div>
+      </div>
+
+      <div class="border-t border-neutral-900 pt-4">
+        <div class="section-label"><span>Spatial & Epistemic Controls</span></div>
+        <label class="flex items-center justify-between text-[10.5px] text-neutral-400 py-1 cursor-pointer">
+          <span>High Evidence Only (≥75%)</span>
+          <input type="checkbox" id="chk-evidence-only" class="accent-violet-600"/>
+        </label>
+        <label class="flex items-center justify-between text-[10.5px] text-neutral-400 py-1 cursor-pointer">
+          <span>Show Suggested Bridges</span>
+          <input type="checkbox" id="chk-show-suggested" class="accent-violet-600"/>
+        </label>
+        <label class="flex items-center justify-between text-[10.5px] text-neutral-400 py-1 cursor-pointer">
+          <span>Show Edge Labels</span>
+          <input type="checkbox" id="chk-edge-labels" class="accent-violet-600"/>
+        </label>
+        <div class="pt-2">
+          <div class="flex items-center justify-between text-[9.5px] mono-font text-neutral-500 mb-1">
+            <span>Gravity Well Strength</span>
+            <span id="lbl-well-strength">0.16</span>
+          </div>
+          <input type="range" id="rng-well-strength" min="0" max="0.40" step="0.02" value="0.16" class="w-full accent-violet-600"/>
+        </div>
+      </div>
+
+      <div class="border-t border-neutral-900 pt-4">
+        <div class="section-label"><span>Conceptual Tags</span></div>
+        <div id="filter-tags" class="flex flex-wrap gap-1"></div>
+      </div>
+
+      <div class="border-t border-neutral-900 pt-4 text-[9.5px] text-neutral-600 mono-font space-y-1 leading-relaxed">
+        <div class="text-neutral-400 font-semibold">INTERACTION GRAMMAR</div>
+        <div>• Click: Focus node & activate 1-hop gravity well</div>
+        <div>• Double-click: Lock 1-hop ego cluster</div>
+        <div>• Shift+Click (2+): Multi-node cluster well & compare</div>
+        <div>• Keys [1–6]: Switch epistemic mode</div>
+        <div>• Key [/]: Search · [Esc]: Clear lock</div>
+      </div>
+    </aside>
+
+    <!-- CENTER GRAPH CANVAS -->
+    <main id="canvas-wrap">
+      <div id="mode-banner">
+        <div class="flex items-center gap-2">
+          <span id="banner-icon" class="text-violet-400 mono-font text-xs">◎</span>
+          <span id="banner-title" class="text-[10px] font-bold tracking-widest uppercase text-white mono-font">Clarity Mode</span>
+          <span id="banner-stats" class="text-[9px] text-neutral-500 mono-font ml-2"></span>
+        </div>
+        <div id="banner-desc" class="text-[10px] text-neutral-500 mt-0.5">Explicit confirmed relations only. Best for close structural reading.</div>
+      </div>
+
+      <div id="status-bar"></div>
+
+      <svg id="graph-svg"></svg>
+
+      <!-- Bottom-Left Workspace Tray -->
+      <div id="workspace-tray">
+        <span class="text-[8.5px] mono-font uppercase tracking-widest text-neutral-500 flex-shrink-0">Tray:</span>
+        <div id="tray-items" class="flex items-center gap-1.5 overflow-x-auto"></div>
+      </div>
+
+      <!-- Bottom-Right Zoom & Layout Controls -->
+      <div id="canvas-controls">
+        <button id="btn-zoom-in" class="tool-btn" title="Zoom In">+</button>
+        <button id="btn-zoom-out" class="tool-btn" title="Zoom Out">−</button>
+        <button id="btn-fit-view" class="tool-btn" title="Fit Graph to Viewport">⊡ Fit</button>
+        <button id="btn-clear-sel" class="tool-btn" title="Release Neighborhood Lock (Esc)">↺ Reset</button>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside id="right-panel" class="overflow-y-auto selectable">
+      <div class="flex items-center justify-between px-4 py-2.5 border-b border-neutral-900 sticky top-0 bg-[#08080d]/95 backdrop-blur z-10">
+        <span id="right-panel-heading" class="text-[9.5px] mono-font uppercase tracking-widest text-neutral-400">Inspector · Ready</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-panel-audit" class="text-[9px] mono-font text-emerald-400 hover:underline">Ω Diagnostics</button>
+          <span class="text-neutral-700">·</span>
+          <button id="btn-panel-close" class="text-[10px] mono-font text-neutral-500 hover:text-white">✕</button>
+        </div>
+      </div>
+      <div id="node-detail-inner" class="p-4"></div>
+    </aside>
+
+  </div>
+
+  <!-- ── INSCRIBE NODE / EDGE MODAL ──────────────────────────── -->
+  <div id="modal-inscribe" class="modal-backdrop">
+    <div class="w-full max-w-lg bg-[#0b0b12] border border-neutral-800 rounded-xl p-5 shadow-2xl selectable">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-neutral-800">
+        <div>
+          <div class="text-xs font-bold text-white mono-font uppercase tracking-wider">Inscribe into Hardened Graph</div>
+          <div class="text-[10px] text-neutral-500">Add a typed philosophical node with provenance & coordinates, or forge a directed relation.</div>
+        </div>
+        <button data-close-modal="modal-inscribe" class="text-neutral-500 hover:text-white">✕</button>
+      </div>
+
+      <div class="space-y-3 text-[11px]">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">Node Type</label>
+            <select id="new-node-type" class="w-full bg-neutral-950 border border-neutral-800 rounded px-2 py-1.5 text-neutral-200">
+              <option value="concept">◆ Concept</option>
+              <option value="claim">▷ Claim</option>
+              <option value="quote">❝ Quote</option>
+              <option value="thinker">◉ Thinker</option>
+              <option value="work">▣ Work</option>
+              <option value="reflection">◌ Reflection</option>
+              <option value="question">? Question</option>
+              <option value="tension">⚡ Tension</option>
+              <option value="synthesis">⊕ Synthesis</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">REN Movement</label>
+            <select id="new-node-ren" class="w-full bg-neutral-950 border border-neutral-800 rounded px-2 py-1.5 text-neutral-200">
+              <option value="1">I. Nihilism Preface</option>
+              <option value="2">II. Abyssal Experience of Nihilism</option>
+              <option value="3">III. Uncanny Illusion of Naturalism</option>
+              <option value="4">IV. Madness, Nonexistence & Other</option>
+              <option value="5">V. Startling Encounter w/ Infinite Nothingness</option>
+              <option value="6">VI. Symbolic Resonance of Nothing</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">Label / Title</label>
+          <input id="new-node-label" type="text" placeholder="e.g., Ontological Kenosis" class="w-full bg-neutral-950 border border-neutral-800 rounded px-2.5 py-1.5 text-neutral-200"/>
+        </div>
+
+        <div>
+          <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">Rigorous Definition (1-sentence)</label>
+          <input id="new-node-def" type="text" placeholder="Concise structural definition..." class="w-full bg-neutral-950 border border-neutral-800 rounded px-2.5 py-1.5 text-neutral-200"/>
+        </div>
+
+        <div>
+          <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">Phenomenological / Analytical Summary</label>
+          <textarea id="new-node-summary" rows="3" placeholder="Articulate phenomenological structure, fracture points, or textual anchor..." class="w-full bg-neutral-950 border border-neutral-800 rounded px-2.5 py-1.5 text-neutral-200"></textarea>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">Void Weight (0–1)</label>
+            <input id="new-node-void" type="number" step="0.05" min="0" max="1" value="0.85" class="w-full bg-neutral-950 border border-neutral-800 rounded px-2 py-1 text-neutral-200 mono-font"/>
+          </div>
+          <div>
+            <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">Resonance (0–1)</label>
+            <input id="new-node-res" type="number" step="0.05" min="0" max="1" value="0.75" class="w-full bg-neutral-950 border border-neutral-800 rounded px-2 py-1 text-neutral-200 mono-font"/>
+          </div>
+          <div>
+            <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">Connect To (Node)</label>
+            <select id="new-node-target" class="w-full bg-neutral-950 border border-neutral-800 rounded px-2 py-1 text-neutral-200"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">Relation Predicate</label>
+            <select id="new-edge-type" class="w-full bg-neutral-950 border border-neutral-800 rounded px-2 py-1 text-neutral-200">
+              <option value="develops">develops</option>
+              <option value="defines">defines</option>
+              <option value="supports">supports</option>
+              <option value="critiques">critiques</option>
+              <option value="contradicts">contradicts</option>
+              <option value="parallels">parallels</option>
+              <option value="bridges">bridges</option>
+              <option value="reframes">reframes</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[9px] mono-font uppercase text-neutral-500 mb-1">Tags (comma-separated)</label>
+            <input id="new-node-tags" type="text" value="#nihiltheism, #ontology" class="w-full bg-neutral-950 border border-neutral-800 rounded px-2 py-1 text-neutral-200 mono-font"/>
+          </div>
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2 border-t border-neutral-800">
+          <button data-close-modal="modal-inscribe" class="tool-btn">Cancel</button>
+          <button id="btn-submit-node" class="px-3 py-1.5 rounded bg-violet-600 hover:bg-violet-500 text-white text-[10px] mono-font uppercase tracking-wider font-semibold">Inscribe Node</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── EXPORT DOSSIER MODAL (MARKDOWN + JSON) ──────────────── -->
+  <div id="modal-export" class="modal-backdrop">
+    <div class="w-full max-w-md bg-[#0b0b12] border border-neutral-800 rounded-xl p-5 shadow-2xl selectable">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-neutral-800">
+        <div>
+          <div class="text-xs font-bold text-white mono-font uppercase tracking-wider">Export Research Dossier</div>
+          <div class="text-[10px] text-neutral-500">Choose structured JSON state or human-readable Markdown treatise dossier.</div>
+        </div>
+        <button data-close-modal="modal-export" class="text-neutral-500 hover:text-white">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btn-export-json" class="p-3 rounded-lg bg-neutral-950 hover:bg-violet-950/30 border border-neutral-800 hover:border-violet-600/50 text-left transition-all">
+          <div class="text-xs font-bold text-white mono-font mb-1">{ } JSON Graph State</div>
+          <div class="text-[10px] text-neutral-400">Complete typed nodes, explicit/derived/suggested edges, coordinates, and citations.</div>
+        </button>
+        <button id="btn-export-md" class="p-3 rounded-lg bg-neutral-950 hover:bg-emerald-950/30 border border-neutral-800 hover:border-emerald-600/50 text-left transition-all">
+          <div class="text-xs font-bold text-white mono-font mb-1"># Markdown Dossier</div>
+          <div class="text-[10px] text-neutral-400">Structured philosophical report organized by REN Movements, Claims, Tensions, and Citations.</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================================
+    // 0. SECURITY & PARSE-DON'T-VALIDATE BOUNDARY GUARD
+    // ============================================================
+    const SecurityGuard = (() => {
+      const ESC_MAP = {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "\"": "&quot;",
+        "'": "&#39;",
+        "`": "&#96;"
+      };
+
+      function escapeHtml(value) {
+        if (value === null || value === undefined) return "";
+        return String(value).replace(/[&<>"'`]/g, ch => ESC_MAP[ch]);
+      }
+
+      function parseUnitInterval(raw, fallback = 0.5) {
+        const parsed = Number.parseFloat(raw);
+        if (!Number.isFinite(parsed)) return fallback;
+        return Math.min(1, Math.max(0, parsed));
+      }
+
+      function sanitizeSlug(raw, existingIdsSet) {
+        const base = String(raw || "node")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "node";
+        if (!existingIdsSet.has(base)) return base;
+        let counter = 2;
+        while (existingIdsSet.has(`${base}-${counter}`)) counter++;
+        return `${base}-${counter}`;
+      }
+
+      function normalizeTag(raw) {
+        const trimmed = String(raw || "").trim().replace(/\s+/g, "-").replace(/[^a-zA-Z0-9#_-]/g, "");
+        if (!trimmed) return "";
+        return trimmed.startsWith("#") ? trimmed.toLowerCase() : `#${trimmed.toLowerCase()}`;
+      }
+
+      return { escapeHtml, parseUnitInterval, sanitizeSlug, normalizeTag };
+    })();
+
+    // ============================================================
+    // 1. HARDENED KNOWLEDGE GRAPH DATA ENGINE
+    // ============================================================
+    const GRAPH_DATA = (() => {
+      const NODE_TYPES = {
+        concept:    { label: "Concept",    color: "#7c3aed", glyph: "◆" },
+        claim:      { label: "Claim",      color: "#6366f1", glyph: "▷" },
+        quote:      { label: "Quote",      color: "#22d3ee", glyph: "❝" },
+        thinker:    { label: "Thinker",    color: "#f59e0b", glyph: "◉" },
+        work:       { label: "Work",       color: "#64748b", glyph: "▣" },
+        reflection: { label: "Reflection", color: "#818cf8", glyph: "◌" },
+        question:   { label: "Question",   color: "#a78bfa", glyph: "?" },
+        tension:    { label: "Tension",    color: "#dc2626", glyph: "⚡" },
+        synthesis:  { label: "Synthesis",  color: "#10b981", glyph: "⊕" }
+      };
+
+      const REN_PARTS = {
+        1: { roman: "I",   title: "Nihilism Preface", color: "#94a3b8" },
+        2: { roman: "II",  title: "The Abyssal Experience of Nihilism", color: "#ef4444" },
+        3: { roman: "III", title: "The Uncanny Illusion of Naturalism", color: "#f97316" },
+        4: { roman: "IV",  title: "Madness, Nonexistence and the Other", color: "#a855f7" },
+        5: { roman: "V",   title: "The Startling Encounter with Infinite Nothingness", color: "#38bdf8" },
+        6: { roman: "VI",  title: "The Symbolic Resonance of Nothing", color: "#10b981" }
+      };
+
+      const EDGE_CLASSES = {
+        explicit:  { label: "Explicit",  opacity: 0.86, dash: "none", trust: "confirmed" },
+        derived:   { label: "Derived",   opacity: 0.56, dash: "6,3",  trust: "inferred"  },
+        suggested: { label: "Suggested", opacity: 0.32, dash: "2,4",  trust: "candidate" }
+      };
+
+      const EDGE_TYPES = {
+        defines:      { color: "#7c3aed", label: "defines"      },
+        supports:     { color: "#10b981", label: "supports"     },
+        critiques:    { color: "#ef4444", label: "critiques"    },
+        contradicts:  { color: "#dc2626", label: "contradicts"  },
+        parallels:    { color: "#a855f7", label: "parallels"    },
+        exemplifies:  { color: "#22d3ee", label: "exemplifies"  },
+        historicizes: { color: "#f59e0b", label: "historicizes" },
+        cites:        { color: "#64748b", label: "cites"        },
+        responds_to:  { color: "#f97316", label: "responds-to"  },
+        develops:     { color: "#6366f1", label: "develops"     },
+        reframes:     { color: "#8b5cf6", label: "reframes"     },
+        belongs_to:   { color: "#475569", label: "belongs-to"   },
+        bridges:      { color: "#34d399", label: "bridges"      }
+      };
+
+      const PROVENANCE = {
+        source_grounded:  { label: "Source-grounded",   score: 1.0,  color: "#10b981" },
+        user_authored:    { label: "User-authored",     score: 0.9,  color: "#6366f1" },
+        ai_with_evidence: { label: "Ω + Evidence",      score: 0.75, color: "#f59e0b" },
+        ai_suggested:     { label: "Ω Candidate",       score: 0.45, color: "#f97316" },
+        unresolved:       { label: "Unresolved Aporia", score: 0.25, color: "#dc2626" }
+      };
+
+      const GRAPH_MODES = [
+        { id: "clarity",   label: "Clarity Mode",   icon: "◎", desc: "Explicit confirmed relations only. Best for close structural reading." },
+        { id: "discovery", label: "Discovery Mode", icon: "⟡", desc: "Activates derived & candidate cross-tradition Journal314 bridges." },
+        { id: "tension",   label: "Tension Mode",   icon: "⚡", desc: "Foregrounds fractures, aporias, critiques, and unresolvable antinomies." },
+        { id: "genealogy", label: "Genealogy Mode", icon: "⌖", desc: "Isolates thinkers, historical works, and trans-epochal transmission." },
+        { id: "evidence",  label: "Evidence Mode",  icon: "⊡", desc: "Scales node luminance strictly by primary-source citation density." },
+        { id: "corpus",    label: "Corpus & REN",   icon: "▣", desc: "Highlights canonical texts, verbatim passages, and REN structural anchors." }
+      ];
+
+      const CITATIONS = [
+        { id: "nt-heidegger-1929", author: "Martin Heidegger", work: "Was ist Metaphysik?", year: 1929, pageRef: "GA 9, 114", note: "Anxiety reveals the Nothing (das Nichts) not as logical negation, but as active nihilation: 'Das Nichts selbst nichtet.'" },
+        { id: "nt-eckhart-1300", author: "Meister Eckhart", work: "Predigt 52: Beati pauperes spiritu", year: 1302, pageRef: "DW II, 486–506", note: "Radical detachment prays to God to be rid of 'God' so as to enter the unconditioned desert of the Gottheit." },
+        { id: "nt-nagarjuna-150", author: "Nāgārjuna", work: "Mūlamadhyamakakārikā", year: 150, pageRef: "XIII.8 & XXIV.18", note: "Emptiness (śūnyatā) is the exhaustion of all metaphysical views; those for whom śūnyatā becomes a view are called incurable." },
+        { id: "nt-pseudo-dionysius-500", author: "Pseudo-Dionysius", work: "Mystical Theology", year: 500, pageRef: "Ch. I & V (1000C–1048B)", note: "Ascent into super-essential darkness beyond both kataphatic assertion and apophatic negation." },
+        { id: "nt-cioran-1934", author: "Emil Cioran", work: "On the Heights of Despair / The Trouble with Being Born", year: 1934, pageRef: "pp. 14–29; Aphorisms", note: "Insomniac lucidity at the precipice where agony excavates nonexistence without theological anaesthesia." },
+        { id: "nt-zapffe-1933", author: "Peter Wessel Zapffe", work: "Den sidste Messias (The Last Messiah)", year: 1933, pageRef: "Janus §1–5", note: "Human consciousness as an evolutionary hypertrophy demanding cosmic meaning in an indifferent universe, repressed via four mechanisms." },
+        { id: "nt-ligotti-2010", author: "Thomas Ligotti", work: "The Conspiracy Against the Human Race", year: 2010, pageRef: "pp. 25–68, 112–140", note: "Exposes naturalistic personhood as an uncanny meat-puppet illusion masking malignantly useless existence." },
+        { id: "nt-nishitani-1961", author: "Keiji Nishitani", work: "Religion and Nothingness (Shūkyō to wa nanika)", year: 1961, pageRef: "Ch. 3–4, pp. 88–167", note: "Maps the existential traversal from relative nihility (kyomu) as abyssal despair into absolute emptiness (śūnyatā)." },
+        { id: "nt-weil-1947", author: "Simone Weil", work: "La Pesanteur et la grâce (Gravity and Grace)", year: 1947, pageRef: "sections 'Void and Compensation' & 'Decreation'", note: "To endure the void without fabricating imaginary consolations is the sole threshold of decreation." },
+        { id: "nt-tillich-1952", author: "Paul Tillich", work: "The Courage to Be", year: 1952, pageRef: "pp. 171–190", note: "Absolute faith encounters the 'God above the God of theism' precisely when theism dissolves in the anxiety of meaninglessness." },
+        { id: "nt-kierkegaard-1844", author: "Søren Kierkegaard", work: "The Concept of Anxiety", year: 1844, pageRef: "SKS 4, 365 / KW VIII, 61", note: "Anxiety as the dizziness of freedom when spirit gazes down into its own infinite possibility and grasps at finitude." }
+      ];
+
+      const NODES = [
+        {
+          id: "nihiltheism", type: "concept", label: "Nihiltheism", renPart: 1,
+          definition: "A philosophical architecture framing the abyssal experience of Nihilism not as the negation of the sacred, but as a temporal, non-consolatory expression of the Transcendent.",
+          summary: "Nihiltheism transcends both traditional kataphatic theism and naïve naturalistic atheism. Rather than seeking salvation from ontological collapse, it demands radical Participation with Nothingness—permanently inhabiting the precipice where meaning-structures disintegrate.",
+          provenance: "user_authored", confidence: 0.96,
+          tags: ["#nihiltheism", "#ontology", "#synthesis", "#apophatic"],
+          citations: ["nt-tillich-1952", "nt-heidegger-1929", "nt-cioran-1934", "nt-nishitani-1961"],
+          similarNodes: ["absolute-nothingness", "paradoxical-transcendence", "void-resonance"],
+          tensions: ["tension-nihilism-theism", "tension-redemption-refusal"],
+          collection: "Core Framework", revised: "2025-02",
+          voidWeight: 0.95, resonanceWeight: 0.96, evidenceDensity: 0.92,
+          doctrinalCommitment: "Non-theistic / Non-salvific Abyssal Transcendence",
+          phenomenologicalForm: "Lucid endurance of total groundlessness as numinous aperture"
+        },
+        {
+          id: "absolute-nothingness", type: "concept", label: "Absolute Nothingness", renPart: 5,
+          definition: "The unconditioned ontological pre-ground prior to Being and non-being, encountered in dread not as mere privation, but as active nihilating presence.",
+          summary: "Across Heidegger's das Nichts, Eckhart's desert of the Gottheit, and Nishitani's field of emptiness beyond relative nihility, Absolute Nothingness names the abyss that precedes every categorial determination.",
+          provenance: "source_grounded", confidence: 0.94,
+          tags: ["#ontology", "#phenomenology", "#mysticism", "#abyss"],
+          citations: ["nt-heidegger-1929", "nt-eckhart-1300", "nt-nishitani-1961"],
+          similarNodes: ["sunyata", "void-resonance", "via-negativa"],
+          tensions: ["tension-void-vs-being", "tension-nihilism-theism"],
+          collection: "Core Framework", revised: "2025-01",
+          voidWeight: 1.0, resonanceWeight: 0.55, evidenceDensity: 0.96,
+          doctrinalCommitment: "Pre-categorial ontological groundlessness",
+          phenomenologicalForm: "Startling withdrawal of the totality of beings in ontological dread"
+        },
+        {
+          id: "paradoxical-transcendence", type: "concept", label: "Paradoxical Transcendence", renPart: 6,
+          definition: "Transcendence manifesting exclusively through, rather than despite, the unmitigated annihilation of every redemptive and metaphysical structure.",
+          summary: "Refusing compensatory warmth, Paradoxical Transcendence holds that the Unknown becomes palpable solely at the zero-point of epistemic and existential ruin.",
+          provenance: "user_authored", confidence: 0.90,
+          tags: ["#ontology", "#paradox", "#nihiltheism", "#mysticism"],
+          citations: ["nt-eckhart-1300", "nt-tillich-1952", "nt-pseudo-dionysius-500"],
+          similarNodes: ["via-negativa", "void-resonance", "decreation"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "Core Framework", revised: "2025-01",
+          voidWeight: 0.72, resonanceWeight: 0.98, evidenceDensity: 0.86,
+          doctrinalCommitment: "Apophatic immanence of the Unknown within collapse",
+          phenomenologicalForm: "Simultaneous vertigo of ruin and austere sacred stillness"
+        },
+        {
+          id: "void-resonance", type: "concept", label: "Void-Resonance", renPart: 6,
+          definition: "The uncanny phenomenological register in which Infinite Nothingness reverberates as 'not-mere-blankness' while refusing every anthropomorphic predicate.",
+          summary: "Neither clinical flatness nor beatific union, Void-Resonance marks the symbolic and affective echo arising within radical nonexistence when compensatory imagination is silenced.",
+          provenance: "user_authored", confidence: 0.85,
+          tags: ["#phenomenology", "#nihiltheism", "#abyss"],
+          citations: ["nt-weil-1947", "nt-tillich-1952"],
+          similarNodes: ["absolute-nothingness", "uncanny-naturalism", "decreation"],
+          tensions: ["tension-void-vs-being"],
+          collection: "Core Framework", revised: "2025-02",
+          voidWeight: 0.78, resonanceWeight: 0.92, evidenceDensity: 0.78,
+          doctrinalCommitment: "Suspension of theological naming",
+          phenomenologicalForm: "Acoustic/affective uncanny echo across evacuated interiority"
+        },
+        {
+          id: "uncanny-naturalism", type: "concept", label: "Uncanny Illusion of Naturalism", renPart: 3,
+          definition: "The derealization of naïve scientific materialism when consciousness perceives nature not as a homely ground, but as an eerie, deterministic puppet-theatre over an abyss.",
+          summary: "Drawing from Zapffe and Ligotti, naturalism pushed to terminal rigor self-destructs: matter, evolutionary drives, and the 'self' reveal themselves as spectral masks concealing ontological voidness.",
+          provenance: "source_grounded", confidence: 0.91,
+          tags: ["#pessimism", "#phenomenology", "#naturalism", "#madness"],
+          citations: ["nt-ligotti-2010", "nt-zapffe-1933"],
+          similarNodes: ["consciousness-hypertrophy", "void-resonance"],
+          tensions: ["tension-naturalism-collapse"],
+          collection: "REN III", revised: "2025-02",
+          voidWeight: 0.92, resonanceWeight: 0.28, evidenceDensity: 0.90,
+          doctrinalCommitment: "Anti-realist / Pessimistic critique of secular scientism",
+          phenomenologicalForm: "Depersonalized horror and ontological derealization of everyday world"
+        },
+        {
+          id: "consciousness-hypertrophy", type: "concept", label: "Consciousness as Hypertrophy", renPart: 2,
+          definition: "Zapffe's diagnosis of sapient self-awareness as a biological over-endowment—like the antlers of the extinct Irish elk—incapable of native home in nature.",
+          summary: "To survive its own panoramic gaze into futility and death, consciousness artificially narrows its field through isolation, anchoring, distraction, and sublimation.",
+          provenance: "source_grounded", confidence: 0.95,
+          tags: ["#pessimism", "#phenomenology", "#despair"],
+          citations: ["nt-zapffe-1933", "nt-ligotti-2010"],
+          similarNodes: ["uncanny-naturalism", "decreation", "insomniac-lucidity"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "REN II", revised: "2025-01",
+          voidWeight: 0.96, resonanceWeight: 0.14, evidenceDensity: 0.95,
+          doctrinalCommitment: "Biological-existential anti-teleology",
+          phenomenologicalForm: "Panoramic existential panic stripped of defensive repression"
+        },
+        {
+          id: "via-negativa", type: "concept", label: "Via Negativa", renPart: 5,
+          definition: "The apophatic discipline of stripping every finite, conceptual, and ontological predicate from the Ultimate—including the negation itself.",
+          summary: "Classical apophaticism (Pseudo-Dionysius, Eckhart) negates being and non-being alike. Nihiltheism radicalizes this method by severing the safety-net of institutional orthodoxy.",
+          provenance: "source_grounded", confidence: 0.97,
+          tags: ["#methodology", "#apophatic", "#mysticism"],
+          citations: ["nt-pseudo-dionysius-500", "nt-eckhart-1300"],
+          similarNodes: ["sunyata", "decreation", "paradoxical-transcendence"],
+          tensions: ["tension-nihilism-theism"],
+          collection: "Methodological Concepts", revised: "2024-12",
+          voidWeight: 0.82, resonanceWeight: 0.78, evidenceDensity: 0.98,
+          doctrinalCommitment: "Hyper-essential apophatic theology",
+          phenomenologicalForm: "Systematic cognitive kenosis and conceptual silence"
+        },
+        {
+          id: "sunyata", type: "concept", label: "Śūnyatā (Emptiness of Emptiness)", renPart: 5,
+          definition: "The radical absence of svabhāva (intrinsic self-nature) across all phenomena, recursively emptying emptiness itself so no hidden substance remains.",
+          summary: "In Nāgārjuna and Nishitani, śūnyatā is neither nihilistic annihilationism (ucchedavāda) nor eternalism, providing Nihiltheism's sharpest non-substantialist structural analogue.",
+          provenance: "source_grounded", confidence: 0.96,
+          tags: ["#ontology", "#apophatic", "#mysticism"],
+          citations: ["nt-nagarjuna-150", "nt-nishitani-1961"],
+          similarNodes: ["absolute-nothingness", "via-negativa"],
+          tensions: ["tension-void-vs-being", "tension-redemption-refusal"],
+          collection: "Comparative Structure", revised: "2025-01",
+          voidWeight: 0.88, resonanceWeight: 0.82, evidenceDensity: 0.97,
+          doctrinalCommitment: "Madhyamaka non-foundationalism / Pratītyasamutpāda",
+          phenomenologicalForm: "Bottomless release of reified ego and object boundaries"
+        },
+        {
+          id: "decreation", type: "concept", label: "Decreation (Décréation)", renPart: 4,
+          definition: "Simone Weil's unmaking of the autonomous 'I' so that created egoic gravity yields to the void without external destruction.",
+          summary: "Unlike destruction—which violently obliterates from without—decreation hollows out the imaginary sovereign self that perpetually plugs the void with false idols.",
+          provenance: "source_grounded", confidence: 0.91,
+          tags: ["#phenomenology", "#mysticism", "#apophatic", "#despair"],
+          citations: ["nt-weil-1947", "nt-eckhart-1300"],
+          similarNodes: ["void-resonance", "consciousness-hypertrophy"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "REN IV", revised: "2025-01",
+          voidWeight: 0.84, resonanceWeight: 0.85, evidenceDensity: 0.91,
+          doctrinalCommitment: "Kenotic Christian Platonism",
+          phenomenologicalForm: "Starvation of compensatory egoic imagination before raw affliction"
+        },
+        {
+          id: "insomniac-lucidity", type: "concept", label: "Insomniac Lucidity", renPart: 4,
+          definition: "Cioran's nocturnal hyper-wakefulness at madness's edge, where the continuity of sleep and worldly participation is irrevocably shattered.",
+          summary: "Sleep allows humanity to forget the abyss; radical insomnia strips away temporal anesthesia, forcing an unblinking confrontation with time, agony, and nonexistence.",
+          provenance: "source_grounded", confidence: 0.89,
+          tags: ["#despair", "#madness", "#pessimism", "#phenomenology"],
+          citations: ["nt-cioran-1934", "nt-kierkegaard-1844"],
+          similarNodes: ["consciousness-hypertrophy", "uncanny-naturalism"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "REN IV", revised: "2025-02",
+          voidWeight: 0.94, resonanceWeight: 0.38, evidenceDensity: 0.88,
+          doctrinalCommitment: "Anti-systematic lyrical skepticism",
+          phenomenologicalForm: "Nocturnal hyper-consciousness suspended at the border of madness"
+        },
+        {
+          id: "claim-unified-voice", type: "claim", label: "Journal314 Unified Voice Thesis", renPart: 1,
+          definition: "Thinkers separated by maximal doctrinal antagonism exhibit an isomorphic phenomenological structure when confronting terminal ontological collapse.",
+          summary: "Journal314 demonstrates that pessimistic anti-natalists (Zapffe, Cioran, Ligotti) and radical apophatic mystics (Eckhart, Nāgārjuna, Weil) traverse the exact same phenomenological abyss, diverging only at secondary metaphysical interpretation.",
+          premises: [
+            "Doctrinal systems (theism, Buddhism, scientific pessimism) impose divergent post-hoc metaphysical conclusions upon limit-experiences.",
+            "Phenomenological decomposition of dread, derealization, ego-collapse, and void-encounter across 53 thinkers isolates invariant structural moments.",
+            "Maximum-disparity pairings (e.g., Zapffe's biological hypertrophy and Eckhart's Gottheit desert) share identical evacuation of finite teleology."
+          ],
+          conclusion: "Therefore, a singular trans-historical phenomenological pattern—the Unified Voice of the Abyss—operates prior to doctrinal bifurcation.",
+          provenance: "user_authored", confidence: 0.91,
+          tags: ["#journal314", "#methodology", "#nihiltheism", "#phenomenology"],
+          citations: ["nt-eckhart-1300", "nt-zapffe-1933", "nt-nagarjuna-150", "nt-cioran-1934"],
+          similarNodes: ["nihiltheism", "synthesis-participation"],
+          tensions: ["tension-convergence-vs-dogma"],
+          collection: "Journal314 Core", revised: "2025-02",
+          voidWeight: 0.80, resonanceWeight: 0.88, evidenceDensity: 0.89
+        },
+        {
+          id: "claim-nihilism-as-aperture", type: "claim", label: "Nihilism as Sacred Aperture", renPart: 2,
+          definition: "The total collapse of teleological and theological meaning is the necessary epistemic purifier that exposes the unconditioned Unknown.",
+          summary: "Any 'God' or 'meaning' that survives nihilism unscathed is merely a projection of finite survival mechanisms (Zapffe's anchoring). Only absolute nihilism destroys idolatry thoroughly enough to open onto Nothingness.",
+          premises: [
+            "Finite meaning-structures and traditional theisms function as psychological anchoring mechanisms shielding egoic survival.",
+            "Abyssal nihilism systematically corrodes every finite anchor without remainder.",
+            "What remains after the annihilation of all finite idols is unconditioned Nothingness."
+          ],
+          conclusion: "Nihilism is not the antithesis of the sacred, but its most ruthless apophatic threshold.",
+          provenance: "user_authored", confidence: 0.93,
+          tags: ["#nihiltheism", "#apophatic", "#despair"],
+          citations: ["nt-tillich-1952", "nt-weil-1947", "nt-zapffe-1933"],
+          similarNodes: ["paradoxical-transcendence", "decreation"],
+          tensions: ["tension-nihilism-theism", "tension-redemption-refusal"],
+          collection: "Core Claims", revised: "2025-02",
+          voidWeight: 0.90, resonanceWeight: 0.91, evidenceDensity: 0.87
+        },
+        {
+          id: "quote-eckhart-god", type: "quote", label: "Eckhart: 'Pray God to rid me of God'", renPart: 5,
+          definition: "\"Therefore I pray to God that He may make me free of 'God,' for my essential being is above God insofar as we grasp God as the beginning of creatures.\"",
+          summary: "Primary textual anchor from Sermon 52 demonstrating that radical mystical poverty requires annihilating the relational, creator-God of theism to enter unconditioned Nothingness.",
+          provenance: "source_grounded", confidence: 1.0,
+          tags: ["#apophatic", "#mysticism"],
+          citations: ["nt-eckhart-1300"],
+          similarNodes: ["via-negativa", "absolute-nothingness"],
+          tensions: ["tension-nihilism-theism"],
+          collection: "Primary Passages", year: 1302,
+          voidWeight: 0.86, resonanceWeight: 0.94, evidenceDensity: 1.0
+        },
+        {
+          id: "quote-heidegger-nichts", type: "quote", label: "Heidegger: 'Das Nichts selbst nichtet'", renPart: 2,
+          definition: "\"The Nothing itself nihilates (Das Nichts selbst nichtet)... In the clear night of the nothing of anxiety the original openness of beings as such arises.\"",
+          summary: "Crucial phenomenological distinction separating logical negation (die Verneinung) from ontological dread (Angst), wherein beings as a whole slip away.",
+          provenance: "source_grounded", confidence: 1.0,
+          tags: ["#ontology", "#phenomenology", "#abyss"],
+          citations: ["nt-heidegger-1929"],
+          similarNodes: ["absolute-nothingness"],
+          tensions: ["tension-void-vs-being"],
+          collection: "Primary Passages", year: 1929,
+          voidWeight: 0.93, resonanceWeight: 0.62, evidenceDensity: 1.0
+        },
+        {
+          id: "quote-weil-void", type: "quote", label: "Weil: 'Enduring the Void'", renPart: 4,
+          definition: "\"To love truth means to endure the void and, as a result, to accept death. Truth is on the side of death.\"",
+          summary: "Anchors Nihiltheism's refusal of consolatory imagination: grace or truth is falsified the instant the intellect manufactures compensation to fill despair.",
+          provenance: "source_grounded", confidence: 1.0,
+          tags: ["#despair", "#apophatic", "#phenomenology"],
+          citations: ["nt-weil-1947"],
+          similarNodes: ["decreation", "void-resonance"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "Primary Passages", year: 1947,
+          voidWeight: 0.89, resonanceWeight: 0.80, evidenceDensity: 1.0
+        },
+        {
+          id: "cioran", type: "thinker", label: "Emil Cioran", born: 1911, died: 1995, renPart: 2,
+          definition: "Romanian-French aphorist of insomnia, ontological exile, suicide as existential horizon, and ecstatic despair.",
+          summary: "Cioran operates continuously at the border between terminal pessimism and inverted mysticism—describing himself as a mystic without God, saturated by the venom and lucidity of nonexistence.",
+          provenance: "source_grounded", confidence: 0.98,
+          tags: ["#pessimism", "#despair", "#madness", "#journal314"],
+          citations: ["nt-cioran-1934"],
+          similarNodes: ["zapffe", "ligotti", "eckhart"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "Journal314 Thinkers",
+          voidWeight: 0.96, resonanceWeight: 0.44, evidenceDensity: 0.95
+        },
+        {
+          id: "zapffe", type: "thinker", label: "Peter Wessel Zapffe", born: 1899, died: 1990, renPart: 3,
+          definition: "Norwegian philosopher of biological pessimism whose 1933 'The Last Messiah' diagnoses sapience as a tragic evolutionary excess.",
+          summary: "Zapffe strips human culture down to four panic-management mechanisms (isolation, anchoring, distraction, sublimation) erected against cosmic meaninglessness.",
+          provenance: "source_grounded", confidence: 0.98,
+          tags: ["#pessimism", "#naturalism", "#despair", "#journal314"],
+          citations: ["nt-zapffe-1933"],
+          similarNodes: ["ligotti", "cioran"],
+          tensions: ["tension-naturalism-collapse"],
+          collection: "Journal314 Thinkers",
+          voidWeight: 0.98, resonanceWeight: 0.12, evidenceDensity: 0.95
+        },
+        {
+          id: "ligotti", type: "thinker", label: "Thomas Ligotti", born: 1953, died: "present", renPart: 3,
+          definition: "Philosophical horror writer and pessimist articulating the uncanny illusion of selfhood and the 'malignantly useless' nature of existence.",
+          summary: "Extends Zapffe's biological tragedy into weird ontological horror: behind naturalistic normalcy lies a spectral puppetry devoid of agency or inherent worth.",
+          provenance: "source_grounded", confidence: 0.96,
+          tags: ["#pessimism", "#naturalism", "#madness", "#journal314"],
+          citations: ["nt-ligotti-2010"],
+          similarNodes: ["zapffe", "cioran"],
+          tensions: ["tension-naturalism-collapse"],
+          collection: "Journal314 Thinkers",
+          voidWeight: 0.99, resonanceWeight: 0.16, evidenceDensity: 0.93
+        },
+        {
+          id: "eckhart", type: "thinker", label: "Meister Eckhart", born: 1260, died: 1328, renPart: 5,
+          definition: "Dominican speculative mystic of Abgeschiedenheit (detachment) and the barren desert of the Gottheit beyond the Trinitarian God.",
+          summary: "Eckhart pushes Christian apophaticism to its heretical precipice, equating the uncreated spark of the soul with the pure Nothingness of the Godhead.",
+          provenance: "source_grounded", confidence: 0.98,
+          tags: ["#apophatic", "#mysticism", "#journal314"],
+          citations: ["nt-eckhart-1300"],
+          similarNodes: ["nagarjuna", "weil", "nishitani"],
+          tensions: ["tension-nihilism-theism"],
+          collection: "Journal314 Thinkers",
+          voidWeight: 0.80, resonanceWeight: 0.96, evidenceDensity: 0.97
+        },
+        {
+          id: "nagarjuna", type: "thinker", label: "Nāgārjuna", born: 150, died: 250, renPart: 5,
+          definition: "Founder of Madhyamaka Buddhism who deconstructed every metaphysical substance through tetralemmic (catuṣkoṭi) negation.",
+          summary: "Demonstrates via reductio ad absurdum (prasaṅga) that neither being, non-being, both, nor neither can stand as an independent metaphysical ground.",
+          provenance: "source_grounded", confidence: 0.98,
+          tags: ["#ontology", "#apophatic", "#journal314"],
+          citations: ["nt-nagarjuna-150"],
+          similarNodes: ["eckhart", "nishitani"],
+          tensions: ["tension-void-vs-being"],
+          collection: "Journal314 Thinkers",
+          voidWeight: 0.88, resonanceWeight: 0.82, evidenceDensity: 0.98
+        },
+        {
+          id: "nishitani", type: "thinker", label: "Keiji Nishitani", born: 1900, died: 1990, renPart: 5,
+          definition: "Kyoto School philosopher who confronted modern European nihilism directly as the existential gateway to absolute emptiness (śūnyatā).",
+          summary: "Insists that modern nihility (kyomu) cannot be overcome by retreating to pre-modern faith, but only by boring straight through the bottom of nihilism itself.",
+          provenance: "source_grounded", confidence: 0.97,
+          tags: ["#ontology", "#nihiltheism", "#apophatic", "#journal314"],
+          citations: ["nt-nishitani-1961"],
+          similarNodes: ["heidegger", "nagarjuna", "eckhart"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "Journal314 Thinkers",
+          voidWeight: 0.87, resonanceWeight: 0.89, evidenceDensity: 0.96
+        },
+        {
+          id: "heidegger", type: "thinker", label: "Martin Heidegger", born: 1889, died: 1976, renPart: 2,
+          definition: "Phenomenologist of Sein, Angst, Abgrund, and the active nihilation of das Nichts.",
+          summary: "Replaces Cartesian subjectivity with Dasein's thrownness into groundlessness, showing how fundamental anxiety discloses the Nothing prior to all scientific inquiry.",
+          provenance: "source_grounded", confidence: 0.98,
+          tags: ["#ontology", "#phenomenology", "#abyss", "#journal314"],
+          citations: ["nt-heidegger-1929"],
+          similarNodes: ["nishitani", "tillich", "kierkegaard"],
+          tensions: ["tension-void-vs-being"],
+          collection: "Journal314 Thinkers",
+          voidWeight: 0.86, resonanceWeight: 0.60, evidenceDensity: 0.98
+        },
+        {
+          id: "weil", type: "thinker", label: "Simone Weil", born: 1909, died: 1943, renPart: 4,
+          definition: "Mystic of malheur (affliction), decreation, and the refusal of imaginary consolation before the void.",
+          summary: "Articulates a fierce ethics of epistemic austerity: any attempt to soften affliction through theological fantasy betrays the void.",
+          provenance: "source_grounded", confidence: 0.97,
+          tags: ["#despair", "#apophatic", "#mysticism", "#journal314"],
+          citations: ["nt-weil-1947"],
+          similarNodes: ["eckhart", "cioran"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "Journal314 Thinkers",
+          voidWeight: 0.85, resonanceWeight: 0.87, evidenceDensity: 0.95
+        },
+        {
+          id: "tillich", type: "thinker", label: "Paul Tillich", born: 1886, died: 1965, renPart: 6,
+          definition: "Existential theologian of ontological anxiety and the 'God above the God of theism.'",
+          summary: "Provides a vital structural bridge at the boundary of theology: when the anxiety of emptiness and meaninglessness devours personalistic theism, absolute non-symbolic participation emerges.",
+          provenance: "source_grounded", confidence: 0.95,
+          tags: ["#ontology", "#nihiltheism", "#despair", "#journal314"],
+          citations: ["nt-tillich-1952"],
+          similarNodes: ["heidegger", "eckhart"],
+          tensions: ["tension-nihilism-theism"],
+          collection: "Journal314 Thinkers",
+          voidWeight: 0.70, resonanceWeight: 0.88, evidenceDensity: 0.94
+        },
+        {
+          id: "work-conspiracy", type: "work", label: "The Conspiracy Against the Human Race", year: 2010, renPart: 3,
+          definition: "Ligotti's philosophical treatise fusing Zapffe's 'The Last Messiah', Schopenhauer, and Mainländer with uncanny phenomenology.",
+          summary: "Dismantles optimistic naturalism and exposes conscious personhood as an eerie, self-deceiving fabrication suspended over nothing.",
+          provenance: "source_grounded", confidence: 0.98,
+          tags: ["#pessimism", "#naturalism"],
+          citations: ["nt-ligotti-2010", "nt-zapffe-1933"],
+          similarNodes: ["uncanny-naturalism"],
+          tensions: ["tension-naturalism-collapse"],
+          collection: "Corpus",
+          voidWeight: 0.97, resonanceWeight: 0.18, evidenceDensity: 0.96
+        },
+        {
+          id: "work-religion-nothingness", type: "work", label: "Religion and Nothingness", year: 1961, renPart: 5,
+          definition: "Nishitani's magnum opus diagnosing modern nihilism and radicalizing śūnyatā beyond subject-object ontology.",
+          summary: "Establishes the distinction between relative nihility (still haunted by clung-to absence) and absolute nothingness.",
+          provenance: "source_grounded", confidence: 0.98,
+          tags: ["#ontology", "#apophatic", "#nihiltheism"],
+          citations: ["nt-nishitani-1961"],
+          similarNodes: ["absolute-nothingness", "sunyata"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "Corpus",
+          voidWeight: 0.86, resonanceWeight: 0.90, evidenceDensity: 0.98
+        },
+        {
+          id: "tension-redemption-refusal", type: "tension", label: "Anti-Soteriological Fracture", renPart: 1,
+          definition: "Classical mysticism & Buddhism promise liberation (mokṣa, nirvāṇa, beatitude), whereas Nihiltheism suspects 'liberation' of functioning as one final Zapffean anchor.",
+          summary: "If śūnyatā or Eckhart's Gottheit resolves despair into serene equanimity, has it subtly betrayed the abyss for soteriological comfort?",
+          fracture: "Can one participate in the Transcendent Unknown without smuggling redemptive resolution back into the ontology of collapse?",
+          provenance: "user_authored", confidence: 0.92, status: "active aporia",
+          tags: ["#nihiltheism", "#paradox", "#pessimism"],
+          citations: ["nt-zapffe-1933", "nt-nishitani-1961", "nt-cioran-1934"],
+          similarNodes: ["tension-nihilism-theism"],
+          tensions: [],
+          collection: "Structural Tensions",
+          voidWeight: 0.94, resonanceWeight: 0.65, evidenceDensity: 0.88
+        },
+        {
+          id: "tension-nihilism-theism", type: "tension", label: "Apophasis vs. Ontological Annihilation", renPart: 5,
+          definition: "Does apophatic negation uncover a hyper-essential plenum (Pseudo-Dionysius) or sheer unredeemed vacuity (Zapffe/Ligotti)?",
+          summary: "The razor's edge of Nihiltheism: drift one millimeter toward affirmation and you relapse into covert theology; drift one millimeter toward positivism and you relapse into flat scientism.",
+          fracture: "How can Void-Resonance remain phenomenologically real without reifying 'Nothing' into a disguised metaphysical substance?",
+          provenance: "unresolved", confidence: 0.88, status: "core antinomy",
+          tags: ["#ontology", "#apophatic", "#paradox"],
+          citations: ["nt-pseudo-dionysius-500", "nt-ligotti-2010", "nt-nagarjuna-150"],
+          similarNodes: ["tension-void-vs-being"],
+          tensions: [],
+          collection: "Structural Tensions",
+          voidWeight: 0.91, resonanceWeight: 0.72, evidenceDensity: 0.90
+        },
+        {
+          id: "tension-convergence-vs-dogma", type: "tension", label: "Phenomenological Form vs. Doctrinal Conclusion", renPart: 1,
+          definition: "Methodological hazard in comparative philosophy: mistaking isomorphic abyssal phenomenology across thinkers for doctrinal agreement.",
+          summary: "Cioran and Eckhart both strip away finite meaning and temporal ego, yet Eckhart affirms uncreated beatitude while Cioran inhabits incurable lucidity.",
+          fracture: "Journal314 must preserve maximum doctrinal disparity while rigorously proving structural convergence at the level of lived collapse.",
+          provenance: "user_authored", confidence: 0.95, status: "methodological guard",
+          tags: ["#journal314", "#methodology"],
+          citations: ["nt-cioran-1934", "nt-eckhart-1300"],
+          similarNodes: ["claim-unified-voice"],
+          tensions: [],
+          collection: "Journal314 Core",
+          voidWeight: 0.76, resonanceWeight: 0.74, evidenceDensity: 0.91
+        },
+        {
+          id: "tension-naturalism-collapse", type: "tension", label: "Self-Refutation of Naïve Naturalism", renPart: 3,
+          definition: "Naturalism relies on evolutionary cognitive faculties to claim objective truth while admitting those faculties evolved strictly for adaptive illusion.",
+          summary: "When naturalistic disenchantment dissolves teleology, agency, and phenomenal realism, materialism itself becomes an uncanny hallucination.",
+          fracture: "Once naturalism consumes the observer's epistemic authority, reality opens onto uncanny groundlessness.",
+          provenance: "source_grounded", confidence: 0.89, status: "active aporia",
+          tags: ["#naturalism", "#pessimism", "#madness"],
+          citations: ["nt-ligotti-2010", "nt-zapffe-1933"],
+          similarNodes: ["uncanny-naturalism"],
+          tensions: [],
+          collection: "REN III",
+          voidWeight: 0.90, resonanceWeight: 0.30, evidenceDensity: 0.86
+        },
+        {
+          id: "tension-void-vs-being", type: "tension", label: "Reification of the Void", renPart: 5,
+          definition: "The linguistic trap whereby speaking of 'The Nothing' converts dynamic nihilation into a static grammatical noun.",
+          summary: "Nāgārjuna's 'emptiness of emptiness' and Heidegger's verbal 'nichten' battle grammar itself to prevent Nothingness from becoming another entity.",
+          fracture: "Can a systematic philosophy of Nihiltheism architecturally formalize Nothingness without betraying it through conceptual stasis?",
+          provenance: "source_grounded", confidence: 0.93, status: "perpetual guard",
+          tags: ["#ontology", "#methodology", "#abyss"],
+          citations: ["nt-nagarjuna-150", "nt-heidegger-1929"],
+          similarNodes: ["sunyata", "absolute-nothingness"],
+          tensions: [],
+          collection: "Structural Tensions",
+          voidWeight: 0.89, resonanceWeight: 0.66, evidenceDensity: 0.95
+        },
+        {
+          id: "question-madness-precipice", type: "question", label: "How is Participation sustained at Madness's Precipice?", renPart: 4,
+          definition: "Open research aporia: What existential discipline distinguishes lucid Nihiltheistic participation from psychotic fragmentation or Zapffean anchoring?",
+          summary: "If all four Zapffean defense mechanisms are suspended and all soteriological consolations refused, how does finite consciousness endure unmediated Infinite Nothingness?",
+          provenance: "user_authored", confidence: 0.80, status: "live inquiry",
+          tags: ["#madness", "#nihiltheism", "#phenomenology"],
+          citations: ["nt-cioran-1934", "nt-zapffe-1933", "nt-weil-1947"],
+          similarNodes: ["insomniac-lucidity", "synthesis-participation"],
+          tensions: ["tension-redemption-refusal"],
+          collection: "Live Inquiries",
+          voidWeight: 0.95, resonanceWeight: 0.76, evidenceDensity: 0.78
+        },
+        {
+          id: "synthesis-participation", type: "synthesis", label: "Radical Participation with Nothingness", renPart: 6,
+          definition: "Nihiltheism's non-redemptive praxis: wielding anxiety, despair, and ontological collapse as active participatory organs of the Unknown.",
+          summary: "Rather than curing despair (therapy), anesthetizing it (distraction), or redeeming it (soteriology), Radical Participation inhabits ontological collapse as the living liturgy of the Abyss.",
+          provenance: "user_authored", confidence: 0.94,
+          tags: ["#nihiltheism", "#synthesis", "#abyss", "#paradox"],
+          citations: ["nt-tillich-1952", "nt-weil-1947", "nt-cioran-1934", "nt-nishitani-1961"],
+          similarNodes: ["nihiltheism", "paradoxical-transcendence"],
+          tensions: ["tension-redemption-refusal", "tension-nihilism-theism"],
+          collection: "Core Framework",
+          voidWeight: 0.92, resonanceWeight: 0.97, evidenceDensity: 0.90
+        }
+      ];
+
+      const EDGES = [
+        { id: "e1",  source: "nihiltheism", target: "absolute-nothingness", type: "defines", edgeClass: "explicit", rationale: "Frames Absolute Nothingness as the unconditioned ground encountered through nihilism." },
+        { id: "e2",  source: "nihiltheism", target: "paradoxical-transcendence", type: "develops", edgeClass: "explicit", rationale: "Articulates transcendence strictly through the collapse of redemptive structures." },
+        { id: "e3",  source: "nihiltheism", target: "void-resonance", type: "defines", edgeClass: "explicit", rationale: "Names the uncanny non-theistic echo within the evacuated void." },
+        { id: "e4",  source: "nihiltheism", target: "synthesis-participation", type: "develops", edgeClass: "explicit", rationale: "Culminates in non-salvific Radical Participation rather than liberation." },
+        { id: "e5",  source: "claim-nihilism-as-aperture", target: "nihiltheism", type: "supports", edgeClass: "explicit", rationale: "Establishes why nihilistic collapse is required to destroy finite idols." },
+        { id: "e6",  source: "via-negativa", target: "paradoxical-transcendence", type: "supports", edgeClass: "explicit", rationale: "Supplies the apophatic stripping mechanism while suspending dogmatic closure." },
+        { id: "e7",  source: "sunyata", target: "absolute-nothingness", type: "parallels", edgeClass: "explicit", rationale: "Structural non-substantialist analogue preventing reification of the void." },
+        { id: "e8",  source: "decreation", target: "void-resonance", type: "supports", edgeClass: "explicit", rationale: "Silencing compensatory egoic imagination makes Void-Resonance audible." },
+        { id: "e9",  source: "uncanny-naturalism", target: "claim-nihilism-as-aperture", type: "supports", edgeClass: "explicit", rationale: "Terminal naturalism dissolves naïve materialism into uncanny groundlessness." },
+        { id: "e10", source: "consciousness-hypertrophy", target: "uncanny-naturalism", type: "develops", edgeClass: "explicit", rationale: "Biological over-endowment reveals nature and ego as adaptive illusions." },
+        { id: "e11", source: "eckhart", target: "quote-eckhart-god", type: "cites", edgeClass: "explicit", rationale: "Sermon 52 primary source." },
+        { id: "e12", source: "quote-eckhart-god", target: "via-negativa", type: "exemplifies", edgeClass: "explicit", rationale: "Negates the creator-God to enter the unconditioned Gottheit." },
+        { id: "e13", source: "heidegger", target: "quote-heidegger-nichts", type: "cites", edgeClass: "explicit", rationale: "1929 inaugural lecture Was ist Metaphysik?" },
+        { id: "e14", source: "quote-heidegger-nichts", target: "absolute-nothingness", type: "supports", edgeClass: "explicit", rationale: "Phenomenological disclosure of active nihilation in Angst." },
+        { id: "e15", source: "weil", target: "quote-weil-void", type: "cites", edgeClass: "explicit", rationale: "Gravity and Grace primary passage." },
+        { id: "e16", source: "quote-weil-void", target: "decreation", type: "exemplifies", edgeClass: "explicit", rationale: "Enduring the void without imaginary compensation." },
+        { id: "e17", source: "zapffe", target: "consciousness-hypertrophy", type: "defines", edgeClass: "explicit", rationale: "Formulated in 'The Last Messiah' (1933)." },
+        { id: "e18", source: "ligotti", target: "work-conspiracy", type: "belongs_to", edgeClass: "explicit", rationale: "Authored 2010 treatise." },
+        { id: "e19", source: "work-conspiracy", target: "uncanny-naturalism", type: "defines", edgeClass: "explicit", rationale: "Exposes naturalistic personhood as malignantly useless puppetry." },
+        { id: "e20", source: "zapffe", target: "work-conspiracy", type: "historicizes", edgeClass: "explicit", rationale: "Direct philosophical progenitor of Ligotti's thesis." },
+        { id: "e21", source: "cioran", target: "insomniac-lucidity", type: "defines", edgeClass: "explicit", rationale: "Nocturnal hyper-lucidity and ontological exile." },
+        { id: "e22", source: "nagarjuna", target: "sunyata", type: "defines", edgeClass: "explicit", rationale: "Mūlamadhyamakakārikā tetralemmic emptying." },
+        { id: "e23", source: "nishitani", target: "work-religion-nothingness", type: "belongs_to", edgeClass: "explicit", rationale: "1961 Kyoto School synthesis." },
+        { id: "e24", source: "work-religion-nothingness", target: "absolute-nothingness", type: "reframes", edgeClass: "explicit", rationale: "Traverses modern European nihility into śūnyatā." },
+        { id: "e25", source: "heidegger", target: "nishitani", type: "historicizes", edgeClass: "explicit", rationale: "Nishitani studied under Heidegger in Freiburg (1937–39) before critiquing his residual ontology." },
+        { id: "e26", source: "tillich", target: "paradoxical-transcendence", type: "supports", edgeClass: "explicit", rationale: "'God above the God of theism' appears within radical doubt and meaninglessness." },
+        { id: "e27", source: "tension-redemption-refusal", target: "sunyata", type: "critiques", edgeClass: "explicit", rationale: "Questions whether Buddhist soteriological liberation softens abyssal tragedy." },
+        { id: "e28", source: "tension-redemption-refusal", target: "synthesis-participation", type: "responds_to", edgeClass: "explicit", rationale: "Forces Participation to reject redemptive closure permanently." },
+        { id: "e29", source: "tension-nihilism-theism", target: "nihiltheism", type: "critiques", edgeClass: "explicit", rationale: "Tests whether Nihiltheism covertly re-theologizes the void." },
+        { id: "e30", source: "tension-void-vs-being", target: "absolute-nothingness", type: "critiques", edgeClass: "explicit", rationale: "Guards against grammatical substantivization of 'The Nothing'." },
+        { id: "e31", source: "tension-naturalism-collapse", target: "uncanny-naturalism", type: "supports", edgeClass: "explicit", rationale: "Internal epistemic fracture of reductive materialism." },
+        { id: "e32", source: "tension-convergence-vs-dogma", target: "claim-unified-voice", type: "critiques", edgeClass: "explicit", rationale: "Enforces strict distinction between phenomenological form and doctrinal agreement." },
+        { id: "e33", source: "insomniac-lucidity", target: "question-madness-precipice", type: "develops", edgeClass: "explicit", rationale: "Raises the existential problem of enduring unanesthetized reality." },
+        { id: "e34", source: "question-madness-precipice", target: "synthesis-participation", type: "responds_to", edgeClass: "derived", rationale: "Participation frames despair itself as rigorous methodological praxis." },
+        { id: "e35", source: "zapffe", target: "eckhart", type: "bridges", edgeClass: "suggested", rationale: "MAX-DISPARITY J314 BRIDGE: Zapffe's unmasking of finite 'anchoring' mechanisms structurally mirrors Eckhart's stripping of creaturely 'God' idols, despite diametrically opposed metaphysical conclusions." },
+        { id: "e36", source: "ligotti", target: "nagarjuna", type: "bridges", edgeClass: "suggested", rationale: "MAX-DISPARITY J314 BRIDGE: Ligotti's dismantling of autonomous selfhood ('nobody is somebody') shares formal anti-svabhāva structure with Nāgārjuna, diverging sharply on horror vs. soteriology." },
+        { id: "e37", source: "cioran", target: "weil", type: "parallels", edgeClass: "derived", rationale: "Shared refusal of psychological consolation and relentless fidelity to lucid affliction." },
+        { id: "e38", source: "claim-unified-voice", target: "nihiltheism", type: "supports", edgeClass: "derived", rationale: "Provides trans-historical comparative warrant for Nihiltheism across 53 thinkers." }
+      ];
+
+      return { NODE_TYPES, REN_PARTS, EDGE_CLASSES, EDGE_TYPES, PROVENANCE, GRAPH_MODES, CITATIONS, NODES, EDGES };
+    })();
+
+    // ============================================================
+    // 2. GRAPH SPATIAL ENGINE — SUBTLE CLUSTER GRAVITY WELL
+    //    Implements custom D3 force + SVG radial potential field
+    //    reinforcing ontological kinship of selected clusters.
+    // ============================================================
+    const graphSpatialEngine = (() => {
+      let enabled = true;
+      let strength = 0.16;       // Subtle harmonic well constant (0.00 - 0.40)
+      let activeClusterIds = new Set();
+      let anchorNodeId = null;
+      let clusterLabel = "";
+      let lastWellTelemetry = { active: false, cx: 0, cy: 0, radius: 0, memberCount: 0 };
+
+      function createClusterGravityForce(getCanvasCenter, isPhaseSpaceFn) {
+        let nodes = [];
+
+        function force(alpha) {
+          if (!enabled || isPhaseSpaceFn() || activeClusterIds.size < 2) {
+            lastWellTelemetry.active = false;
+            return;
+          }
+
+          const members = [];
+          const outsiders = [];
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i];
+            if (!Number.isFinite(n.x) || !Number.isFinite(n.y)) continue;
+            if (activeClusterIds.has(n.id)) members.push(n);
+            else outsiders.push(n);
+          }
+
+          if (members.length < 2) {
+            lastWellTelemetry.active = false;
+            return;
+          }
+
+          // Compute ontological mass-weighted centroid (anchor node carries 2.2x mass)
+          let sumW = 0, sumX = 0, sumY = 0;
+          for (let i = 0; i < members.length; i++) {
+            const m = members[i];
+            const w = (m.id === anchorNodeId ? 2.2 : 1.0) + 0.25 * (m.voidWeight ?? 0.5);
+            sumW += w;
+            sumX += m.x * w;
+            sumY += m.y * w;
+          }
+          const center = getCanvasCenter();
+          // Gently tether cluster centroid slightly toward viewport center so it doesn't drift off-canvas
+          const cx = (sumX / sumW) * 0.92 + center.x * 0.08;
+          const cy = (sumY / sumW) * 0.92 + center.y * 0.08;
+
+          // Ideal orbital equilibrium radius scales softly with sqrt(memberCount)
+          const idealOrbit = Math.min(145, Math.max(52, 34 * Math.sqrt(members.length)));
+          const wellRadius = idealOrbit + 44;
+
+          // 1. Subtle inward harmonic attraction for cluster members (with soft-core floor to prevent overlap)
+          for (let i = 0; i < members.length; i++) {
+            const m = members[i];
+            const dx = cx - m.x;
+            const dy = cy - m.y;
+            const dist = Math.hypot(dx, dy) || 0.001;
+
+            if (m.id === anchorNodeId) {
+              // Anchor settles smoothly near centroid
+              m.vx += dx * strength * 0.85 * alpha;
+              m.vy += dy * strength * 0.85 * alpha;
+            } else {
+              // Members settle into a coherent orbital basin around the anchor/centroid
+              const radialDelta = dist - idealOrbit * 0.68;
+              if (radialDelta > 0) {
+                const pull = Math.min(18, radialDelta * strength * alpha);
+                m.vx += (dx / dist) * pull;
+                m.vy += (dy / dist) * pull;
+              } else if (dist < 28) {
+                // Soft-core repulsion prevents collapse into a single point
+                const push = (28 - dist) * 0.06 * alpha;
+                m.vx -= (dx / dist) * push;
+                m.vy -= (dy / dist) * push;
+              }
+            }
+          }
+
+          // 2. Subtle peripheral clearance for non-cluster nodes invading the gravity basin
+          const clearanceRadius = wellRadius + 24;
+          for (let i = 0; i < outsiders.length; i++) {
+            const o = outsiders[i];
+            const dx = o.x - cx;
+            const dy = o.y - cy;
+            const dist = Math.hypot(dx, dy) || 0.001;
+            if (dist < clearanceRadius) {
+              const push = ((clearanceRadius - dist) / clearanceRadius) * (strength * 1.35) * alpha * 18;
+              o.vx += (dx / dist) * push;
+              o.vy += (dy / dist) * push;
+            }
+          }
+
+          lastWellTelemetry = {
+            active: true,
+            cx,
+            cy,
+            radius: wellRadius,
+            innerRadius: idealOrbit * 0.68,
+            memberCount: members.length
+          };
+        }
+
+        force.initialize = function(_nodes) {
+          nodes = _nodes || [];
+        };
+
+        return force;
+      }
+
+      function renderWellField(wellGroup, renderedNodes, isPhaseSpace) {
+        if (!wellGroup) return;
+        if (!enabled || isPhaseSpace || activeClusterIds.size < 2) {
+          wellGroup.selectAll("*").remove();
+          lastWellTelemetry.active = false;
+          return;
+        }
+
+        const members = renderedNodes.filter(n => activeClusterIds.has(n.id) && Number.isFinite(n.x) && Number.isFinite(n.y));
+        if (members.length < 2) {
+          wellGroup.selectAll("*").remove();
+          lastWellTelemetry.active = false;
+          return;
+        }
+
+        let sumW = 0, sumX = 0, sumY = 0;
+        for (let i = 0; i < members.length; i++) {
+          const m = members[i];
+          const w = (m.id === anchorNodeId ? 2.2 : 1.0) + 0.25 * (m.voidWeight ?? 0.5);
+          sumW += w;
+          sumX += m.x * w;
+          sumY += m.y * w;
+        }
+        const cx = sumX / sumW;
+        const cy = sumY / sumW;
+
+        let maxDist = 48;
+        for (let i = 0; i < members.length; i++) {
+          const d = Math.hypot(members[i].x - cx, members[i].y - cy);
+          if (d > maxDist) maxDist = d;
+        }
+        const outerR = Math.min(260, Math.max(76, maxDist + 34));
+        const innerR = outerR * 0.56;
+
+        lastWellTelemetry = { active: true, cx, cy, radius: outerR, innerRadius: innerR, memberCount: members.length };
+
+        // Bind single well container
+        const wellData = [{ cx, cy, outerR, innerR, label: clusterLabel || `CLUSTER WELL (${members.length})` }];
+
+        const disc = wellGroup.selectAll("circle.gravity-well-disc").data(wellData);
+        disc.join("circle")
+          .attr("class", "gravity-well-disc")
+          .attr("cx", d => d.cx)
+          .attr("cy", d => d.cy)
+          .attr("r", d => d.outerR)
+          .attr("fill", "url(#gravity-well-grad)");
+
+        const outerRing = wellGroup.selectAll("circle.gravity-well-ring").data(wellData);
+        outerRing.join("circle")
+          .attr("class", "gravity-well-ring")
+          .attr("cx", d => d.cx)
+          .attr("cy", d => d.cy)
+          .attr("r", d => d.outerR);
+
+        const innerRing = wellGroup.selectAll("circle.gravity-well-inner-ring").data(wellData);
+        innerRing.join("circle")
+          .attr("class", "gravity-well-inner-ring")
+          .attr("cx", d => d.cx)
+          .attr("cy", d => d.cy)
+          .attr("r", d => d.innerR);
+
+        // Subtle radial ontological tethers from centroid to cluster members
+        const tethers = wellGroup.selectAll("line.gravity-well-tether").data(members, d => d.id);
+        tethers.join("line")
+          .attr("class", "gravity-well-tether")
+          .attr("x1", cx)
+          .attr("y1", cy)
+          .attr("x2", d => d.x)
+          .attr("y2", d => d.y);
+
+        const caption = wellGroup.selectAll("text.gravity-well-label").data(wellData);
+        caption.join("text")
+          .attr("class", "gravity-well-label")
+          .attr("x", d => d.cx)
+          .attr("y", d => d.cy - d.outerR - 7)
+          .text(d => d.label);
+      }
+
+      function setCluster(idsIterable, anchorId = null, label = "") {
+        activeClusterIds = new Set(idsIterable || []);
+        anchorNodeId = anchorId;
+        clusterLabel = label;
+      }
+
+      function setEnabled(flag) { enabled = Boolean(flag); }
+      function isEnabled() { return enabled; }
+      function setStrength(val) { strength = SecurityGuard.parseUnitInterval(val, 0.16); }
+      function getStrength() { return strength; }
+      function getActiveClusterIds() { return new Set(activeClusterIds); }
+      function getTelemetry() { return Object.assign({}, lastWellTelemetry, { enabled, strength, configuredSize: activeClusterIds.size }); }
+
+      return {
+        createClusterGravityForce,
+        renderWellField,
+        setCluster,
+        setEnabled,
+        isEnabled,
+        setStrength,
+        getStrength,
+        getActiveClusterIds,
+        getTelemetry
+      };
+    })();
+
+    // ============================================================
+    // 3. GRAPH ENGINE v3.0 (O(V+E) Adjacency + Gravity Well + Phase-Space)
+    // ============================================================
+    const GraphEngine = (() => {
+      let svg, g, wellGroup, guideGroup, linkGroup, edgeLabelGroup, nodeGroup, labelGroup;
+      let simulation, zoomBehavior;
+      let width = 960, height = 700;
+      let currentMode = "clarity";
+      let phaseSpaceActive = false;
+      let showEdgeLabels = false;
+      let showSuggestedOverride = false;
+
+      let focusedNodeId = null;
+      let lockedNeighborhoodId = null;
+      let selectedNodes = new Set();
+
+      let activeFilters = {
+        types: new Set(),
+        renParts: new Set(),
+        tags: new Set(),
+        evidenceOnly: false
+      };
+
+      let renderedNodes = [];
+      let renderedEdges = [];
+      let adjacencyMap = new Map(); // O(V + E) pre-indexed active neighbor lookup
+      let clickTimer = null;
+
+      const NODE_RADIUS = {
+        concept: 14, claim: 12, quote: 9.5, thinker: 13,
+        work: 10, reflection: 11, question: 11.5, tension: 12.5, synthesis: 15
+      };
+
+      function nodeColor(n) { return GRAPH_DATA.NODE_TYPES[n.type]?.color || "#666"; }
+      function nodeRadius(n) { return NODE_RADIUS[n.type] || 11; }
+
+      function isNodeVisible(n) {
+        if (activeFilters.types.size > 0 && !activeFilters.types.has(n.type)) return false;
+        if (activeFilters.renParts.size > 0 && !activeFilters.renParts.has(Number(n.renPart))) return false;
+        if (activeFilters.tags.size > 0 && !(n.tags || []).some(t => activeFilters.tags.has(t))) return false;
+        if (activeFilters.evidenceOnly && (n.evidenceDensity || 0) < 0.75) return false;
+
+        if (currentMode === "genealogy" && !["thinker", "work", "quote"].includes(n.type)) return false;
+        if (currentMode === "corpus" && !["work", "quote", "thinker", "concept"].includes(n.type)) return false;
+        return true;
+      }
+
+      function computeEdgeOpacity(e) {
+        if (e.edgeClass === "suggested" && currentMode !== "discovery" && !showSuggestedOverride) return 0;
+        if (currentMode === "clarity" && e.edgeClass !== "explicit") return 0;
+        const base = GRAPH_DATA.EDGE_CLASSES[e.edgeClass]?.opacity ?? 0.55;
+        if (currentMode === "tension") {
+          return ["critiques", "contradicts", "responds_to"].includes(e.type) ? 0.92 : 0.10;
+        }
+        if (currentMode === "genealogy") {
+          return ["historicizes", "belongs_to", "cites"].includes(e.type) ? 0.9 : 0.2;
+        }
+        if (currentMode === "corpus") {
+          return ["belongs_to", "cites", "exemplifies", "defines"].includes(e.type) ? 0.85 : 0.12;
+        }
+        return base;
+      }
+
+      function rebuildAdjacencyIndex() {
+        adjacencyMap = new Map();
+        for (let i = 0; i < renderedNodes.length; i++) {
+          adjacencyMap.set(renderedNodes[i].id, new Set());
+        }
+        for (let i = 0; i < renderedEdges.length; i++) {
+          const e = renderedEdges[i];
+          if (computeEdgeOpacity(e) <= 0.01) continue;
+          const sid = e.source.id || e.source;
+          const tid = e.target.id || e.target;
+          if (adjacencyMap.has(sid)) adjacencyMap.get(sid).add(tid);
+          if (adjacencyMap.has(tid)) adjacencyMap.get(tid).add(sid);
+        }
+      }
+
+      function getNeighborIds(nodeId) {
+        return adjacencyMap.get(nodeId) || new Set();
+      }
+
+      function syncGravityWellCluster(reheat = true) {
+        if (selectedNodes.size >= 2) {
+          const arr = [...selectedNodes];
+          graphSpatialEngine.setCluster(arr, arr[0], `DIALECTICAL CLUSTER (${arr.length})`);
+        } else if (lockedNeighborhoodId) {
+          const nbs = getNeighborIds(lockedNeighborhoodId);
+          const cluster = new Set([lockedNeighborhoodId, ...nbs]);
+          const anchor = GRAPH_DATA.NODES.find(n => n.id === lockedNeighborhoodId);
+          graphSpatialEngine.setCluster(cluster, lockedNeighborhoodId, `LOCKED EGO WELL · ${anchor ? anchor.label : lockedNeighborhoodId}`);
+        } else if (focusedNodeId) {
+          const nbs = getNeighborIds(focusedNodeId);
+          const cluster = new Set([focusedNodeId, ...nbs]);
+          const anchor = GRAPH_DATA.NODES.find(n => n.id === focusedNodeId);
+          graphSpatialEngine.setCluster(cluster, focusedNodeId, `ONTOLOGICAL WELL · ${anchor ? anchor.label : focusedNodeId}`);
+        } else {
+          graphSpatialEngine.setCluster([], null, "");
+        }
+
+        if (reheat && simulation && !phaseSpaceActive) {
+          simulation.alpha(Math.max(simulation.alpha(), 0.34)).restart();
+        } else if (wellGroup) {
+          graphSpatialEngine.renderWellField(wellGroup, renderedNodes, phaseSpaceActive);
+        }
+      }
+
+      function init() {
+        const wrap = document.getElementById("canvas-wrap");
+        const rect = wrap.getBoundingClientRect();
+        width = Math.max(320, rect.width || 960);
+        height = Math.max(280, rect.height || 700);
+
+        svg = d3.select("#graph-svg").attr("viewBox", `0 0 ${width} ${height}`);
+
+        const defs = svg.append("defs");
+        // Radial gradient for subtle ontological gravity well
+        const radGrad = defs.append("radialGradient")
+          .attr("id", "gravity-well-grad")
+          .attr("cx", "50%").attr("cy", "50%").attr("r", "50%");
+        radGrad.append("stop").attr("offset", "0%").attr("stop-color", "#7c3aed").attr("stop-opacity", "0.17");
+        radGrad.append("stop").attr("offset", "58%").attr("stop-color", "#4c1d95").attr("stop-opacity", "0.07");
+        radGrad.append("stop").attr("offset", "100%").attr("stop-color", "#050508").attr("stop-opacity", "0.0");
+
+        Object.entries(GRAPH_DATA.EDGE_TYPES).forEach(([key, cfg]) => {
+          defs.append("marker")
+            .attr("id", `arrow-${key}`)
+            .attr("viewBox", "0 -4 8 8")
+            .attr("refX", 19)
+            .attr("refY", 0)
+            .attr("markerWidth", 5)
+            .attr("markerHeight", 5)
+            .attr("orient", "auto")
+            .append("path")
+            .attr("d", "M0,-3.5L8,0L0,3.5")
+            .attr("fill", cfg.color);
+        });
+
+        g = svg.append("g").attr("class", "graph-root");
+        wellGroup = g.append("g").attr("class", "gravity-well-layer");
+        guideGroup = g.append("g").attr("class", "guide-layer");
+        linkGroup = g.append("g").attr("class", "link-layer");
+        edgeLabelGroup = g.append("g").attr("class", "edge-label-layer").attr("pointer-events", "none");
+        nodeGroup = g.append("g").attr("class", "node-layer");
+        labelGroup = g.append("g").attr("class", "label-layer").attr("pointer-events", "none");
+
+        zoomBehavior = d3.zoom()
+          .scaleExtent([0.2, 4.5])
+          .on("zoom", ev => g.attr("transform", ev.transform));
+        svg.call(zoomBehavior).on("dblclick.zoom", null);
+
+        svg.on("click", ev => {
+          if (ev.target.id === "graph-svg") {
+            focusedNodeId = null;
+            syncGravityWellCluster(true);
+            refreshVisualStates();
+          }
+        });
+
+        window.addEventListener("resize", () => {
+          const r = wrap.getBoundingClientRect();
+          width = Math.max(320, r.width || 960);
+          height = Math.max(280, r.height || 700);
+          svg.attr("viewBox", `0 0 ${width} ${height}`);
+          if (phaseSpaceActive) renderPhaseGuides();
+          if (simulation) simulation.alpha(0.25).restart();
+        });
+
+        rebuildGraph();
+      }
+
+      function renderPhaseGuides() {
+        guideGroup.selectAll("*").remove();
+        if (!phaseSpaceActive) return;
+
+        const padX = 110, padY = 85;
+        const plotW = Math.max(420, width - padX * 2);
+        const plotH = Math.max(340, height - padY * 2);
+
+        guideGroup.append("rect")
+          .attr("x", padX).attr("y", padY)
+          .attr("width", plotW).attr("height", plotH)
+          .attr("fill", "rgba(15, 12, 28, 0.28)")
+          .attr("stroke", "rgba(124, 58, 237, 0.25)")
+          .attr("rx", 8);
+
+        guideGroup.append("line").attr("class", "axis-guide")
+          .attr("x1", padX + plotW / 2).attr("y1", padY)
+          .attr("x2", padX + plotW / 2).attr("y2", padY + plotH);
+        guideGroup.append("line").attr("class", "axis-guide")
+          .attr("x1", padX).attr("y1", padY + plotH / 2)
+          .attr("x2", padX + plotW).attr("y2", padY + plotH / 2);
+
+        guideGroup.append("text").attr("class", "axis-label")
+          .attr("x", padX + plotW - 12).attr("y", padY + 20).attr("text-anchor", "end")
+          .style("fill", "#a78bfa").text("IV · NIHILTHEISTIC APERTURE (High Void × High Resonance)");
+
+        guideGroup.append("text").attr("class", "axis-label")
+          .attr("x", padX + plotW - 12).attr("y", padY + plotH - 12).attr("text-anchor", "end")
+          .style("fill", "#ef4444").text("II · TERMINAL PESSIMISM / HYPERTROPHY (High Void × Low Resonance)");
+
+        guideGroup.append("text").attr("class", "axis-label")
+          .attr("x", padX + 12).attr("y", padY + 20)
+          .style("fill", "#34d399").text("III · KATAPHATIC / THEOLOGICAL CONSOLATION");
+
+        guideGroup.append("text").attr("class", "axis-label")
+          .attr("x", padX + plotW / 2).attr("y", padY + plotH + 24).attr("text-anchor", "middle")
+          .text("VOID WEIGHT (ABYSSAL NEGATION & GROUNDLESSNESS) →");
+
+        guideGroup.append("text").attr("class", "axis-label")
+          .attr("transform", `translate(${padX - 24}, ${padY + plotH / 2}) rotate(-90)`)
+          .attr("text-anchor", "middle")
+          .text("RESONANCE WEIGHT (APOPHATIC / TRANSCENDENT ECHO) →");
+      }
+
+      function phaseX(n) {
+        const padX = 110;
+        const plotW = Math.max(420, width - padX * 2);
+        return padX + (n.voidWeight ?? 0.5) * plotW;
+      }
+
+      function phaseY(n) {
+        const padY = 85;
+        const plotH = Math.max(340, height - padY * 2);
+        return padY + (1 - (n.resonanceWeight ?? 0.5)) * plotH;
+      }
+
+      function rebuildGraph() {
+        const posCache = new Map(renderedNodes.map(n => [n.id, { x: n.x, y: n.y }]));
+        renderedNodes = GRAPH_DATA.NODES.filter(isNodeVisible).map(n => {
+          const prev = posCache.get(n.id);
+          return Object.assign({}, n, {
+            x: prev && Number.isFinite(prev.x) ? prev.x : width / 2 + (Math.random() - 0.5) * 260,
+            y: prev && Number.isFinite(prev.y) ? prev.y : height / 2 + (Math.random() - 0.5) * 220
+          });
+        });
+
+        const visibleIds = new Set(renderedNodes.map(n => n.id));
+        renderedEdges = GRAPH_DATA.EDGES
+          .filter(e => visibleIds.has(e.source.id || e.source) && visibleIds.has(e.target.id || e.target))
+          .map(e => Object.assign({}, e, {
+            source: e.source.id || e.source,
+            target: e.target.id || e.target
+          }));
+
+        rebuildAdjacencyIndex();
+        syncGravityWellCluster(false);
+        renderPhaseGuides();
+
+        if (simulation) simulation.stop();
+
+        simulation = d3.forceSimulation(renderedNodes)
+          .force("link", d3.forceLink(renderedEdges).id(d => d.id)
+            .distance(e => phaseSpaceActive ? 90 : (e.edgeClass === "suggested" ? 165 : 116))
+            .strength(e => phaseSpaceActive ? 0.04 : (e.edgeClass === "suggested" ? 0.15 : 0.52)))
+          .force("charge", d3.forceManyBody().strength(phaseSpaceActive ? -45 : -370))
+          .force("collide", d3.forceCollide().radius(d => nodeRadius(d) + (phaseSpaceActive ? 14 : 19)))
+          .force("clusterGravity", graphSpatialEngine.createClusterGravityForce(
+            () => ({ x: width / 2, y: height / 2 }),
+            () => phaseSpaceActive
+          ));
+
+        if (phaseSpaceActive) {
+          simulation
+            .force("x", d3.forceX(d => phaseX(d)).strength(0.88))
+            .force("y", d3.forceY(d => phaseY(d)).strength(0.88));
+        } else {
+          simulation
+            .force("center", d3.forceCenter(width / 2, height / 2))
+            .force("x", d3.forceX(width / 2).strength(0.042))
+            .force("y", d3.forceY(height / 2).strength(0.042));
+        }
+
+        linkGroup.selectAll("*").remove();
+        const linkWrap = linkGroup.selectAll("g.edge-wrap")
+          .data(renderedEdges, d => d.id)
+          .join("g")
+          .attr("class", "edge-wrap");
+
+        linkWrap.append("line")
+          .attr("class", "graph-link")
+          .attr("stroke", d => GRAPH_DATA.EDGE_TYPES[d.type]?.color || "#555")
+          .attr("stroke-width", d => d.edgeClass === "explicit" ? 1.55 : 1.25)
+          .attr("stroke-dasharray", d => {
+            const dash = GRAPH_DATA.EDGE_CLASSES[d.edgeClass]?.dash;
+            return dash === "none" ? null : dash;
+          })
+          .attr("marker-end", d => `url(#arrow-${d.type})`);
+
+        linkWrap.append("line")
+          .attr("class", "graph-link-hit")
+          .on("click", (ev, d) => {
+            ev.stopPropagation();
+            if (computeEdgeOpacity(d) <= 0.02) return;
+            UI.showEdgeDetail(d);
+          });
+
+        edgeLabelGroup.selectAll("*").remove();
+        edgeLabelGroup.selectAll("text")
+          .data(renderedEdges, d => d.id)
+          .join("text")
+          .attr("font-family", "JetBrains Mono, monospace")
+          .attr("font-size", "8px")
+          .attr("fill", "#6c7186")
+          .attr("text-anchor", "middle")
+          .text(d => GRAPH_DATA.EDGE_TYPES[d.type]?.label || d.type);
+
+        nodeGroup.selectAll("*").remove();
+        const nSel = nodeGroup.selectAll("g.node-group")
+          .data(renderedNodes, d => d.id)
+          .join("g")
+          .attr("class", "node-group")
+          .call(d3.drag()
+            .on("start", (ev, d) => {
+              d._dragStartX = ev.x;
+              d._dragStartY = ev.y;
+              d._wasDragged = false;
+              if (!ev.active) simulation.alphaTarget(0.25).restart();
+              d.fx = d.x; d.fy = d.y;
+            })
+            .on("drag", (ev, d) => {
+              if (Math.hypot(ev.x - d._dragStartX, ev.y - d._dragStartY) > 4) {
+                d._wasDragged = true;
+              }
+              d.fx = ev.x; d.fy = ev.y;
+            })
+            .on("end", (ev, d) => {
+              if (!ev.active) simulation.alphaTarget(0);
+              if (!phaseSpaceActive) { d.fx = null; d.fy = null; }
+            })
+          )
+          .on("click", (ev, d) => {
+            ev.stopPropagation();
+            if (d._wasDragged) {
+              d._wasDragged = false;
+              return;
+            }
+            if (ev.shiftKey) {
+              toggleMultiSelect(d.id);
+              return;
+            }
+            if (clickTimer) clearTimeout(clickTimer);
+            clickTimer = setTimeout(() => {
+              focusNode(d.id, false);
+            }, 175);
+          })
+          .on("dblclick", (ev, d) => {
+            ev.stopPropagation();
+            if (clickTimer) clearTimeout(clickTimer);
+            lockedNeighborhoodId = (lockedNeighborhoodId === d.id) ? null : d.id;
+            focusedNodeId = d.id;
+            syncGravityWellCluster(true);
+            UI.setStatusBar(lockedNeighborhoodId
+              ? `1-Hop Ego Gravity Well Locked: ${d.label} [Esc to release]`
+              : "Neighborhood lock released");
+            refreshVisualStates();
+            const fullNode = GRAPH_DATA.NODES.find(x => x.id === d.id);
+            UI.showNodeDetail(fullNode, renderedEdges);
+          });
+
+        nSel.append("circle")
+          .attr("class", "node-halo")
+          .attr("r", d => nodeRadius(d) + 4.5)
+          .attr("stroke", d => d.type === "tension" ? "#ef4444" : (GRAPH_DATA.PROVENANCE[d.provenance]?.color || "#555"))
+          .attr("stroke-width", d => d.type === "tension" ? 1.4 : 1.0)
+          .attr("stroke-opacity", 0.38);
+
+        nSel.append("circle")
+          .attr("class", "node-selected-ring")
+          .attr("r", d => nodeRadius(d) + 8)
+          .attr("opacity", 0);
+
+        nSel.append("circle")
+          .attr("class", "node-core")
+          .attr("r", d => nodeRadius(d))
+          .attr("fill", d => nodeColor(d) + "28")
+          .attr("stroke", d => nodeColor(d))
+          .attr("stroke-width", 1.8);
+
+        nSel.append("text")
+          .attr("class", "node-glyph")
+          .text(d => GRAPH_DATA.NODE_TYPES[d.type]?.glyph || "·");
+
+        labelGroup.selectAll("*").remove();
+        labelGroup.selectAll("text.node-label")
+          .data(renderedNodes, d => d.id)
+          .join("text")
+          .attr("class", "node-label")
+          .attr("dx", d => nodeRadius(d) + 6)
+          .attr("dy", 3.5)
+          .text(d => d.label);
+
+        simulation.on("tick", () => {
+          graphSpatialEngine.renderWellField(wellGroup, renderedNodes, phaseSpaceActive);
+
+          linkGroup.selectAll("line.graph-link")
+            .attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+            .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+
+          linkGroup.selectAll("line.graph-link-hit")
+            .attr("x1", d => d.source.x).attr("y1", d => d.source.y)
+            .attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+
+          edgeLabelGroup.selectAll("text")
+            .attr("x", d => (d.source.x + d.target.x) / 2)
+            .attr("y", d => (d.source.y + d.target.y) / 2 - 4);
+
+          nodeGroup.selectAll("g.node-group")
+            .attr("transform", d => `translate(${d.x},${d.y})`);
+
+          labelGroup.selectAll("text.node-label")
+            .attr("x", d => d.x)
+            .attr("y", d => d.y);
+        });
+
+        refreshVisualStates();
+        updateBannerStats();
+      }
+
+      // O(V + E) visual state computation using pre-cached neighbor sets
+      function refreshVisualStates() {
+        const lockedNeighbors = lockedNeighborhoodId ? getNeighborIds(lockedNeighborhoodId) : null;
+        const focusNeighbors = focusedNodeId ? getNeighborIds(focusedNodeId) : null;
+
+        function evalNodeOpacity(d) {
+          if (lockedNeighborhoodId && d.id !== lockedNeighborhoodId && !lockedNeighbors.has(d.id)) {
+            return 0.12;
+          }
+          let op = 1.0;
+          if (currentMode === "evidence") {
+            op = 0.18 + (d.evidenceDensity || 0.5) * 0.82;
+          } else if (currentMode === "tension") {
+            const inTension = d.type === "tension" || d.type === "question" || (d.tensions && d.tensions.length > 0);
+            op = inTension ? 1.0 : 0.28;
+          }
+          if (focusedNodeId && !lockedNeighborhoodId && d.id !== focusedNodeId && !focusNeighbors.has(d.id)) {
+            op *= 0.25;
+          }
+          return op;
+        }
+
+        nodeGroup.selectAll("g.node-group").each(function(d) {
+          const el = d3.select(this);
+          el.style("opacity", evalNodeOpacity(d));
+          el.select(".node-selected-ring")
+            .attr("opacity", (selectedNodes.has(d.id) || d.id === focusedNodeId) ? 0.95 : 0);
+        });
+
+        labelGroup.selectAll("text.node-label")
+          .style("opacity", d => evalNodeOpacity(d));
+
+        linkGroup.selectAll("line.graph-link")
+          .style("stroke-opacity", d => {
+            const op = computeEdgeOpacity(d);
+            if (op <= 0) return 0;
+            const sid = d.source.id || d.source;
+            const tid = d.target.id || d.target;
+            if (lockedNeighborhoodId && sid !== lockedNeighborhoodId && tid !== lockedNeighborhoodId) return 0.04;
+            if (focusedNodeId && sid !== focusedNodeId && tid !== focusedNodeId) return op * 0.18;
+            return op;
+          })
+          .style("pointer-events", d => computeEdgeOpacity(d) > 0.02 ? "stroke" : "none");
+
+        edgeLabelGroup.selectAll("text")
+          .style("opacity", d => {
+            if (!showEdgeLabels) return 0;
+            const op = computeEdgeOpacity(d);
+            if (op <= 0.05) return 0;
+            const sid = d.source.id || d.source;
+            const tid = d.target.id || d.target;
+            if (focusedNodeId && sid !== focusedNodeId && tid !== focusedNodeId) return 0.1;
+            return 0.85;
+          });
+      }
+
+      function focusNode(nodeId, panTo = true) {
+        const fullNode = GRAPH_DATA.NODES.find(n => n.id === nodeId);
+        if (!fullNode) return;
+        focusedNodeId = nodeId;
+        syncGravityWellCluster(true);
+        refreshVisualStates();
+        UI.showNodeDetail(fullNode, renderedEdges);
+
+        if (panTo) {
+          const rn = renderedNodes.find(n => n.id === nodeId);
+          if (rn && Number.isFinite(rn.x) && Number.isFinite(rn.y)) {
+            const transform = d3.zoomIdentity.translate(width / 2 - rn.x * 1.25, height / 2 - rn.y * 1.25).scale(1.25);
+            svg.transition().duration(450).call(zoomBehavior.transform, transform);
+          }
+        }
+      }
+
+      function toggleMultiSelect(nodeId) {
+        if (selectedNodes.has(nodeId)) selectedNodes.delete(nodeId);
+        else selectedNodes.add(nodeId);
+        syncGravityWellCluster(true);
+        refreshVisualStates();
+        UI.syncSelectionToComparison([...selectedNodes]);
+      }
+
+      function setMode(modeId) {
+        currentMode = modeId;
+        const m = GRAPH_DATA.GRAPH_MODES.find(x => x.id === modeId);
+        if (m) {
+          document.getElementById("banner-icon").textContent = m.icon;
+          document.getElementById("banner-title").textContent = m.label;
+          document.getElementById("banner-desc").textContent = m.desc;
+        }
+        document.querySelectorAll("#mode-bar .mode-btn").forEach(btn => {
+          btn.classList.toggle("mode-btn-active", btn.dataset.mode === modeId);
+        });
+        rebuildGraph();
+      }
+
+      function togglePhaseSpace() {
+        phaseSpaceActive = !phaseSpaceActive;
+        document.getElementById("btn-phase-space").classList.toggle("active", phaseSpaceActive);
+        UI.setStatusBar(phaseSpaceActive
+          ? "Phase-Space Active: Void-Weight (X) × Resonance-Weight (Y)"
+          : "Returned to Force-Directed Gravity-Well Topology");
+        if (!phaseSpaceActive) {
+          renderedNodes.forEach(n => { n.fx = null; n.fy = null; });
+        }
+        rebuildGraph();
+        fitView();
+      }
+
+      function toggleGravityWell() {
+        const next = !graphSpatialEngine.isEnabled();
+        graphSpatialEngine.setEnabled(next);
+        document.getElementById("btn-gravity-well").classList.toggle("active", next);
+        syncGravityWellCluster(true);
+        UI.setStatusBar(next
+          ? "graphSpatialEngine: Subtle Cluster Gravity Well Enabled"
+          : "graphSpatialEngine: Cluster Gravity Well Suspended");
+      }
+
+      function setGravityWellStrength(val) {
+        graphSpatialEngine.setStrength(val);
+        if (simulation && !phaseSpaceActive) simulation.alpha(0.28).restart();
+      }
+
+      function updateBannerStats() {
+        const activeEdges = renderedEdges.filter(e => computeEdgeOpacity(e) > 0.02).length;
+        document.getElementById("banner-stats").textContent =
+          `${renderedNodes.length} NODES · ${activeEdges} ACTIVE RELATIONS`;
+      }
+
+      function zoomIn() { svg.transition().duration(220).call(zoomBehavior.scaleBy, 1.3); }
+      function zoomOut() { svg.transition().duration(220).call(zoomBehavior.scaleBy, 0.75); }
+
+      function fitView() {
+        if (renderedNodes.length === 0 || !svg) return;
+        const validX = renderedNodes.map(n => Number.isFinite(n.x) ? n.x : width / 2);
+        const validY = renderedNodes.map(n => Number.isFinite(n.y) ? n.y : height / 2);
+        const minX = Math.min(...validX) - 80, maxX = Math.max(...validX) + 80;
+        const minY = Math.min(...validY) - 80, maxY = Math.max(...validY) + 80;
+        const bw = Math.max(220, maxX - minX), bh = Math.max(220, maxY - minY);
+        const safeW = Math.max(320, width), safeH = Math.max(280, height);
+        const scale = Math.min(2.0, Math.max(0.25, 0.86 / Math.max(bw / safeW, bh / safeH)));
+        const tx = safeW / 2 - scale * (minX + maxX) / 2;
+        const ty = safeH / 2 - scale * (minY + maxY) / 2;
+        if (Number.isFinite(scale) && Number.isFinite(tx) && Number.isFinite(ty)) {
+          svg.transition().duration(450).call(zoomBehavior.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+        }
+      }
+
+      function clearSelection() {
+        focusedNodeId = null;
+        lockedNeighborhoodId = null;
+        selectedNodes.clear();
+        syncGravityWellCluster(true);
+        refreshVisualStates();
+        UI.renderTray();
+        UI.setStatusBar("Selection, locks & cluster gravity wells cleared");
+      }
+
+      function setFilterState(updater) {
+        updater(activeFilters);
+        rebuildGraph();
+      }
+
+      function setEdgeOptions({ labels, suggested }) {
+        if (labels !== undefined) showEdgeLabels = labels;
+        if (suggested !== undefined) showSuggestedOverride = suggested;
+        rebuildAdjacencyIndex();
+        syncGravityWellCluster(true);
+        refreshVisualStates();
+        updateBannerStats();
+      }
+
+      function tickSynchronously(iterations = 25) {
+        if (!simulation) return;
+        for (let i = 0; i < iterations; i++) simulation.tick();
+        graphSpatialEngine.renderWellField(wellGroup, renderedNodes, phaseSpaceActive);
+      }
+
+      return {
+        init, rebuildGraph, focusNode, setMode, togglePhaseSpace, toggleGravityWell, setGravityWellStrength,
+        zoomIn, zoomOut, fitView, clearSelection, setFilterState, setEdgeOptions, tickSynchronously,
+        getSelectedIds: () => [...selectedNodes],
+        getActiveFilters: () => activeFilters,
+        getRenderedNodes: () => renderedNodes,
+        getAdjacencyMap: () => adjacencyMap
+      };
+    })();
+
+    // ============================================================
+    // 4. UI, SOCRATECH Ω AUDITOR & EXPORTER (XSS-Hardened Delegation)
+    // ============================================================
+    const UI = (() => {
+      const esc = SecurityGuard.escapeHtml;
+      let workspaceTray = ["nihiltheism", "claim-unified-voice", "tension-redemption-refusal"];
+      let statusTimer = null;
+
+      function setStatusBar(msg) {
+        const el = document.getElementById("status-bar");
+        if (!el) return;
+        el.textContent = msg || "";
+        el.style.opacity = msg ? "1" : "0";
+        if (statusTimer) clearTimeout(statusTimer);
+        statusTimer = setTimeout(() => { el.style.opacity = "0"; }, 3600);
+      }
+
+      function ensureRightPanelOpen(heading) {
+        const rp = document.getElementById("right-panel");
+        rp.classList.remove("collapsed");
+        if (heading) document.getElementById("right-panel-heading").textContent = heading;
+      }
+
+      function toggleRightPanel() {
+        document.getElementById("right-panel").classList.toggle("collapsed");
+      }
+
+      function renderFilterRail() {
+        const af = GraphEngine.getActiveFilters();
+
+        const typeWrap = document.getElementById("filter-types");
+        typeWrap.innerHTML = Object.entries(GRAPH_DATA.NODE_TYPES).map(([type, cfg]) => {
+          const count = GRAPH_DATA.NODES.filter(n => n.type === type).length;
+          const active = af.types.has(type);
+          return `
+            <button data-action="filter-type" data-type="${esc(type)}"
+              class="w-full flex items-center justify-between px-2 py-1 rounded text-[10.5px] border transition-all ${active ? 'bg-neutral-900 border-violet-500/50 text-white' : 'border-transparent text-neutral-400 hover:bg-neutral-900/60'}">
+              <span class="flex items-center gap-2">
+                <span class="mono-font text-xs" style="color:${esc(cfg.color)}">${esc(cfg.glyph)}</span>
+                <span>${esc(cfg.label)}</span>
+              </span>
+              <span class="mono-font text-[9px] text-neutral-600">${count}</span>
+            </button>`;
+        }).join("");
+
+        const renWrap = document.getElementById("filter-ren");
+        renWrap.innerHTML = Object.entries(GRAPH_DATA.REN_PARTS).map(([num, cfg]) => {
+          const active = af.renParts.has(Number(num));
+          return `
+            <button data-action="filter-ren" data-ren="${esc(num)}"
+              class="w-full text-left px-2 py-1 rounded text-[10px] border transition-all flex items-center gap-2 ${active ? 'bg-neutral-900 border-violet-500/50 text-white' : 'border-transparent text-neutral-400 hover:bg-neutral-900/60'}">
+              <span class="mono-font text-[9px] font-bold w-5 flex-shrink-0" style="color:${esc(cfg.color)}">${esc(cfg.roman)}.</span>
+              <span class="truncate">${esc(cfg.title)}</span>
+            </button>`;
+        }).join("");
+
+        const allTags = [...new Set(GRAPH_DATA.NODES.flatMap(n => n.tags || []))].sort();
+        const tagWrap = document.getElementById("filter-tags");
+        tagWrap.innerHTML = allTags.map(t => {
+          const active = af.tags.has(t);
+          return `
+            <button data-action="filter-tag" data-tag="${esc(t)}"
+              class="text-[9px] mono-font px-1.5 py-0.5 rounded border transition-all ${active ? 'border-violet-500 text-violet-300 bg-violet-950/40' : 'border-neutral-800 text-neutral-500 hover:text-neutral-300'}">${esc(t)}</button>`;
+        }).join("");
+      }
+
+      function toggleTypeFilter(type) {
+        GraphEngine.setFilterState(af => {
+          if (af.types.has(type)) af.types.delete(type); else af.types.add(type);
+        });
+        renderFilterRail();
+      }
+
+      function toggleRenFilter(num) {
+        const n = Number(num);
+        GraphEngine.setFilterState(af => {
+          if (af.renParts.has(n)) af.renParts.delete(n); else af.renParts.add(n);
+        });
+        renderFilterRail();
+      }
+
+      function filterByTag(tag) {
+        GraphEngine.setFilterState(af => {
+          if (af.tags.has(tag)) af.tags.delete(tag); else af.tags.add(tag);
+        });
+        renderFilterRail();
+      }
+
+      function resetFilters() {
+        document.getElementById("chk-evidence-only").checked = false;
+        GraphEngine.setFilterState(af => {
+          af.types.clear(); af.renParts.clear(); af.tags.clear(); af.evidenceOnly = false;
+        });
+        renderFilterRail();
+        setStatusBar("All ontological & REN filters cleared");
+      }
+
+      function showNodeDetail(node, edges) {
+        if (!node) return;
+        ensureRightPanelOpen(`Node Inspector · ${node.type.toUpperCase()}`);
+        const inner = document.getElementById("node-detail-inner");
+        const tc = GRAPH_DATA.NODE_TYPES[node.type];
+        const color = tc?.color || "#7c3aed";
+        const prov = GRAPH_DATA.PROVENANCE[node.provenance];
+        const ren = GRAPH_DATA.REN_PARTS[node.renPart];
+        const conf = node.confidence != null ? Math.round(node.confidence * 100) : null;
+
+        const allEdges = edges || GRAPH_DATA.EDGES;
+        const outEdges = allEdges.filter(e => (e.source.id || e.source) === node.id);
+        const inEdges = allEdges.filter(e => (e.target.id || e.target) === node.id);
+
+        const cites = (node.citations || [])
+          .map(id => GRAPH_DATA.CITATIONS.find(c => c.id === id)).filter(Boolean);
+
+        const tensionNodes = (node.tensions || [])
+          .map(id => GRAPH_DATA.NODES.find(n => n.id === id)).filter(Boolean);
+
+        const connectedIds = new Set([
+          ...outEdges.map(e => e.target.id || e.target),
+          ...inEdges.map(e => e.source.id || e.source)
+        ]);
+        const similar = (node.similarNodes || [])
+          .map(id => GRAPH_DATA.NODES.find(n => n.id === id))
+          .filter(n => n && !connectedIds.has(n.id));
+
+        const inTray = workspaceTray.includes(node.id);
+
+        inner.innerHTML = `
+          <div class="border-b border-neutral-800/70 pb-4 mb-4">
+            <div class="flex items-center justify-between mb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="text-base mono-font" style="color:${esc(color)};">${esc(tc?.glyph || "·")}</span>
+                <span class="text-[9px] mono-font tracking-widest uppercase px-2 py-0.5 rounded-full border"
+                  style="color:${esc(color)};border-color:${esc(color)}44;background:${esc(color)}14;">${esc(tc?.label || node.type)}</span>
+              </div>
+              ${prov ? `<span class="text-[9px] mono-font px-1.5 py-0.5 rounded border"
+                style="color:${esc(prov.color)};border-color:${esc(prov.color)}44;background:${esc(prov.color)}12;">${esc(prov.label)}</span>` : ""}
+            </div>
+
+            <h2 class="text-base font-bold text-white leading-snug mb-1.5">${esc(node.label)}</h2>
+            ${node.definition ? `<p class="text-[11.5px] text-neutral-400 italic leading-relaxed mb-3">${esc(node.definition)}</p>` : ""}
+
+            <div class="grid grid-cols-3 gap-2 p-2 rounded-lg bg-neutral-950 border border-neutral-900 mb-2.5 mono-font text-[9px]">
+              <div>
+                <div class="text-neutral-600">VOID WT</div>
+                <div class="text-red-400 font-semibold">${Math.round((node.voidWeight ?? 0.5)*100)}%</div>
+              </div>
+              <div>
+                <div class="text-neutral-600">RESONANCE</div>
+                <div class="text-violet-400 font-semibold">${Math.round((node.resonanceWeight ?? 0.5)*100)}%</div>
+              </div>
+              <div>
+                <div class="text-neutral-600">CONFIDENCE</div>
+                <div class="text-emerald-400 font-semibold">${conf ?? 85}%</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 text-[9px] mono-font text-neutral-500 mt-2">
+              ${ren ? `<span class="px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-800" style="color:${esc(ren.color)}">REN ${esc(ren.roman)}: ${esc(ren.title)}</span>` : ""}
+              ${node.born ? `<span class="px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-800">${esc(node.born)}–${esc(node.died || "")}</span>` : ""}
+              ${node.year ? `<span class="px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-800">${esc(node.year)}</span>` : ""}
+              ${node.status ? `<span class="px-1.5 py-0.5 rounded bg-red-950/40 border border-red-900/40 text-red-400 uppercase">${esc(node.status)}</span>` : ""}
+            </div>
+
+            ${(node.tags || []).length > 0 ? `
+            <div class="flex flex-wrap gap-1 mt-2.5">
+              ${node.tags.map(t => `<button data-action="filter-tag" data-tag="${esc(t)}" class="text-[9px] mono-font px-2 py-0.5 rounded-full border border-neutral-800 text-neutral-400 hover:border-violet-500 hover:text-white">${esc(t)}</button>`).join("")}
+            </div>` : ""}
+          </div>
+
+          <div class="border-b border-neutral-800/70 pb-4 mb-4">
+            <div class="section-label"><span>Analytical Summary</span></div>
+            <p class="text-[12px] text-neutral-300 leading-relaxed">${esc(node.summary)}</p>
+
+            ${(node.phenomenologicalForm || node.doctrinalCommitment) ? `
+            <div class="mt-3 p-2.5 rounded-lg bg-neutral-900/50 border border-neutral-800/80 space-y-1.5 text-[10.5px]">
+              <div class="text-[8.5px] mono-font uppercase tracking-wider text-violet-400">Journal314 Disjunction Guard</div>
+              ${node.phenomenologicalForm ? `<div><span class="text-neutral-500 mono-font text-[9.5px]">Phenomenological Form:</span> <span class="text-neutral-200">${esc(node.phenomenologicalForm)}</span></div>` : ""}
+              ${node.doctrinalCommitment ? `<div><span class="text-neutral-500 mono-font text-[9.5px]">Doctrinal Commitment:</span> <span class="text-amber-300/90">${esc(node.doctrinalCommitment)}</span></div>` : ""}
+            </div>` : ""}
+
+            ${node.premises && node.premises.length > 0 ? `
+            <div class="mt-3.5 space-y-1.5 p-2.5 rounded-lg bg-indigo-950/15 border border-indigo-900/30">
+              <div class="text-[9px] text-indigo-400 mono-font uppercase tracking-wider mb-1">Syllogistic Architecture</div>
+              ${node.premises.map((p, i) => `
+                <div class="flex gap-2 text-[11px]">
+                  <span class="text-indigo-500 mono-font w-5 flex-shrink-0">P${i+1}</span>
+                  <span class="text-neutral-300">${esc(p)}</span>
+                </div>`).join("")}
+              <div class="flex gap-2 text-[11px] pt-2 mt-1.5 border-t border-indigo-900/30">
+                <span class="mono-font font-bold w-5 flex-shrink-0 text-emerald-400">∴</span>
+                <span class="text-emerald-300 font-medium">${esc(node.conclusion)}</span>
+              </div>
+            </div>` : ""}
+
+            ${node.fracture ? `
+            <div class="mt-3 p-2.5 rounded-lg bg-red-950/25 border border-red-900/40">
+              <div class="text-[9px] text-red-400 mono-font uppercase tracking-wider mb-1">⚡ Unresolved Fracture</div>
+              <p class="text-[11px] text-red-200/90 leading-relaxed">${esc(node.fracture)}</p>
+            </div>` : ""}
+          </div>
+
+          ${cites.length > 0 ? `
+          <div class="border-b border-neutral-800/70 pb-4 mb-4">
+            <div class="section-label"><span>Textual Provenance (${cites.length})</span></div>
+            <div class="space-y-2">
+              ${cites.map(c => `
+                <div class="text-[10px] mono-font p-2.5 rounded-lg bg-neutral-900/60 border border-neutral-800">
+                  <div class="font-semibold text-neutral-200">${esc(c.author)} — <span class="text-amber-400 italic">${esc(c.work)}</span> (${esc(c.year)})</div>
+                  <div class="text-neutral-500 text-[9px] mt-0.5">Loc: ${esc(c.pageRef)}</div>
+                  ${c.note ? `<div class="text-neutral-400 font-sans text-[10.5px] mt-1 leading-relaxed">${esc(c.note)}</div>` : ""}
+                </div>`).join("")}
+            </div>
+          </div>` : ""}
+
+          <div class="border-b border-neutral-800/70 pb-4 mb-4">
+            <div class="section-label"><span>Structural Relations (${outEdges.length + inEdges.length})</span></div>
+            <div class="space-y-1.5">
+              ${outEdges.map(e => {
+                const target = GRAPH_DATA.NODES.find(n => n.id === (e.target.id || e.target));
+                if (!target) return "";
+                const ec = GRAPH_DATA.EDGE_TYPES[e.type]?.color || "#888";
+                return `
+                  <div data-action="focus-node" data-id="${esc(target.id)}" class="flex items-center justify-between p-1.5 rounded bg-neutral-900/40 hover:bg-neutral-800/70 border border-neutral-800/60 cursor-pointer text-[11px]">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="mono-font text-[9px] px-1.5 py-0.5 rounded" style="color:${esc(ec)};background:${esc(ec)}18">${esc(e.type)} →</span>
+                      <span class="text-neutral-200 truncate">${esc(target.label)}</span>
+                    </div>
+                    <span class="mono-font text-[8.5px] text-neutral-600">${esc(e.edgeClass)}</span>
+                  </div>`;
+              }).join("")}
+              ${inEdges.map(e => {
+                const source = GRAPH_DATA.NODES.find(n => n.id === (e.source.id || e.source));
+                if (!source) return "";
+                const ec = GRAPH_DATA.EDGE_TYPES[e.type]?.color || "#888";
+                return `
+                  <div data-action="focus-node" data-id="${esc(source.id)}" class="flex items-center justify-between p-1.5 rounded bg-neutral-900/40 hover:bg-neutral-800/70 border border-neutral-800/60 cursor-pointer text-[11px]">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-neutral-300 truncate">${esc(source.label)}</span>
+                      <span class="mono-font text-[9px] px-1.5 py-0.5 rounded" style="color:${esc(ec)};background:${esc(ec)}18">→ ${esc(e.type)}</span>
+                    </div>
+                    <span class="mono-font text-[8.5px] text-neutral-600">${esc(e.edgeClass)}</span>
+                  </div>`;
+              }).join("")}
+            </div>
+          </div>
+
+          ${(tensionNodes.length > 0 || similar.length > 0) ? `
+          <div class="border-b border-neutral-800/70 pb-4 mb-4 space-y-3">
+            ${tensionNodes.length > 0 ? `
+              <div>
+                <div class="section-label"><span class="text-red-400">⚡ Active Tensions</span></div>
+                <div class="space-y-1">
+                  ${tensionNodes.map(t => `
+                    <button data-action="focus-node" data-id="${esc(t.id)}" class="w-full text-left px-2.5 py-1.5 rounded bg-red-950/20 border border-red-900/30 hover:border-red-500/50 text-[11px] text-red-300">
+                      ⚡ ${esc(t.label)}
+                    </button>`).join("")}
+                </div>
+              </div>` : ""}
+
+            ${similar.length > 0 ? `
+              <div>
+                <div class="section-label"><span class="text-emerald-400">⟡ Unbridged Structural Resonances</span></div>
+                <div class="space-y-1">
+                  ${similar.map(s => `
+                    <div class="flex items-center justify-between px-2 py-1.5 rounded bg-neutral-900/50 border border-neutral-800 text-[11px]">
+                      <button data-action="focus-node" data-id="${esc(s.id)}" class="text-neutral-300 hover:text-white truncate">${esc(s.label)}</button>
+                      <button data-action="forge-bridge" data-source="${esc(node.id)}" data-target="${esc(s.id)}" class="text-[8.5px] mono-font text-emerald-400 hover:underline flex-shrink-0">+ Bridge</button>
+                    </div>`).join("")}
+                </div>
+              </div>` : ""}
+          </div>` : ""}
+
+          <div class="flex flex-wrap gap-2">
+            <button data-action="toggle-tray" data-id="${esc(node.id)}" class="tool-btn ${inTray ? 'active' : ''}">
+              ${inTray ? '✓ Pinned in Tray' : '+ Pin to Tray'}
+            </button>
+            <button data-action="compare-tray" data-id="${esc(node.id)}" class="tool-btn">⇄ Dialectical Compare</button>
+          </div>
+        `;
+      }
+
+      function showEdgeDetail(edge) {
+        ensureRightPanelOpen("Edge Inspector · Relation");
+        const sNode = GRAPH_DATA.NODES.find(n => n.id === (edge.source.id || edge.source));
+        const tNode = GRAPH_DATA.NODES.find(n => n.id === (edge.target.id || edge.target));
+        const et = GRAPH_DATA.EDGE_TYPES[edge.type] || { color: "#888", label: edge.type };
+        const ec = GRAPH_DATA.EDGE_CLASSES[edge.edgeClass] || { label: edge.edgeClass, trust: "unknown" };
+
+        document.getElementById("node-detail-inner").innerHTML = `
+          <div class="space-y-4">
+            <div class="p-3 rounded-lg bg-neutral-950 border border-neutral-800">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[9px] mono-font uppercase px-2 py-0.5 rounded border" style="color:${esc(et.color)};border-color:${esc(et.color)}55">${esc(et.label)}</span>
+                <span class="text-[9px] mono-font text-neutral-400">Class: <strong>${esc(ec.label)}</strong> (${esc(ec.trust)})</span>
+              </div>
+              <div class="text-xs text-white font-semibold">${esc(sNode?.label || edge.source)}</div>
+              <div class="text-[10px] mono-font text-neutral-500 my-1">──[ ${esc(et.label)} ]──▶</div>
+              <div class="text-xs text-white font-semibold">${esc(tNode?.label || edge.target)}</div>
+            </div>
+
+            <div>
+              <div class="section-label"><span>Philosophical Justification</span></div>
+              <p class="text-[12px] text-neutral-300 leading-relaxed">${esc(edge.rationale || "Explicit structural relation in graph schema.")}</p>
+            </div>
+
+            ${edge.edgeClass !== "explicit" ? `
+            <div class="p-3 rounded-lg bg-emerald-950/20 border border-emerald-900/40 space-y-2">
+              <div class="text-[9.5px] mono-font text-emerald-400 uppercase">Epistemic Hardening</div>
+              <p class="text-[11px] text-neutral-400">Promote this ${esc(edge.edgeClass)} bridge to a confirmed <strong>explicit</strong> relation in Clarity Mode.</p>
+              <button data-action="promote-edge" data-edge="${esc(edge.id)}" class="tool-btn active">✓ Harden to Explicit</button>
+            </div>` : ""}
+          </div>
+        `;
+      }
+
+      function promoteEdge(edgeId) {
+        const target = GRAPH_DATA.EDGES.find(e => e.id === edgeId);
+        if (!target) return;
+        target.edgeClass = "explicit";
+        GraphEngine.rebuildGraph();
+        showEdgeDetail(target);
+        setStatusBar("Relation hardened to Explicit epistemic status");
+      }
+
+      function forgeBridge(sourceId, targetId) {
+        if (!sourceId || !targetId || sourceId === targetId) return;
+        const exists = GRAPH_DATA.EDGES.some(e =>
+          ((e.source.id || e.source) === sourceId && (e.target.id || e.target) === targetId) ||
+          ((e.source.id || e.source) === targetId && (e.target.id || e.target) === sourceId)
+        );
+        if (exists) {
+          setStatusBar("Relation already exists between these nodes");
+          return;
+        }
+        GRAPH_DATA.EDGES.push({
+          id: "e-user-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+          source: sourceId,
+          target: targetId,
+          type: "bridges",
+          edgeClass: "explicit",
+          rationale: "Forged via Socratech Ω / Structural Resonance inspector."
+        });
+        GraphEngine.rebuildGraph();
+        GraphEngine.focusNode(sourceId, false);
+        setStatusBar("Explicit structural bridge inscribed");
+      }
+
+      function syncSelectionToComparison(ids) {
+        if (ids.length < 2) {
+          if (ids.length === 1) setStatusBar("1 node Shift-selected — Shift+Click a second node for Cluster Gravity Well & Comparison");
+          return;
+        }
+        renderComparisonDrawer(ids.slice(0, 4));
+      }
+
+      function compareWithTray(nodeId) {
+        const other = workspaceTray.find(id => id !== nodeId) || "nihiltheism";
+        renderComparisonDrawer([nodeId, other]);
+      }
+
+      function renderComparisonDrawer(ids) {
+        const nodes = ids.map(id => GRAPH_DATA.NODES.find(n => n.id === id)).filter(Boolean);
+        if (nodes.length < 2) return;
+        ensureRightPanelOpen(`Dialectical Matrix · ${nodes.length} Nodes`);
+
+        const [a, b] = nodes;
+        const voidDelta = Math.abs((a.voidWeight ?? 0.5) - (b.voidWeight ?? 0.5));
+        const resDelta = Math.abs((a.resonanceWeight ?? 0.5) - (b.resonanceWeight ?? 0.5));
+        const sharedTags = (a.tags || []).filter(t => (b.tags || []).includes(t));
+
+        const maxDisparity = (voidDelta < 0.22 && resDelta > 0.45)
+          ? "MAXIMUM-DISPARITY CONVERGENCE DETECTED: Both nodes inhabit equivalently high abyssal groundlessness (Void Weight), yet diverge sharply in Resonant/Soteriological interpretation—prime Journal314 evidence."
+          : "MODERATE / COMPLEMENTARY TOPOLOGY: Inspect phenomenological form against doctrinal commitment below to prevent conflation.";
+
+        document.getElementById("node-detail-inner").innerHTML = `
+          <div class="space-y-4">
+            <div class="p-3 rounded-lg bg-violet-950/20 border border-violet-800/40">
+              <div class="text-[9px] mono-font uppercase tracking-wider text-violet-300 mb-1">Journal314 Convergence Diagnostic</div>
+              <p class="text-[11px] text-neutral-200 leading-relaxed">${esc(maxDisparity)}</p>
+              <div class="mt-2 flex gap-3 text-[9.5px] mono-font text-neutral-400">
+                <span>Δ Void: ${(voidDelta*100).toFixed(0)}%</span>
+                <span>Δ Resonance: ${(resDelta*100).toFixed(0)}%</span>
+                <span>Shared Tags: ${sharedTags.length}</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3">
+              ${nodes.map(n => {
+                const tc = GRAPH_DATA.NODE_TYPES[n.type];
+                return `
+                  <div class="p-3 rounded-lg bg-neutral-950 border border-neutral-800 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <span class="font-bold text-white text-xs">${esc(tc?.glyph || "")} ${esc(n.label)}</span>
+                      <span class="text-[9px] mono-font text-neutral-500">V:${Math.round((n.voidWeight??0.5)*100)}% · R:${Math.round((n.resonanceWeight??0.5)*100)}%</span>
+                    </div>
+                    <p class="text-[11px] text-neutral-400 italic">${esc(n.definition || n.summary)}</p>
+                    ${n.phenomenologicalForm ? `<div class="text-[10px] text-neutral-300"><strong class="text-violet-400 mono-font">Phenomenology:</strong> ${esc(n.phenomenologicalForm)}</div>` : ""}
+                    ${n.doctrinalCommitment ? `<div class="text-[10px] text-neutral-300"><strong class="text-amber-400 mono-font">Doctrine:</strong> ${esc(n.doctrinalCommitment)}</div>` : ""}
+                  </div>`;
+              }).join("")}
+            </div>
+
+            <button data-action="forge-bridge" data-source="${esc(a.id)}" data-target="${esc(b.id)}" class="w-full py-2 rounded bg-emerald-950/40 hover:bg-emerald-900/50 border border-emerald-700/50 text-emerald-300 text-[10px] mono-font uppercase tracking-wider">
+              ⊕ Inscribe Explicit Bridge (${esc(a.label)} ↔ ${esc(b.label)})
+            </button>
+          </div>
+        `;
+      }
+
+      function showSocratechAudit() {
+        ensureRightPanelOpen("Socratech Ω · Constitutional Auditor");
+
+        const adj = new Set();
+        GRAPH_DATA.EDGES.forEach(e => {
+          const s = e.source.id || e.source, t = e.target.id || e.target;
+          adj.add(`${s}|${t}`); adj.add(`${t}|${s}`);
+        });
+
+        const thinkersAndConcepts = GRAPH_DATA.NODES.filter(n => ["thinker", "concept"].includes(n.type));
+        const disparityCandidates = [];
+        for (let i = 0; i < thinkersAndConcepts.length; i++) {
+          for (let j = i + 1; j < thinkersAndConcepts.length; j++) {
+            const a = thinkersAndConcepts[i], b = thinkersAndConcepts[j];
+            if (adj.has(`${a.id}|${b.id}`)) continue;
+            if ((a.voidWeight || 0) >= 0.8 && (b.voidWeight || 0) >= 0.8) {
+              const rDiff = Math.abs((a.resonanceWeight || 0) - (b.resonanceWeight || 0));
+              if (rDiff >= 0.42 && a.type === b.type) {
+                disparityCandidates.push({ a, b, rDiff });
+              }
+            }
+          }
+        }
+        disparityCandidates.sort((x, y) => y.rDiff - x.rDiff);
+
+        const avgEvidence = (GRAPH_DATA.NODES.reduce((acc, n) => acc + (n.evidenceDensity || 0), 0) / GRAPH_DATA.NODES.length * 100).toFixed(1);
+        const suggestedEdges = GRAPH_DATA.EDGES.filter(e => e.edgeClass !== "explicit");
+        const ungroundedNodes = GRAPH_DATA.NODES.filter(n => !n.citations || n.citations.length === 0);
+        const wellTel = graphSpatialEngine.getTelemetry();
+
+        document.getElementById("node-detail-inner").innerHTML = `
+          <div class="space-y-5">
+            <div class="p-3 rounded-lg bg-neutral-950 border border-emerald-900/40">
+              <div class="text-[9.5px] mono-font uppercase tracking-widest text-emerald-400 mb-1">Socratech Ω System Telemetry</div>
+              <p class="text-[11px] text-neutral-400 leading-relaxed">Algorithmic audit of phenomenology-ontology coherence, textual provenance density, spatial gravity well, and Journal314 maximum-disparity bridges.</p>
+              <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-neutral-900 mono-font text-[9.5px]">
+                <div><div class="text-neutral-600">EVIDENCE AVG</div><div class="text-emerald-400 font-bold">${avgEvidence}%</div></div>
+                <div><div class="text-neutral-600">CANDIDATE EDGES</div><div class="text-amber-400 font-bold">${suggestedEdges.length}</div></div>
+                <div><div class="text-neutral-600">UNCITED NODES</div><div class="text-neutral-200 font-bold">${ungroundedNodes.length}</div></div>
+                <div><div class="text-neutral-600">GRAVITY WELL</div><div class="text-violet-400 font-bold">${wellTel.active ? `ACTIVE (${wellTel.memberCount}n)` : "STANDBY"}</div></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="section-label"><span class="text-violet-400">Journal314 Maximum-Disparity Holes</span></div>
+              <p class="text-[10.5px] text-neutral-500 mb-2">Unconnected pairs sharing ≥80% Abyssal Void-Weight across opposed Resonance commitments:</p>
+              <div class="space-y-2">
+                ${disparityCandidates.slice(0, 5).map(pair => `
+                  <div class="p-2.5 rounded-lg bg-neutral-900/60 border border-neutral-800 space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px] font-medium text-white">
+                      <span>${esc(pair.a.label)} ↔ ${esc(pair.b.label)}</span>
+                      <span class="text-[9px] mono-font text-violet-400">ΔRes ${(pair.rDiff*100).toFixed(0)}%</span>
+                    </div>
+                    <div class="flex gap-2 pt-1">
+                      <button data-action="compare-pair" data-a="${esc(pair.a.id)}" data-b="${esc(pair.b.id)}" class="tool-btn">Compare</button>
+                      <button data-action="forge-bridge" data-source="${esc(pair.a.id)}" data-target="${esc(pair.b.id)}" class="tool-btn active">+ Bridge</button>
+                    </div>
+                  </div>`).join("")}
+              </div>
+            </div>
+
+            <div>
+              <div class="section-label"><span class="text-amber-400">Candidate & Derived Bridges (${suggestedEdges.length})</span></div>
+              <div class="space-y-2">
+                ${suggestedEdges.map(e => {
+                  const s = GRAPH_DATA.NODES.find(n => n.id === (e.source.id || e.source));
+                  const t = GRAPH_DATA.NODES.find(n => n.id === (e.target.id || e.target));
+                  return `
+                    <div class="p-2.5 rounded-lg bg-neutral-900/50 border border-neutral-800 text-[10.5px] space-y-1">
+                      <div class="font-semibold text-neutral-200">${esc(s?.label)} <span class="mono-font text-emerald-400">[${esc(e.type)}]</span> ${esc(t?.label)}</div>
+                      <div class="text-neutral-500 leading-snug">${esc(e.rationale)}</div>
+                      <button data-action="promote-edge" data-edge="${esc(e.id)}" class="text-[9px] mono-font text-emerald-400 hover:underline">✓ Promote to Explicit</button>
+                    </div>`;
+                }).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function showVerificationReport(results) {
+        ensureRightPanelOpen("Verification Harness · Proof Log");
+        const passCount = results.filter(r => r.passed).length;
+        document.getElementById("node-detail-inner").innerHTML = `
+          <div class="space-y-4">
+            <div class="p-3 rounded-lg ${passCount === results.length ? 'bg-emerald-950/25 border-emerald-700/50' : 'bg-red-950/25 border-red-700/50'} border">
+              <div class="text-[10px] mono-font uppercase tracking-widest ${passCount === results.length ? 'text-emerald-400' : 'text-red-400'} font-bold">
+                Runtime Verification Gate: ${passCount}/${results.length} PASSED
+              </div>
+              <p class="text-[11px] text-neutral-300 mt-1">Deterministic in-browser verification of schema integrity, O(V+E) adjacency indexing, XSS sanitization, zero-value coordinate parsing, and graphSpatialEngine cluster gravity well.</p>
+            </div>
+            <div class="space-y-2">
+              ${results.map(r => `
+                <div class="p-2.5 rounded-lg bg-neutral-950 border border-neutral-800 text-[10.5px]">
+                  <div class="flex items-center justify-between mono-font">
+                    <span class="font-semibold text-white">${esc(r.gate)}</span>
+                    <span class="${r.passed ? 'text-emerald-400' : 'text-red-400'} font-bold">${r.passed ? 'PASS' : 'FAIL'}</span>
+                  </div>
+                  <div class="text-neutral-400 mt-1 mono-font text-[9.5px]">${esc(r.proof)}</div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderTray() {
+        const wrap = document.getElementById("tray-items");
+        if (workspaceTray.length === 0) {
+          wrap.innerHTML = `<span class="text-[9.5px] text-neutral-600 italic">Pin nodes or Shift+Click two nodes to compare...</span>`;
+          return;
+        }
+        wrap.innerHTML = workspaceTray.map(id => {
+          const n = GRAPH_DATA.NODES.find(x => x.id === id);
+          if (!n) return "";
+          const c = GRAPH_DATA.NODE_TYPES[n.type]?.color || "#888";
+          return `
+            <div class="flex items-center gap-1 px-2 py-0.5 rounded bg-neutral-900 border border-neutral-800 text-[10px] whitespace-nowrap">
+              <button data-action="focus-node" data-id="${esc(n.id)}" class="hover:text-white flex items-center gap-1">
+                <span style="color:${esc(c)}">${esc(GRAPH_DATA.NODE_TYPES[n.type]?.glyph || "·")}</span>
+                <span>${esc(n.label)}</span>
+              </button>
+              <button data-action="toggle-tray" data-id="${esc(n.id)}" class="text-neutral-600 hover:text-red-400 ml-1">×</button>
+            </div>`;
+        }).join("") + (workspaceTray.length >= 2
+          ? `<button data-action="compare-pair" data-a="${esc(workspaceTray[0])}" data-b="${esc(workspaceTray[1])}" class="tool-btn ml-1">⇄ Compare Top 2</button>`
+          : "");
+      }
+
+      function toggleTrayNode(nodeId) {
+        if (workspaceTray.includes(nodeId)) {
+          workspaceTray = workspaceTray.filter(x => x !== nodeId);
+        } else {
+          workspaceTray.unshift(nodeId);
+        }
+        renderTray();
+        const current = GRAPH_DATA.NODES.find(n => n.id === nodeId);
+        if (current) showNodeDetail(current);
+      }
+
+      function openInscribeModal() {
+        const sel = document.getElementById("new-node-target");
+        sel.innerHTML = GRAPH_DATA.NODES.map(n => `<option value="${esc(n.id)}">${esc(n.label)}</option>`).join("");
+        document.getElementById("modal-inscribe").classList.add("open");
+      }
+
+      function openExportModal() {
+        document.getElementById("modal-export").classList.add("open");
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove("open");
+      }
+
+      function submitNewNode() {
+        const label = document.getElementById("new-node-label").value.trim();
+        if (!label) { setStatusBar("Node label is required"); return; }
+
+        const existingIds = new Set(GRAPH_DATA.NODES.map(n => n.id));
+        const id = SecurityGuard.sanitizeSlug(label, existingIds);
+
+        const typeRaw = document.getElementById("new-node-type").value;
+        const type = GRAPH_DATA.NODE_TYPES[typeRaw] ? typeRaw : "concept";
+        const renRaw = Number(document.getElementById("new-node-ren").value);
+        const renPart = GRAPH_DATA.REN_PARTS[renRaw] ? renRaw : 1;
+
+        const definition = document.getElementById("new-node-def").value.trim();
+        const summary = document.getElementById("new-node-summary").value.trim() || definition || label;
+
+        // Preserves valid 0.0 values without falsy coercion bug
+        const voidWeight = SecurityGuard.parseUnitInterval(document.getElementById("new-node-void").value, 0.85);
+        const resonanceWeight = SecurityGuard.parseUnitInterval(document.getElementById("new-node-res").value, 0.75);
+
+        const targetId = document.getElementById("new-node-target").value;
+        const edgeTypeRaw = document.getElementById("new-edge-type").value;
+        const edgeType = GRAPH_DATA.EDGE_TYPES[edgeTypeRaw] ? edgeTypeRaw : "develops";
+        const tags = document.getElementById("new-node-tags").value
+          .split(",")
+          .map(SecurityGuard.normalizeTag)
+          .filter(Boolean);
+
+        const newNode = {
+          id, type, label, renPart, definition, summary,
+          provenance: "user_authored", confidence: 0.9,
+          tags, citations: [], similarNodes: [], tensions: [],
+          collection: "Live Inscription", revised: new Date().toISOString().slice(0, 7),
+          voidWeight, resonanceWeight, evidenceDensity: 0.8
+        };
+        GRAPH_DATA.NODES.push(newNode);
+
+        if (targetId && existingIds.has(targetId)) {
+          GRAPH_DATA.EDGES.push({
+            id: "e-ins-" + Date.now(),
+            source: id, target: targetId,
+            type: edgeType, edgeClass: "explicit",
+            rationale: `Inscribed by architect linking ${label} → ${targetId}.`
+          });
+        }
+
+        document.getElementById("new-node-label").value = "";
+        document.getElementById("new-node-def").value = "";
+        document.getElementById("new-node-summary").value = "";
+
+        closeModal("modal-inscribe");
+        renderFilterRail();
+        GraphEngine.rebuildGraph();
+        GraphEngine.focusNode(id, true);
+        setStatusBar(`Inscribed '${label}' into Hardened Graph`);
+      }
+
+      function buildMarkdownDossier() {
+        const lines = [
+          "# NIHILTHEISM — Hardened Knowledge Graph Research Dossier (Ω)",
+          `Generated: ${new Date().toISOString()}`,
+          `Nodes: ${GRAPH_DATA.NODES.length} | Relations: ${GRAPH_DATA.EDGES.length} | Primary Citations: ${GRAPH_DATA.CITATIONS.length}`,
+          "",
+          "---",
+          ""
+        ];
+        Object.entries(GRAPH_DATA.REN_PARTS).forEach(([partNum, partCfg]) => {
+          lines.push(`## REN ${partCfg.roman}: ${partCfg.title}`);
+          lines.push("");
+          const partNodes = GRAPH_DATA.NODES.filter(n => Number(n.renPart) === Number(partNum));
+          partNodes.forEach(n => {
+            lines.push(`### ${n.label} [${n.type.toUpperCase()}]`);
+            if (n.definition) lines.push(`> *${n.definition}*`);
+            lines.push("");
+            lines.push(`${n.summary}`);
+            lines.push(`- **Coordinates:** Void Weight ${(n.voidWeight * 100).toFixed(0)}% | Resonance ${(n.resonanceWeight * 100).toFixed(0)}% | Provenance: ${n.provenance}`);
+            if (n.fracture) lines.push(`- **Fracture:** ${n.fracture}`);
+            lines.push("");
+          });
+        });
+        lines.push("## Primary Source Citations");
+        lines.push("");
+        GRAPH_DATA.CITATIONS.forEach(c => {
+          lines.push(`- **${c.author}**, *${c.work}* (${c.year}), ${c.pageRef} — ${c.note}`);
+        });
+        return lines.join("\n");
+      }
+
+      function triggerDownload(filename, mimeType, content) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportJson() {
+        const payload = {
+          title: "NIHILTHEISM — Hardened Knowledge Graph Ω Export",
+          exportedAt: new Date().toISOString(),
+          nodeCount: GRAPH_DATA.NODES.length,
+          edgeCount: GRAPH_DATA.EDGES.length,
+          nodes: GRAPH_DATA.NODES,
+          edges: GRAPH_DATA.EDGES.map(e => ({
+            id: e.id, source: e.source.id || e.source, target: e.target.id || e.target,
+            type: e.type, edgeClass: e.edgeClass, rationale: e.rationale
+          })),
+          citations: GRAPH_DATA.CITATIONS
+        };
+        triggerDownload("nihiltheism-hardened-graph-omega.json", "application/json", JSON.stringify(payload, null, 2));
+        closeModal("modal-export");
+        setStatusBar("Exported Hardened Graph JSON State");
+      }
+
+      function exportMarkdown() {
+        const md = buildMarkdownDossier();
+        triggerDownload("nihiltheism-research-dossier-omega.md", "text/markdown;charset=utf-8", md);
+        closeModal("modal-export");
+        setStatusBar("Exported Hardened Graph Markdown Dossier");
+      }
+
+      return {
+        setStatusBar, renderFilterRail, toggleTypeFilter, toggleRenFilter, filterByTag, resetFilters,
+        showNodeDetail, showEdgeDetail, promoteEdge, forgeBridge,
+        syncSelectionToComparison, compareWithTray, renderComparisonDrawer,
+        showSocratechAudit, showVerificationReport, renderTray, toggleTrayNode, toggleRightPanel,
+        openInscribeModal, openExportModal, closeModal, submitNewNode,
+        exportJson, exportMarkdown, buildMarkdownDossier
+      };
+    })();
+
+    // ============================================================
+    // 5. DETERMINISTIC RUNTIME VERIFICATION HARNESS (10 GATES)
+    // ============================================================
+    const VerificationHarness = (() => {
+      function runAll(showInSidebar = false) {
+        const results = [];
+
+        // V1: Ontology & Node Schema Referential Integrity
+        const nodeIds = new Set(GRAPH_DATA.NODES.map(n => n.id));
+        const invalidNodes = GRAPH_DATA.NODES.filter(n =>
+          !GRAPH_DATA.NODE_TYPES[n.type] ||
+          !GRAPH_DATA.PROVENANCE[n.provenance] ||
+          typeof n.voidWeight !== "number" ||
+          typeof n.resonanceWeight !== "number"
+        );
+        results.push({
+          gate: "V1 · Ontology & Node Invariants",
+          passed: nodeIds.size === GRAPH_DATA.NODES.length && invalidNodes.length === 0,
+          proof: `Unique nodes=${nodeIds.size}/${GRAPH_DATA.NODES.length}, schema violations=${invalidNodes.length}`
+        });
+
+        // V2: Edge Referential Integrity
+        const orphanEdges = GRAPH_DATA.EDGES.filter(e => {
+          const s = e.source.id || e.source, t = e.target.id || e.target;
+          return !nodeIds.has(s) || !nodeIds.has(t) || !GRAPH_DATA.EDGE_TYPES[e.type] || !GRAPH_DATA.EDGE_CLASSES[e.edgeClass];
+        });
+        results.push({
+          gate: "V2 · Edge Endpoint & Predicate Integrity",
+          passed: orphanEdges.length === 0,
+          proof: `Checked ${GRAPH_DATA.EDGES.length} edges; orphan/invalid edges=${orphanEdges.length}`
+        });
+
+        // V3: Citation Key Resolution
+        const citeIds = new Set(GRAPH_DATA.CITATIONS.map(c => c.id));
+        const brokenCites = GRAPH_DATA.NODES.flatMap(n => n.citations || []).filter(cid => !citeIds.has(cid));
+        results.push({
+          gate: "V3 · Primary Citation Resolution",
+          passed: brokenCites.length === 0,
+          proof: `Citations=${citeIds.size}, unresolved references=${brokenCites.length}`
+        });
+
+        // V4: ParseUnitInterval Zero-Preservation Regression Check (Defect D4)
+        const zeroCheck = SecurityGuard.parseUnitInterval("0", 0.85);
+        const clampHigh = SecurityGuard.parseUnitInterval("4.2", 0.5);
+        const fallbackNan = SecurityGuard.parseUnitInterval("not-a-number", 0.42);
+        results.push({
+          gate: "V4 · Zero-Value Coordinate Parser (D4 Fix)",
+          passed: zeroCheck === 0 && clampHigh === 1 && fallbackNan === 0.42,
+          proof: `parse("0")->${zeroCheck}, parse("4.2")->${clampHigh}, parse("NaN")->${fallbackNan}`
+        });
+
+        // V5: XSS Sanitization Guard (Defect D3)
+        const payload = `<img src=x onerror="alert('xss')">'`;
+        const escaped = SecurityGuard.escapeHtml(payload);
+        results.push({
+          gate: "V5 · DOM XSS Escaping Guard (D3 Fix)",
+          passed: !escaped.includes("<") && !escaped.includes(">") && !escaped.includes("\"") && !escaped.includes("'"),
+          proof: `Escaped output="${escaped}"`
+        });
+
+        // V6: O(V+E) Adjacency Index Synchronization (Defect D6)
+        const adj = GraphEngine.getAdjacencyMap();
+        const ntNeighbors = adj.get("nihiltheism");
+        results.push({
+          gate: "V6 · O(V+E) Adjacency Index Coherence",
+          passed: adj.size > 0 && Boolean(ntNeighbors && ntNeighbors.has("absolute-nothingness")),
+          proof: `Indexed ${adj.size} visible nodes; nihiltheism degree=${ntNeighbors ? ntNeighbors.size : 0}`
+        });
+
+        // V7: graphSpatialEngine Cluster Gravity Well Activation & Convergence (Defect D2)
+        GraphEngine.focusNode("nihiltheism", false);
+        GraphEngine.tickSynchronously(28);
+        const tel = graphSpatialEngine.getTelemetry();
+        results.push({
+          gate: "V7 · graphSpatialEngine Cluster Gravity Well",
+          passed: tel.enabled === true && tel.active === true && tel.memberCount >= 4 && Number.isFinite(tel.cx) && Number.isFinite(tel.radius),
+          proof: `active=${tel.active}, members=${tel.memberCount}, centroid=(${tel.cx.toFixed(1)}, ${tel.cy.toFixed(1)}), R=${tel.radius.toFixed(1)}px`
+        });
+
+        // V8: SVG Gravity Well DOM Layer Rendered
+        const wellDiscCount = document.querySelectorAll("#graph-svg circle.gravity-well-disc").length;
+        const tetherCount = document.querySelectorAll("#graph-svg line.gravity-well-tether").length;
+        results.push({
+          gate: "V8 · SVG Potential Field & Tethers Rendered",
+          passed: wellDiscCount === 1 && tetherCount === tel.memberCount,
+          proof: `SVG well discs=${wellDiscCount}, radial tethers=${tetherCount}`
+        });
+
+        // V9: Dual-Format Markdown Dossier Synthesis (Defect D5)
+        const md = UI.buildMarkdownDossier();
+        results.push({
+          gate: "V9 · Dual Export Markdown Dossier Synthesis",
+          passed: md.includes("## REN I:") && md.includes("## REN VI:") && md.length > 1500,
+          proof: `Markdown dossier length=${md.length} chars across all 6 REN movements`
+        });
+
+        // V10: Finite Node Coordinates Post-Simulation (Defect D8)
+        const nonFinite = GraphEngine.getRenderedNodes().filter(n => !Number.isFinite(n.x) || !Number.isFinite(n.y));
+        results.push({
+          gate: "V10 · Finite Simulation Coordinates Guard",
+          passed: nonFinite.length === 0,
+          proof: `Checked ${GraphEngine.getRenderedNodes().length} nodes; NaN/Infinity positions=${nonFinite.length}`
+        });
+
+        const passCount = results.filter(r => r.passed).length;
+        const btn = document.getElementById("btn-verify-suite");
+        if (btn) {
+          btn.textContent = `✓ Verify (${passCount}/${results.length})`;
+          btn.classList.toggle("active", passCount === results.length);
+        }
+
+        console.table(results);
+        if (showInSidebar) UI.showVerificationReport(results);
+        return results;
+      }
+
+      return { runAll };
+    })();
+
+    // ============================================================
+    // 6. APP ORCHESTRATOR & EVENT DELEGATION
+    // ============================================================
+    (() => {
+      window.addEventListener("DOMContentLoaded", () => {
+        GraphEngine.init();
+        UI.renderFilterRail();
+        UI.renderTray();
+        GraphEngine.focusNode("nihiltheism", false);
+
+        // Run deterministic verification suite on boot
+        VerificationHarness.runAll(false);
+
+        // Delegated Click Handler for Left Rail, Right Panel, Tray & Modals (Zero inline onclick strings)
+        document.body.addEventListener("click", ev => {
+          const closeBtn = ev.target.closest("[data-close-modal]");
+          if (closeBtn) {
+            UI.closeModal(closeBtn.getAttribute("data-close-modal"));
+            return;
+          }
+
+          const actEl = ev.target.closest("[data-action]");
+          if (!actEl) return;
+          const action = actEl.getAttribute("data-action");
+
+          if (action === "filter-type") UI.toggleTypeFilter(actEl.getAttribute("data-type"));
+          else if (action === "filter-ren") UI.toggleRenFilter(actEl.getAttribute("data-ren"));
+          else if (action === "filter-tag") UI.filterByTag(actEl.getAttribute("data-tag"));
+          else if (action === "focus-node") GraphEngine.focusNode(actEl.getAttribute("data-id"), true);
+          else if (action === "forge-bridge") UI.forgeBridge(actEl.getAttribute("data-source"), actEl.getAttribute("data-target"));
+          else if (action === "promote-edge") UI.promoteEdge(actEl.getAttribute("data-edge"));
+          else if (action === "toggle-tray") UI.toggleTrayNode(actEl.getAttribute("data-id"));
+          else if (action === "compare-tray") UI.compareWithTray(actEl.getAttribute("data-id"));
+          else if (action === "compare-pair") UI.renderComparisonDrawer([actEl.getAttribute("data-a"), actEl.getAttribute("data-b")]);
+        });
+
+        // Mode bar
+        document.querySelectorAll("#mode-bar .mode-btn").forEach(btn => {
+          btn.addEventListener("click", () => GraphEngine.setMode(btn.dataset.mode));
+        });
+
+        // Header & Canvas controls
+        document.getElementById("btn-toggle-left").addEventListener("click", () => {
+          document.getElementById("left-rail").classList.toggle("collapsed");
+        });
+        document.getElementById("btn-reset-filters").addEventListener("click", () => UI.resetFilters());
+        document.getElementById("btn-gravity-well").addEventListener("click", () => GraphEngine.toggleGravityWell());
+        document.getElementById("btn-phase-space").addEventListener("click", () => GraphEngine.togglePhaseSpace());
+        document.getElementById("btn-socratech").addEventListener("click", () => UI.showSocratechAudit());
+        document.getElementById("btn-panel-audit").addEventListener("click", () => UI.showSocratechAudit());
+        document.getElementById("btn-panel-close").addEventListener("click", () => UI.toggleRightPanel());
+        document.getElementById("btn-verify-suite").addEventListener("click", () => VerificationHarness.runAll(true));
+        document.getElementById("btn-add-node").addEventListener("click", () => UI.openInscribeModal());
+        document.getElementById("btn-submit-node").addEventListener("click", () => UI.submitNewNode());
+        document.getElementById("btn-export").addEventListener("click", () => UI.openExportModal());
+        document.getElementById("btn-export-json").addEventListener("click", () => UI.exportJson());
+        document.getElementById("btn-export-md").addEventListener("click", () => UI.exportMarkdown());
+
+        document.getElementById("btn-zoom-in").addEventListener("click", () => GraphEngine.zoomIn());
+        document.getElementById("btn-zoom-out").addEventListener("click", () => GraphEngine.zoomOut());
+        document.getElementById("btn-fit-view").addEventListener("click", () => GraphEngine.fitView());
+        document.getElementById("btn-clear-sel").addEventListener("click", () => GraphEngine.clearSelection());
+
+        // Checkboxes & Gravity Well Slider
+        document.getElementById("chk-evidence-only").addEventListener("change", ev => {
+          GraphEngine.setFilterState(af => { af.evidenceOnly = ev.target.checked; });
+        });
+        document.getElementById("chk-show-suggested").addEventListener("change", ev => {
+          GraphEngine.setEdgeOptions({ suggested: ev.target.checked });
+        });
+        document.getElementById("chk-edge-labels").addEventListener("change", ev => {
+          GraphEngine.setEdgeOptions({ labels: ev.target.checked });
+        });
+        document.getElementById("rng-well-strength").addEventListener("input", ev => {
+          const val = Number.parseFloat(ev.target.value);
+          document.getElementById("lbl-well-strength").textContent = val.toFixed(2);
+          GraphEngine.setGravityWellStrength(val);
+        });
+
+        // XSS-Hardened Search Box
+        const sInput = document.getElementById("search-input");
+        const sResults = document.getElementById("search-results");
+        sInput.addEventListener("input", () => {
+          const q = sInput.value.trim().toLowerCase();
+          if (!q) { sResults.classList.add("hidden"); return; }
+          const matches = GRAPH_DATA.NODES.filter(n =>
+            n.label.toLowerCase().includes(q) ||
+            (n.summary || "").toLowerCase().includes(q) ||
+            (n.definition || "").toLowerCase().includes(q) ||
+            (n.tags || []).some(t => t.toLowerCase().includes(q))
+          ).slice(0, 10);
+
+          if (matches.length === 0) {
+            sResults.innerHTML = `<div class="p-3 text-[11px] text-neutral-500">No matching nodes in corpus.</div>`;
+          } else {
+            const esc = SecurityGuard.escapeHtml;
+            sResults.innerHTML = matches.map(n => {
+              const tc = GRAPH_DATA.NODE_TYPES[n.type];
+              return `
+                <div data-search-pick="${esc(n.id)}"
+                  class="px-3 py-2 border-b border-neutral-900 hover:bg-neutral-900 cursor-pointer">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11.5px] font-medium text-white">${esc(tc?.glyph || "")} ${esc(n.label)}</span>
+                    <span class="text-[9px] mono-font uppercase" style="color:${esc(tc?.color || '#888')}">${esc(tc?.label || n.type)}</span>
+                  </div>
+                  <div class="text-[10px] text-neutral-500 truncate">${esc(n.definition || n.summary)}</div>
+                </div>`;
+            }).join("");
+          }
+          sResults.classList.remove("hidden");
+        });
+
+        sResults.addEventListener("click", ev => {
+          const pick = ev.target.closest("[data-search-pick]");
+          if (!pick) return;
+          sResults.classList.add("hidden");
+          GraphEngine.focusNode(pick.getAttribute("data-search-pick"), true);
+        });
+
+        document.addEventListener("click", ev => {
+          if (!sInput.contains(ev.target) && !sResults.contains(ev.target)) {
+            sResults.classList.add("hidden");
+          }
+        });
+
+        // Keyboard Navigation Grammar
+        document.addEventListener("keydown", ev => {
+          const tag = document.activeElement?.tagName;
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+            if (ev.key === "Escape") document.activeElement.blur();
+            return;
+          }
+          if (ev.key === "/") {
+            ev.preventDefault();
+            sInput.focus();
+          } else if (ev.key === "Escape") {
+            UI.closeModal("modal-inscribe");
+            UI.closeModal("modal-export");
+            GraphEngine.clearSelection();
+          } else if (["1","2","3","4","5","6"].includes(ev.key)) {
+            const modes = ["clarity", "discovery", "tension", "genealogy", "evidence", "corpus"];
+            GraphEngine.setMode(modes[Number(ev.key) - 1]);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

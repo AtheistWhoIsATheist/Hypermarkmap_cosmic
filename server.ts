@@ -44,6 +44,15 @@ import {
   deleteHypermapNode,
   densifyHypermapNode
 } from './server/services';
+import {
+  ensureDefaultCorpusIngested,
+  getKgAuditReport,
+  getKgGraph,
+  getKgSpanContext,
+  ingestMarkmapSource,
+  rebuildKgFromSources,
+  searchKgSpans
+} from './server/kgService';
 
 async function startServer() {
   const app = express();
@@ -55,7 +64,6 @@ async function startServer() {
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader('X-Frame-Options', 'DENY');
     if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('origin')) {
       try {
@@ -147,9 +155,14 @@ async function startServer() {
   app.use(express.json({ limit: '60mb' }));
   app.use(express.urlencoded({ extended: true, limit: '60mb' }));
 
-  // Initialize DB and run initial seed if required
+  // Initialize DB, run initial Architect seed, and idempotently auto-ingest the bundled Markmap export
   const db = getDb();
   seedDatabase(db);
+  try {
+    ensureDefaultCorpusIngested();
+  } catch (err) {
+    console.error('[KG Boot] Failed to auto-ingest bundled Markmap export:', err);
+  }
 
   // -------------------------------------------------------------------------
   // REST API ROUTES
@@ -790,6 +803,77 @@ async function startServer() {
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', 'attachment; filename="nihiltheism_architect_release_archive.zip"');
       res.send(zipBuffer);
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // CLOSED v1.0.0 EPISTEMIC KNOWLEDGE GRAPH API (/api/kg/*)
+  // -------------------------------------------------------------------------
+
+  app.get('/api/kg/graph', (req: Request, res: Response) => {
+    try {
+      const includeWikiVault = req.query.includeWikiVault === '1' || req.query.includeWikiVault === 'true';
+      const includeLayerB = req.query.includeLayerB === '1' || req.query.includeLayerB === 'true';
+      const includeQuotes = req.query.includeQuotes === '1' || req.query.includeQuotes === 'true';
+      const payload = getKgGraph({ includeWikiVault, includeLayerB, includeQuotes });
+      res.json(payload);
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/kg/span', (req: Request, res: Response) => {
+    try {
+      const sourceId = String(req.query.sourceId || '');
+      const start = Number(req.query.start);
+      const end = Number(req.query.end);
+      const span = getKgSpanContext(sourceId, start, end);
+      res.json(span);
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/kg/search', (req: Request, res: Response) => {
+    try {
+      const q = String(req.query.q || '');
+      const limit = req.query.limit ? Number(req.query.limit) : 30;
+      const hits = searchKgSpans(q, limit);
+      res.json({ query: q, count: hits.length, hits });
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/kg/audit', (_req: Request, res: Response) => {
+    try {
+      res.json(getKgAuditReport());
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/kg/ingest', (req: Request, res: Response) => {
+    try {
+      const { filename, mediaType, contentText, forceRebuild } = req.body || {};
+      const result = ingestMarkmapSource({
+        filename: String(filename || 'uploaded-markmap.md'),
+        mediaType: typeof mediaType === 'string' ? mediaType : 'text/markdown+markmap',
+        rawText: String(contentText || ''),
+        forceRebuild: Boolean(forceRebuild)
+      });
+      res.status(201).json(result);
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/kg/rebuild', (_req: Request, res: Response) => {
+    try {
+      const summary = rebuildKgFromSources();
+      res.json({ status: 'rebuilt', ...summary });
     } catch (err: any) {
       apiError(res, err);
     }

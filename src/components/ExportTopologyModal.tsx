@@ -61,6 +61,14 @@ export const ExportTopologyModal: React.FC<ExportTopologyModalProps> = ({
 
   const modalRef = useRef<HTMLDivElement>(null);
   const downloadButtonRef = useRef<HTMLButtonElement>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // Fetch live payload preview metrics whenever options change
   const refreshPreview = useCallback(async () => {
@@ -74,12 +82,18 @@ export const ExportTopologyModal: React.FC<ExportTopologyModalProps> = ({
         includeSourceSpans
       };
       const manifest = await GraphExportService.getExportPreview(options);
-      setPreviewManifest(manifest);
+      if (mountedRef.current) {
+        setPreviewManifest(manifest);
+      }
     } catch (err) {
       console.error('[ExportModal] Preview calculation error:', err);
-      setExportError('Unable to calculate export preview metrics.');
+      if (mountedRef.current) {
+        setExportError('Unable to calculate export preview metrics.');
+      }
     } finally {
-      setIsLoadingPreview(false);
+      if (mountedRef.current) {
+        setIsLoadingPreview(false);
+      }
     }
   }, [scope, format, includeMetadata, includeSourceSpans]);
 
@@ -95,8 +109,9 @@ export const ExportTopologyModal: React.FC<ExportTopologyModalProps> = ({
 
   // Handle Escape key to dismiss
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape' && !isExporting) {
         e.preventDefault();
         onClose();
@@ -120,6 +135,7 @@ export const ExportTopologyModal: React.FC<ExportTopologyModalProps> = ({
         includeSourceSpans
       };
       const result = await GraphExportService.exportTopology(options);
+      if (!mountedRef.current) return;
       setExportSuccessInfo({
         filename: result.filename,
         byteSize: result.byteSize
@@ -128,10 +144,14 @@ export const ExportTopologyModal: React.FC<ExportTopologyModalProps> = ({
         onExportSuccess(result);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Export failed.';
-      setExportError(msg);
+      if (mountedRef.current) {
+        const msg = err instanceof Error ? err.message : 'Export failed.';
+        setExportError(msg);
+      }
     } finally {
-      setIsExporting(false);
+      if (mountedRef.current) {
+        setIsExporting(false);
+      }
     }
   };
 

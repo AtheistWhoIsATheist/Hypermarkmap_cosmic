@@ -249,6 +249,122 @@ export function initSchema(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_hypermap_parent ON hypermap_nodes(parent_id);
     CREATE INDEX IF NOT EXISTS idx_hypermap_root ON hypermap_nodes(root_tree_id);
+
+    -- Closed Epistemic Knowledge Graph v1.0.0 tables (Layer A / Layer B strictly separated)
+    CREATE TABLE IF NOT EXISTS kg_sources (
+      id TEXT PRIMARY KEY,
+      filename TEXT NOT NULL,
+      media_type TEXT NOT NULL,
+      sha256 TEXT NOT NULL UNIQUE,
+      byte_length INTEGER NOT NULL,
+      storage_path TEXT NOT NULL,
+      raw_text TEXT NOT NULL,
+      ingested_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'compiled',
+      schema_version TEXT NOT NULL DEFAULT '1.0.0'
+    );
+
+    CREATE TABLE IF NOT EXISTS kg_nodes (
+      id TEXT PRIMARY KEY,
+      source_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      label TEXT NOT NULL,
+      subtitle TEXT,
+      layer TEXT NOT NULL DEFAULT 'core_journal314',
+      part_label TEXT,
+      tradition_label TEXT,
+      thematic_cross_cut TEXT,
+      chamber_label TEXT,
+      community_id INTEGER,
+      degree INTEGER NOT NULL DEFAULT 0,
+      betweenness REAL NOT NULL DEFAULT 0,
+      clustering REAL NOT NULL DEFAULT 0,
+      char_start INTEGER NOT NULL DEFAULT 0,
+      char_end INTEGER NOT NULL DEFAULT 0,
+      heading_path_json TEXT NOT NULL DEFAULT '[]',
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      schema_version TEXT NOT NULL DEFAULT '1.0.0',
+      FOREIGN KEY (source_id) REFERENCES kg_sources(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS kg_quotes (
+      id TEXT PRIMARY KEY,
+      source_id TEXT NOT NULL,
+      node_id TEXT,
+      start_offset INTEGER NOT NULL,
+      end_offset INTEGER NOT NULL,
+      text TEXT NOT NULL,
+      heading_path_json TEXT NOT NULL DEFAULT '[]',
+      verified INTEGER NOT NULL DEFAULT 1,
+      excerpted_fragment INTEGER NOT NULL DEFAULT 0,
+      truncated_in_export INTEGER NOT NULL DEFAULT 0,
+      layer TEXT NOT NULL DEFAULT 'core_journal314',
+      schema_version TEXT NOT NULL DEFAULT '1.0.0',
+      FOREIGN KEY (source_id) REFERENCES kg_sources(id) ON DELETE CASCADE
+    );
+
+    CREATE VIRTUAL TABLE IF NOT EXISTS kg_quotes_fts USING fts5(
+      quote_id UNINDEXED,
+      node_id UNINDEXED,
+      source_id UNINDEXED,
+      text,
+      heading_path
+    );
+
+    -- Layer A: Evidenced Assertions (closed 16-type taxonomy, span-anchored)
+    CREATE TABLE IF NOT EXISTS kg_edges (
+      id TEXT PRIMARY KEY,
+      source_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      from_id TEXT NOT NULL,
+      to_id TEXT NOT NULL,
+      status TEXT NOT NULL,
+      evidence_json TEXT NOT NULL DEFAULT '[]',
+      warrant TEXT,
+      scope_note TEXT,
+      confidence REAL NOT NULL DEFAULT 0.9,
+      layer TEXT NOT NULL DEFAULT 'core_journal314',
+      extractor_json TEXT NOT NULL DEFAULT '{}',
+      schema_version TEXT NOT NULL DEFAULT '1.0.0',
+      created_at TEXT NOT NULL,
+      supersedes TEXT,
+      FOREIGN KEY (source_id) REFERENCES kg_sources(id) ON DELETE CASCADE
+    );
+
+    -- Layer B: Moving-window Discourse Co-occurrence (never mixed with Layer A)
+    CREATE TABLE IF NOT EXISTS kg_discourse_edges (
+      id TEXT PRIMARY KEY,
+      source_id TEXT NOT NULL,
+      from_id TEXT NOT NULL,
+      to_id TEXT NOT NULL,
+      window_size INTEGER NOT NULL DEFAULT 6,
+      weight INTEGER NOT NULL DEFAULT 1,
+      label TEXT NOT NULL DEFAULT 'Co-occurrence (not assertion)',
+      layer TEXT NOT NULL DEFAULT 'core_journal314',
+      sample_spans_json TEXT NOT NULL DEFAULT '[]',
+      schema_version TEXT NOT NULL DEFAULT '1.0.0',
+      FOREIGN KEY (source_id) REFERENCES kg_sources(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS kg_audit_runs (
+      id TEXT PRIMARY KEY,
+      source_id TEXT NOT NULL,
+      duplicate_occurrences_merged INTEGER NOT NULL DEFAULT 0,
+      duplicate_subtrees_json TEXT NOT NULL DEFAULT '[]',
+      rejected_edges_count INTEGER NOT NULL DEFAULT 0,
+      unverified_quotes_count INTEGER NOT NULL DEFAULT 0,
+      metrics_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (source_id) REFERENCES kg_sources(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_kg_nodes_layer_type ON kg_nodes(layer, type);
+    CREATE INDEX IF NOT EXISTS idx_kg_nodes_source ON kg_nodes(source_id);
+    CREATE INDEX IF NOT EXISTS idx_kg_quotes_source ON kg_quotes(source_id);
+    CREATE INDEX IF NOT EXISTS idx_kg_quotes_node ON kg_quotes(node_id);
+    CREATE INDEX IF NOT EXISTS idx_kg_edges_layer_status ON kg_edges(layer, status);
+    CREATE INDEX IF NOT EXISTS idx_kg_edges_endpoints ON kg_edges(from_id, to_id);
+    CREATE INDEX IF NOT EXISTS idx_kg_discourse_layer ON kg_discourse_edges(layer);
   `);
 
   // Auto-clean any abandoned running jobs on startup (Contract Acceptance Criterion A18)

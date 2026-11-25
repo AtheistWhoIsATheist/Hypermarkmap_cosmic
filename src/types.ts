@@ -61,6 +61,11 @@ export interface EpistemicTopologyNode {
   isIngested?: boolean;
   documentId?: string;
   modality?: PropositionModality;
+
+  // Optional normalized epistemic analytics dimensions (0.0 - 1.0)
+  voidWeight?: number;
+  resonanceWeight?: number;
+  evidenceDensity?: number;
 }
 
 export interface RenderedEpistemicNode extends EpistemicTopologyNode {

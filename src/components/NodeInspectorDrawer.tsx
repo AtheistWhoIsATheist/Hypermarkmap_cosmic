@@ -19,8 +19,11 @@ import {
   Edit2
 } from 'lucide-react';
 import type { NodeCitation, NodeMetadataRecord, EpistemicTopologyNode } from '../types';
+import type { GraphEdge, SourceDocument } from '../types/graph';
 import { normalizeEpistemicNode } from './GroundedEpistemicTopologyData';
 import { sanitizeExternalUrl } from '../utils/url';
+import { NodeAnalyticsPanel } from './NodeAnalyticsPanel';
+import type { BundledEdgeLike } from '../utils/nodeMetrics';
 
 interface NodeInspectorDrawerProps {
   node: EpistemicTopologyNode | null;
@@ -30,6 +33,9 @@ interface NodeInspectorDrawerProps {
   onFilterConnected?: (node: EpistemicTopologyNode) => void;
   onSelectNode?: (nodeId: string) => void;
   allNodesMap?: Map<string, EpistemicTopologyNode>;
+  edges?: ReadonlyArray<GraphEdge>;
+  bundledEdges?: ReadonlyArray<BundledEdgeLike>;
+  ingestedDocuments?: ReadonlyArray<SourceDocument>;
   isClusterExpanded?: boolean;
   onToggleClusterExpansion?: (clusterId: string) => void;
   onDeleteNode?: (nodeId: string) => void;
@@ -196,6 +202,9 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
   onFilterConnected,
   onSelectNode,
   allNodesMap,
+  edges,
+  bundledEdges,
+  ingestedDocuments,
   isClusterExpanded,
   onToggleClusterExpansion,
   onDeleteNode,
@@ -282,7 +291,7 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
   // Escape and F2 key handler on document
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen) return;
+      if (!isOpen || e.defaultPrevented) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         if (isEditingTitle) {
@@ -319,10 +328,8 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
       await navigator.clipboard.writeText(normalizedNode.id);
       setCopiedId(true);
       copyTimerRef.current = setTimeout(() => setCopiedId(false), 2000);
-    } catch {
-      // Fallback
-      setCopiedId(true);
-      copyTimerRef.current = setTimeout(() => setCopiedId(false), 2000);
+    } catch (err) {
+      console.warn('[NodeInspectorDrawer] Clipboard write unavailable:', err);
     }
   }, [normalizedNode]);
 
@@ -566,6 +573,15 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
               <MarkdownOverview content={normalizedNode.description || ''} />
             </div>
           </section>
+
+          {/* Section A2: Quantitative Node Analytics (Isolated D3.js Charts) */}
+          <NodeAnalyticsPanel
+            node={normalizedNode}
+            allNodesMap={allNodesMap}
+            edges={edges}
+            bundledEdges={bundledEdges}
+            ingestedDocuments={ingestedDocuments}
+          />
 
           {/* Section B: Metadata Matrix */}
           <section className="space-y-3">

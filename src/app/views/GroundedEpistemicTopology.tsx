@@ -125,7 +125,12 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { setDrawerOpen(false); canvasRef.current?.focus(); }
+      if (event.defaultPrevented) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDrawerOpen(false);
+        canvasRef.current?.focus();
+      }
     };
     if (drawerOpen) document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
