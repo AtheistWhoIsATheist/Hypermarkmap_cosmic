@@ -44,6 +44,7 @@ export interface PositionedVisualNode extends EpistemicTopologyNode {
   priorityScore?: number;
   canvasLabel?: string;
   canRenderLabel?: boolean;
+  quoteAuthor?: string;
 }
 
 export interface BundledVisualEdge {
@@ -71,15 +72,18 @@ export function formatCanvasDisplayLabel(
 ): string {
   if (!rawTitle) return '';
 
-  // 1. Strip Markdown tokens (#, *, _, `, >, [[, ]])
+  // 1. Strip raw HTML tags, Markdown tokens (#, *, _, `, >, [[, ]])
   let cleaned = rawTitle
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .replace(/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^<>]*)?\/?>/g, '')
     .replace(/^#+\s*/, '')
     .replace(/[*_`]/g, '')
     .replace(/^>\s*/, '')
     .replace(/\[\[([^|\]]+)(?:\|([^\]]+))?\]\]/g, (_, target, alias) => alias || target)
     .trim();
 
-  // 2. Strip statistical/noisy prefixes like "60% of thinker quotes...", "Chapter 1: "
+  // 2. Strip cryptic internal shorthand codes & statistical/noisy prefixes
+  cleaned = cleaned.replace(/^\s*(?:L-\d+|L\d+Report|l\d+(?:Phenom|Onto|Epist|Meta|Axiom))\s*[:\-–—]?\s*/i, '');
   cleaned = cleaned.replace(/^\d+%\s+of\s+[^:]+:\s*/i, '');
   cleaned = cleaned.replace(/^Chapter\s+\d+[:\s-]*/i, '');
   cleaned = cleaned.replace(/^Section\s+\d+[:\s-]*/i, '');

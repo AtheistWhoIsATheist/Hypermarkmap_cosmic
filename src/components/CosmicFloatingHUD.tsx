@@ -14,9 +14,13 @@ import {
   Map as MapIcon,
   ChevronLeft,
   ChevronRight,
-  Layers,
   PlusCircle,
-  Download
+  Download,
+  Crosshair,
+  Eye,
+  FileCode2,
+  ChevronsDownUp,
+  ChevronsUpDown,
 } from 'lucide-react';
 import { CosmicMinimap } from './CosmicMinimap';
 import type { PositionedVisualNode, ViewportCamera, LayoutPhysicsOptions } from '../utils/graphSpatialEngine';
@@ -30,18 +34,30 @@ interface CosmicFloatingHUDProps {
   onSearchChange: (query: string) => void;
   searchMatchCount: number;
   matchingNodes: PositionedVisualNode[];
+  searchInputRef?: React.RefObject<HTMLInputElement>;
+  temporarilyRevealedCount?: number;
   onSelectNode: (node: PositionedVisualNode) => void;
   onPanToWorld: (worldX: number, worldY: number) => void;
   layoutOptions: LayoutPhysicsOptions;
   onLayoutOptionsChange: (options: LayoutPhysicsOptions) => void;
   onOpenResetLayoutModal: () => void;
   onResetView: () => void;
+  onFitSelection?: () => void;
+  hasSelection?: boolean;
   onZoomIn: () => void;
   onZoomOut: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
   onOpenCreateNode?: () => void;
   onOpenExport?: () => void;
+  reducedMotion?: boolean;
+  onToggleReducedMotion?: () => void;
+  activeCollapseDepth?: number | null;
+  onCollapseToDepth?: (depth: number) => void;
+  onExpandAll?: () => void;
+  onCollapseAll?: () => void;
+  isLiveMarkdownOpen?: boolean;
+  onToggleLiveMarkdown?: () => void;
 }
 
 export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
@@ -53,18 +69,30 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
   onSearchChange,
   searchMatchCount,
   matchingNodes,
+  searchInputRef,
+  temporarilyRevealedCount = 0,
   onSelectNode,
   onPanToWorld,
   layoutOptions,
   onLayoutOptionsChange,
   onOpenResetLayoutModal,
   onResetView,
+  onFitSelection,
+  hasSelection = false,
   onZoomIn,
   onZoomOut,
   isFullscreen,
   onToggleFullscreen,
   onOpenCreateNode,
-  onOpenExport
+  onOpenExport,
+  reducedMotion = false,
+  onToggleReducedMotion,
+  activeCollapseDepth = null,
+  onCollapseToDepth,
+  onExpandAll,
+  onCollapseAll,
+  isLiveMarkdownOpen = false,
+  onToggleLiveMarkdown,
 }) => {
   const [isHudExpanded, setIsHudExpanded] = useState(true);
   const [showMinimap, setShowMinimap] = useState(true);
@@ -78,7 +106,6 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
     });
   }, [matchingNodes.length]);
 
-  // Cycle through search matches
   const handleNextMatch = () => {
     if (matchingNodes.length === 0) return;
     const nextIdx = (currentMatchIndex + 1) % matchingNodes.length;
@@ -103,31 +130,48 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
 
   return (
     <div className="absolute top-4 right-4 z-30 flex flex-col items-end gap-2.5 max-w-[calc(100vw-32px)] sm:max-w-md pointer-events-auto">
-      {/* Main Glassmorphic HUD Card */}
-      <div className="w-full bg-[#0B0E14]/90 backdrop-blur-md border border-white/10 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.65)] overflow-hidden transition-all duration-300">
-        {/* HUD Top Bar & Collapse Toggle */}
-        <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#121824]/90 border-b border-white/10">
+      {/* Main Translucent Dark Gunmetal Glassmorphic HUD Card */}
+      <div className="w-full bg-[#0a1019]/88 backdrop-blur-md border border-cyan-400/35 rounded-2xl shadow-[0_14px_40px_rgba(0,0,0,0.72),0_0_20px_rgba(0,240,255,0.08)] overflow-hidden transition-all duration-300">
+        {/* Top Bar */}
+        <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#0f1724]/90 border-b border-cyan-500/20">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f0ff]" />
-            <span className="font-serif font-bold text-xs tracking-wide text-slate-100 flex items-center gap-1.5">
-              Epistemic HUD
-              <span className="text-[10px] font-mono text-cyan-300/80 px-1 py-0.2 rounded bg-cyan-950/80 border border-cyan-500/30">
+            <span className="font-sans font-semibold text-xs tracking-wide text-slate-100 flex items-center gap-1.5">
+              Navigation HUD
+              <span className="text-[10px] font-mono text-cyan-300/90 px-1.5 py-0.5 rounded bg-slate-900/90 border border-cyan-400/30">
                 {Math.round((Number.isFinite(viewport.scale) && viewport.scale > 0 ? viewport.scale : 0.85) * 100)}%
               </span>
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
+            {onToggleLiveMarkdown && (
+              <button
+                type="button"
+                onClick={onToggleLiveMarkdown}
+                className={`px-2 py-1 rounded-lg border text-xs font-medium transition cursor-pointer flex items-center gap-1 active:scale-95 ${
+                  isLiveMarkdownOpen
+                    ? 'bg-cyan-950/80 border-cyan-400/70 text-cyan-100 shadow-[0_0_12px_rgba(0,240,255,0.22)]'
+                    : 'bg-[#0b121e] border-slate-700/70 text-slate-300 hover:border-cyan-400/45 hover:text-cyan-200'
+                }`}
+                title="Toggle Live Markdown Source Sync"
+                aria-label="Toggle Live Markdown Source Sync"
+              >
+                <FileCode2 className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="hidden sm:inline text-[11px]">Markdown</span>
+              </button>
+            )}
+
             {onOpenCreateNode && (
               <button
                 type="button"
                 onClick={onOpenCreateNode}
-                className="px-2 py-1 rounded-lg border border-indigo-500/40 bg-indigo-950/70 hover:bg-indigo-900/80 text-indigo-200 text-xs font-medium transition cursor-pointer flex items-center gap-1 shadow-sm active:scale-95"
-                title="Add Concept Node (N)"
+                className="px-2 py-1 rounded-lg border border-cyan-500/35 bg-[#0b121e] hover:bg-slate-800/90 text-slate-200 hover:text-cyan-200 text-xs font-medium transition cursor-pointer flex items-center gap-1 active:scale-95"
+                title="Add Concept Node"
                 aria-label="Add Concept Node"
               >
-                <PlusCircle className="w-3.5 h-3.5 text-indigo-400" />
-                <span className="hidden sm:inline text-[11px]">Concept</span>
+                <PlusCircle className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="hidden sm:inline text-[11px]">Add</span>
               </button>
             )}
 
@@ -135,11 +179,11 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
               <button
                 type="button"
                 onClick={onOpenExport}
-                className="px-2 py-1 rounded-lg border border-cyan-500/40 bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 text-xs font-medium transition cursor-pointer flex items-center gap-1 shadow-sm active:scale-95"
-                title="Export Topology JSON (Ctrl+E)"
-                aria-label="Export Topology JSON"
+                className="px-2 py-1 rounded-lg border border-cyan-400/45 bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-100 text-xs font-medium transition cursor-pointer flex items-center gap-1 active:scale-95"
+                title="Export SVG / PNG / Markdown / JSON"
+                aria-label="Export Hypermap"
               >
-                <Download className="w-3.5 h-3.5 text-cyan-400" />
+                <Download className="w-3.5 h-3.5 text-cyan-300" />
                 <span className="hidden sm:inline text-[11px]">Export</span>
               </button>
             )}
@@ -149,8 +193,8 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
               onClick={() => setShowMinimap((prev) => !prev)}
               className={`p-1.5 rounded-lg border text-xs transition cursor-pointer ${
                 showMinimap
-                  ? 'bg-cyan-950/80 border-cyan-500/40 text-cyan-300 shadow-[0_0_10px_rgba(0,240,255,0.2)]'
-                  : 'bg-[#0B0E14] border-white/10 text-slate-400 hover:text-white'
+                  ? 'bg-cyan-950/75 border-cyan-400/50 text-cyan-300'
+                  : 'bg-[#0b121e] border-slate-700/70 text-slate-400 hover:text-white'
               }`}
               title={showMinimap ? 'Hide Territory Minimap' : 'Show Territory Minimap'}
               aria-label="Toggle Territory Minimap"
@@ -163,8 +207,8 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
               onClick={() => setShowLayoutSliders((prev) => !prev)}
               className={`p-1.5 rounded-lg border text-xs transition cursor-pointer ${
                 showLayoutSliders
-                  ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.2)]'
-                  : 'bg-[#0B0E14] border-white/10 text-slate-400 hover:text-white'
+                  ? 'bg-cyan-950/75 border-cyan-400/50 text-cyan-300'
+                  : 'bg-[#0b121e] border-slate-700/70 text-slate-400 hover:text-white'
               }`}
               title="Layout Physics & Distance Sliders"
               aria-label="Toggle Layout Controls"
@@ -175,7 +219,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
             <button
               type="button"
               onClick={() => setIsHudExpanded((prev) => !prev)}
-              className="p-1.5 rounded-lg bg-[#0B0E14] border border-white/10 text-slate-400 hover:text-white transition cursor-pointer"
+              className="p-1.5 rounded-lg bg-[#0b121e] border border-slate-700/70 text-slate-400 hover:text-white transition cursor-pointer"
               title={isHudExpanded ? 'Collapse HUD' : 'Expand HUD'}
               aria-label={isHudExpanded ? 'Collapse HUD' : 'Expand HUD'}
             >
@@ -186,26 +230,34 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
 
         {/* Collapsible Content */}
         {isHudExpanded && (
-          <div className="p-3 space-y-3">
-            {/* Search & Auto-Pan Bar */}
+          <div className="p-3 space-y-2.5">
+            {/* Search & Match Stepper */}
             <div className="relative w-full">
               <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-3 top-2.5" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Instant filter & auto-pan..."
-                className="w-full rounded-xl pl-8 pr-16 py-1.5 text-xs text-white placeholder-slate-500 bg-[#121824]/90 border border-white/10 focus:outline-none focus:ring-1 focus:ring-cyan-400 focus:border-cyan-500/50 transition-all"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && matchingNodes.length > 0) {
+                    e.preventDefault();
+                    if (e.shiftKey) handlePrevMatch();
+                    else handleNextMatch();
+                  }
+                }}
+                placeholder="Search headings, quotes, thinkers… ( / )"
+                className="w-full rounded-xl pl-8 pr-20 py-1.5 text-xs text-slate-100 placeholder-slate-500 bg-[#0d1522] border border-cyan-500/25 focus:outline-none focus:ring-1 focus:ring-cyan-400 focus:border-cyan-400/70 transition-all"
               />
 
               {searchQuery && (
-                <div className="absolute right-2 top-1.5 flex items-center gap-1">
+                <div className="absolute right-2 top-1.5 flex items-center gap-0.5">
                   <button
                     type="button"
                     onClick={handlePrevMatch}
                     disabled={matchingNodes.length === 0}
-                    className="p-1 rounded text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
-                    title="Previous match"
+                    className="p-1 rounded text-slate-400 hover:text-cyan-200 disabled:opacity-30 cursor-pointer"
+                    title="Previous match (Shift+Enter)"
                     aria-label="Previous search match"
                   >
                     <ChevronLeft className="w-3 h-3" />
@@ -214,8 +266,8 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                     type="button"
                     onClick={handleNextMatch}
                     disabled={matchingNodes.length === 0}
-                    className="p-1 rounded text-slate-400 hover:text-white disabled:opacity-30 cursor-pointer"
-                    title="Next match"
+                    className="p-1 rounded text-slate-400 hover:text-cyan-200 disabled:opacity-30 cursor-pointer"
+                    title="Next match (Enter)"
                     aria-label="Next search match"
                   >
                     <ChevronRight className="w-3 h-3" />
@@ -224,7 +276,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                     type="button"
                     onClick={() => onSearchChange('')}
                     className="p-1 rounded text-slate-400 hover:text-rose-400 cursor-pointer"
-                    title="Clear search"
+                    title="Clear search (Esc)"
                     aria-label="Clear search input"
                   >
                     <X className="w-3 h-3" />
@@ -235,30 +287,89 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
 
             {searchQuery && (
               <div className="flex items-center justify-between px-1 text-[11px] font-mono">
-                <span className="text-emerald-400 font-medium">
-                  {searchMatchCount} match{searchMatchCount === 1 ? '' : 'es'} found
-                  {matchingNodes.length > 0 && ` (${currentMatchIndex + 1}/${matchingNodes.length})`}
+                <span className="text-cyan-300 font-medium">
+                  {matchingNodes.length > 0
+                    ? `${currentMatchIndex + 1} of ${searchMatchCount} matches`
+                    : '0 matches'}
+                  {temporarilyRevealedCount > 0 && (
+                    <span className="text-slate-400 ml-1.5">
+                      (+{temporarilyRevealedCount} collapsed revealed)
+                    </span>
+                  )}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (matchingNodes[0]) {
-                      onSelectNode(matchingNodes[0]);
-                      onPanToWorld(matchingNodes[0].x, matchingNodes[0].y);
-                    }
-                  }}
-                  className="text-cyan-300 hover:text-cyan-200 underline cursor-pointer"
-                >
-                  Focus Top Match
-                </button>
+                {matchingNodes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = matchingNodes[currentMatchIndex] || matchingNodes[0];
+                      if (target) {
+                        onSelectNode(target);
+                        onPanToWorld(target.x, target.y);
+                      }
+                    }}
+                    className="text-cyan-300 hover:text-cyan-100 underline underline-offset-2 cursor-pointer"
+                  >
+                    Center
+                  </button>
+                )}
               </div>
             )}
 
-            {/* Layout Physics & Distance Sliders */}
+            {/* Collapse / Expand Depth Bar */}
+            {onCollapseToDepth && (
+              <div className="flex items-center justify-between gap-1.5 px-1.5 py-1.5 rounded-xl bg-[#0d1522]/90 border border-slate-700/60 text-[10px] font-mono">
+                <span className="text-slate-400 uppercase tracking-wider px-1">Depth</span>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => onCollapseToDepth(d)}
+                      className={`px-1.5 py-0.5 rounded border transition cursor-pointer ${
+                        activeCollapseDepth === d
+                          ? 'bg-cyan-950/80 border-cyan-400/70 text-cyan-200 font-semibold'
+                          : 'bg-slate-900/70 border-slate-700/60 text-slate-400 hover:text-slate-100'
+                      }`}
+                      title={`Collapse branches beyond depth ${d}`}
+                    >
+                      D{d}
+                    </button>
+                  ))}
+                  {onCollapseAll && (
+                    <button
+                      type="button"
+                      onClick={onCollapseAll}
+                      className="p-1 rounded border border-slate-700/60 bg-slate-900/70 text-slate-400 hover:text-cyan-200 cursor-pointer"
+                      title="Collapse all branches"
+                      aria-label="Collapse all branches"
+                    >
+                      <ChevronsDownUp className="w-3 h-3" />
+                    </button>
+                  )}
+                  {onExpandAll && (
+                    <button
+                      type="button"
+                      onClick={onExpandAll}
+                      className={`p-1 rounded border transition cursor-pointer ${
+                        activeCollapseDepth === null
+                          ? 'bg-cyan-950/70 border-cyan-400/60 text-cyan-200'
+                          : 'bg-slate-900/70 border-slate-700/60 text-slate-400 hover:text-cyan-200'
+                      }`}
+                      title="Expand all branches"
+                      aria-label="Expand all branches"
+                    >
+                      <ChevronsUpDown className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Layout Physics Sliders */}
             {showLayoutSliders && (
-              <div className="p-2.5 rounded-xl bg-[#121824]/90 border border-white/10 space-y-2.5 font-mono text-[11px] text-slate-300 animate-in fade-in duration-200">
-                <div className="flex items-center justify-between pb-1 border-b border-white/10">
-                  <span className="text-emerald-300 font-semibold flex items-center gap-1.5">
+              <div className="p-2.5 rounded-xl bg-[#0d1522]/95 border border-cyan-500/20 space-y-2.5 font-mono text-[11px] text-slate-300">
+                <div className="flex items-center justify-between pb-1 border-b border-slate-700/50">
+                  <span className="text-cyan-300 font-semibold flex items-center gap-1.5">
                     <Sliders className="w-3 h-3" />
                     Layout Physics
                   </span>
@@ -273,7 +384,6 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                   </button>
                 </div>
 
-                {/* Force Strength Slider */}
                 <div className="space-y-1">
                   <div className="flex justify-between text-[10px]">
                     <span className="text-slate-400">Force Strength</span>
@@ -290,7 +400,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                     onChange={(e) =>
                       onLayoutOptionsChange({
                         ...layoutOptions,
-                        forceStrength: parseFloat(e.target.value)
+                        forceStrength: parseFloat(e.target.value),
                       })
                     }
                     className="w-full h-1.5 rounded-lg bg-slate-800 accent-cyan-400 cursor-pointer"
@@ -298,11 +408,10 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                   />
                 </div>
 
-                {/* Link Distance Slider */}
                 <div className="space-y-1">
                   <div className="flex justify-between text-[10px]">
                     <span className="text-slate-400">Link Distance</span>
-                    <span className="text-emerald-300 font-bold">
+                    <span className="text-sky-300 font-bold">
                       {Math.round((layoutOptions.linkDistance ?? 1.0) * 100)}%
                     </span>
                   </div>
@@ -315,19 +424,18 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                     onChange={(e) =>
                       onLayoutOptionsChange({
                         ...layoutOptions,
-                        linkDistance: parseFloat(e.target.value)
+                        linkDistance: parseFloat(e.target.value),
                       })
                     }
-                    className="w-full h-1.5 rounded-lg bg-slate-800 accent-emerald-400 cursor-pointer"
+                    className="w-full h-1.5 rounded-lg bg-slate-800 accent-sky-400 cursor-pointer"
                     aria-label="Link Distance slider"
                   />
                 </div>
 
-                {/* Collision Radius Slider */}
                 <div className="space-y-1">
                   <div className="flex justify-between text-[10px]">
                     <span className="text-slate-400">Collision Radius</span>
-                    <span className="text-purple-300 font-bold">
+                    <span className="text-teal-300 font-bold">
                       {Math.round(layoutOptions.collisionRadius ?? 28)}px
                     </span>
                   </div>
@@ -340,10 +448,10 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                     onChange={(e) =>
                       onLayoutOptionsChange({
                         ...layoutOptions,
-                        collisionRadius: parseFloat(e.target.value)
+                        collisionRadius: parseFloat(e.target.value),
                       })
                     }
-                    className="w-full h-1.5 rounded-lg bg-slate-800 accent-purple-400 cursor-pointer"
+                    className="w-full h-1.5 rounded-lg bg-slate-800 accent-teal-400 cursor-pointer"
                     aria-label="Collision Radius slider"
                   />
                 </div>
@@ -351,12 +459,12 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
             )}
 
             {/* Quick Navigation Toolbar */}
-            <div className="flex items-center justify-between gap-1 pt-1 border-t border-white/10 text-slate-300">
+            <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-slate-700/50 text-slate-300">
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={onZoomIn}
-                  className="p-1.5 rounded-lg bg-[#121824] hover:bg-slate-800 border border-white/10 text-cyan-300 hover:text-white transition active:scale-95 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#0d1522] hover:bg-slate-800 border border-slate-700/70 text-cyan-300 hover:text-white transition active:scale-95 cursor-pointer"
                   title="Zoom In (+)"
                   aria-label="Zoom in"
                 >
@@ -365,7 +473,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                 <button
                   type="button"
                   onClick={onZoomOut}
-                  className="p-1.5 rounded-lg bg-[#121824] hover:bg-slate-800 border border-white/10 text-cyan-300 hover:text-white transition active:scale-95 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#0d1522] hover:bg-slate-800 border border-slate-700/70 text-cyan-300 hover:text-white transition active:scale-95 cursor-pointer"
                   title="Zoom Out (-)"
                   aria-label="Zoom out"
                 >
@@ -374,30 +482,61 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                 <button
                   type="button"
                   onClick={onResetView}
-                  className="px-2 py-1.5 rounded-lg bg-[#121824] hover:bg-slate-800 border border-white/10 text-cyan-300 hover:text-white transition active:scale-95 text-xs font-mono flex items-center gap-1 cursor-pointer"
-                  title="Center & Fit Viewport (Home)"
-                  aria-label="Center viewport"
+                  className="px-2 py-1.5 rounded-lg bg-[#0d1522] hover:bg-slate-800 border border-slate-700/70 text-cyan-300 hover:text-white transition active:scale-95 text-[11px] font-mono flex items-center gap-1 cursor-pointer"
+                  title="Fit Entire Map (Home)"
+                  aria-label="Fit entire map"
                 >
                   <Compass className="w-3.5 h-3.5" />
                   <span>Fit</span>
                 </button>
+                {onFitSelection && hasSelection && (
+                  <button
+                    type="button"
+                    onClick={onFitSelection}
+                    className="px-2 py-1.5 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/70 border border-cyan-400/45 text-cyan-200 transition active:scale-95 text-[11px] font-mono flex items-center gap-1 cursor-pointer"
+                    title="Fit Selected Node & Branch"
+                    aria-label="Fit selection"
+                  >
+                    <Crosshair className="w-3.5 h-3.5" />
+                    <span>Sel</span>
+                  </button>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={onToggleFullscreen}
-                className="p-1.5 rounded-lg bg-[#121824] hover:bg-slate-800 border border-white/10 text-purple-300 hover:text-white transition active:scale-95 cursor-pointer"
-                title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-                aria-label="Toggle Fullscreen"
-              >
-                {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-              </button>
+              <div className="flex items-center gap-1">
+                {onToggleReducedMotion && (
+                  <button
+                    type="button"
+                    onClick={onToggleReducedMotion}
+                    className={`px-2 py-1.5 rounded-lg border text-[10px] font-mono flex items-center gap-1 transition cursor-pointer ${
+                      reducedMotion
+                        ? 'bg-cyan-950/75 border-cyan-400/60 text-cyan-200'
+                        : 'bg-[#0d1522] border-slate-700/70 text-slate-400 hover:text-slate-200'
+                    }`}
+                    title="Toggle Reduced Motion & Simplified Backdrop"
+                    aria-label="Toggle Reduced Motion"
+                  >
+                    <Eye className="w-3 h-3" />
+                    <span className="hidden sm:inline">{reducedMotion ? 'Calm' : 'Motion'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onToggleFullscreen}
+                  className="p-1.5 rounded-lg bg-[#0d1522] hover:bg-slate-800 border border-slate-700/70 text-cyan-300 hover:text-white transition active:scale-95 cursor-pointer"
+                  title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                  aria-label="Toggle Fullscreen"
+                >
+                  {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                </button>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Territory Minimap Preview Box */}
+      {/* Territory Minimap */}
       {showMinimap && (
         <CosmicMinimap
           nodes={nodes}

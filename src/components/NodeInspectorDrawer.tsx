@@ -22,6 +22,7 @@ import type { NodeCitation, NodeMetadataRecord, EpistemicTopologyNode } from '..
 import type { GraphEdge, SourceDocument } from '../types/graph';
 import { normalizeEpistemicNode } from './GroundedEpistemicTopologyData';
 import { sanitizeExternalUrl } from '../utils/url';
+import { sanitizeMarkdownText } from '../utils/hypermarkmapEngine';
 import { NodeAnalyticsPanel } from './NodeAnalyticsPanel';
 import type { BundledEdgeLike } from '../utils/nodeMetrics';
 
@@ -44,12 +45,47 @@ interface NodeInspectorDrawerProps {
 
 /**
  * Lightweight, zero-dependency, safe Markdown parser for node overview text.
- * Handles headers, bold, italics, blockquotes, lists, inline code, and links.
+ * Strips raw HTML/scripts and handles fenced code, headers, bold, italics, blockquotes, lists, inline code, and safe links.
  */
 const MarkdownOverview: React.FC<{ content: string }> = ({ content }) => {
   const blocks = useMemo(() => {
     if (!content) return [];
-    return content.split(/\n\n+/).filter(b => b.trim().length > 0);
+    const normalized = content.replace(/\r\n/g, '\n');
+    const out: Array<{ kind: 'code' | 'block'; text: string }> = [];
+    const lines = normalized.split('\n');
+    let inFence = false;
+    let buf: string[] = [];
+
+    const flush = (kind: 'code' | 'block') => {
+      const joined = buf.join('\n').trim();
+      if (joined) out.push({ kind, text: kind === 'code' ? joined : sanitizeMarkdownText(joined) });
+      buf = [];
+    };
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
+        if (inFence) {
+          flush('code');
+          inFence = false;
+        } else {
+          flush('block');
+          inFence = true;
+        }
+        continue;
+      }
+      if (inFence) {
+        buf.push(line);
+        continue;
+      }
+      if (trimmed === '') {
+        flush('block');
+      } else {
+        buf.push(line);
+      }
+    }
+    flush(inFence ? 'code' : 'block');
+    return out;
   }, [content]);
 
   const renderInline = (text: string) => {
@@ -129,7 +165,18 @@ const MarkdownOverview: React.FC<{ content: string }> = ({ content }) => {
   return (
     <div className="space-y-3 text-sm leading-relaxed text-slate-300 break-words">
       {blocks.map((block, idx) => {
-        const trimmed = block.trim();
+        if (block.kind === 'code') {
+          return (
+            <pre
+              key={idx}
+              className="p-3 rounded-xl bg-[#070d17] border border-cyan-500/20 font-mono text-xs text-cyan-200 overflow-x-auto leading-relaxed"
+            >
+              <code>{block.text}</code>
+            </pre>
+          );
+        }
+
+        const trimmed = block.text.trim();
 
         // Headers
         if (trimmed.startsWith('### ')) {
@@ -171,12 +218,14 @@ const MarkdownOverview: React.FC<{ content: string }> = ({ content }) => {
         }
 
         // Lists
-        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-          const items = trimmed.split('\n').filter(l => l.trim().startsWith('- ') || l.trim().startsWith('* '));
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ') || /^\d+[.)]\s+/.test(trimmed)) {
+          const items = trimmed
+            .split('\n')
+            .filter(l => /^(\s*[-*+]|\s*\d+[.)])\s+/.test(l));
           return (
             <ul key={idx} className="space-y-1.5 my-2 pl-4 list-disc list-outside text-xs text-slate-300 marker:text-cyan-500/70">
               {items.map((item, itemIdx) => {
-                const itemText = item.trim().replace(/^[-*]\s+/, '');
+                const itemText = item.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, '');
                 return <li key={itemIdx}>{renderInline(itemText)}</li>;
               })}
             </ul>

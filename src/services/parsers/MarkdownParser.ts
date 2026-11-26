@@ -12,7 +12,8 @@ import type {
   GraphEdge,
   SourceSpan
 } from '../../types/graph';
-import { generateScopedId, sanitizeDisplayText } from '../../utils/crypto';
+import { generateScopedId } from '../../utils/crypto';
+import { sanitizeMarkdownText } from '../../utils/hypermarkmapEngine';
 import {
   BaseParser,
   type FileParser,
@@ -76,6 +77,7 @@ export class MarkdownParser extends BaseParser implements FileParser {
     const headingStack: Array<{ level: number; title: string; nodeId: string }> = [
       { level: 0, title: docTitle, nodeId: docId }
     ];
+    const listStack: Array<{ indent: number; title: string; nodeId: string }> = [];
     let currentHeadingPath: string[] = [docTitle];
 
     // Block accumulation buffer
@@ -110,13 +112,13 @@ export class MarkdownParser extends BaseParser implements FileParser {
             const attrMatch = rawBline.match(/^[—–-]\s*(.+)$/);
             if (attrMatch) {
               isAttributedThirdPartyQuote = true;
-              author = attrMatch[1].trim();
+              author = sanitizeMarkdownText(attrMatch[1].trim());
             } else {
               cleanedLines.push(rawBline);
             }
           }
 
-          const quoteText = cleanedLines.join('\n').trim();
+          const quoteText = sanitizeMarkdownText(cleanedLines.join('\n').trim());
           const span = this.createSourceSpan(
             docId,
             fileHash,
@@ -188,11 +190,12 @@ export class MarkdownParser extends BaseParser implements FileParser {
           );
 
           if (trimmedText.length >= 25) {
-            if (nodes.length < MAX_NODES_PER_DOCUMENT) {
-              const classification = this.classifyExcerpt(trimmedText, currentHeadingPath);
+            const safeParagraph = sanitizeMarkdownText(trimmedText);
+            if (nodes.length < MAX_NODES_PER_DOCUMENT && safeParagraph.length > 0) {
+              const classification = this.classifyExcerpt(safeParagraph, currentHeadingPath);
               const label =
-                trimmedText.split('.')[0].substring(0, 60).trim() ||
-                trimmedText.substring(0, 60).trim() ||
+                safeParagraph.split('.')[0].substring(0, 60).trim() ||
+                safeParagraph.substring(0, 60).trim() ||
                 'Proposition';
               const propNode = this.createEpistemicNode(
                 docId,
@@ -202,7 +205,7 @@ export class MarkdownParser extends BaseParser implements FileParser {
                 label,
                 label,
                 'proposition',
-                trimmedText.substring(0, MAX_NODE_TEXT_CHARS),
+                safeParagraph.substring(0, MAX_NODE_TEXT_CHARS),
                 span,
                 classification.stage,
                 classification.group,
@@ -339,11 +342,13 @@ export class MarkdownParser extends BaseParser implements FileParser {
       }
 
       // 3. Single-pass ATX Heading detection (# to ######)
-      const atxMatch = line.match(/^(#{1,6})\s+(.+)$/);
+      const atxMatch = line.match(/^(#{1,6})(?:\s+(.*))?$/);
       if (atxMatch) {
         flushBlock();
+        listStack.length = 0;
         const level = atxMatch[1].length;
-        const headingTitle = atxMatch[2].trim().replace(/\s*#+\s*$/, '');
+        const headingTitle =
+          sanitizeMarkdownText((atxMatch[2] || '').trim().replace(/\s*#+\s*$/, '')) || 'Untitled Section';
 
         // Pop shallower or equal headings from stack
         while (headingStack.length > 1 && headingStack[headingStack.length - 1].level >= level) {
@@ -394,6 +399,65 @@ export class MarkdownParser extends BaseParser implements FileParser {
           headingStack.push({ level, title: headingTitle, nodeId: sectionNode.id });
         }
 
+        return;
+      }
+
+      // 3b. Nested unordered (-, *, +) and ordered (1., 1)) list item detection
+      const listItemMatch = line.match(/^([ \t]*)(?:[-*+]|\d+[.)])\s+(.+)$/);
+      if (listItemMatch) {
+        flushBlock();
+        const indent = listItemMatch[1].replace(/\t/g, '  ').length;
+        const cleanItem = sanitizeMarkdownText(listItemMatch[2].trim());
+        if (cleanItem && nodes.length < MAX_NODES_PER_DOCUMENT) {
+          while (listStack.length > 0 && listStack[listStack.length - 1].indent >= indent) {
+            listStack.pop();
+          }
+          const parentEntry =
+            listStack.length > 0 ? listStack[listStack.length - 1] : headingStack[headingStack.length - 1];
+          const itemPath = [...currentHeadingPath, cleanItem];
+          const span = this.createSourceSpan(
+            docId,
+            fileHash,
+            fileName,
+            line,
+            lineStartChar,
+            lineEndChar,
+            itemPath,
+            lineNum,
+            lineNum
+          );
+          const classification = this.classifyExcerpt(cleanItem, itemPath);
+          const itemLabel = cleanItem.length > 72 ? `${cleanItem.substring(0, 69)}...` : cleanItem;
+          const itemNode = this.createEpistemicNode(
+            docId,
+            fileHash,
+            fileName,
+            'text/markdown',
+            itemLabel,
+            cleanItem,
+            'concept',
+            cleanItem.substring(0, MAX_NODE_TEXT_CHARS),
+            span,
+            classification.stage,
+            classification.group,
+            classification.confidence,
+            'assertion'
+          );
+          if (addNode(itemNode)) {
+            edges.push(
+              this.createEdge(
+                fileHash,
+                parentEntry.nodeId,
+                itemNode.id,
+                'contains',
+                'structural',
+                'source-explicit',
+                span.spanId
+              )
+            );
+            listStack.push({ indent, title: itemLabel, nodeId: itemNode.id });
+          }
+        }
         return;
       }
 

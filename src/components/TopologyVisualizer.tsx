@@ -95,6 +95,22 @@ import {
   EvidenceInsightsPanel,
   type RightPanelTab
 } from './EvidenceInsightsPanel';
+import { LiveMarkdownDrawer } from './LiveMarkdownDrawer';
+import {
+  CosmicOrbCache,
+  drawCosmicBezierFilament,
+  drawCosmicMandalaBackdrop,
+  type OrbVisualState
+} from '../utils/cosmicOrbCache';
+import {
+  DEFAULT_LIVE_MARKDOWN_CORPUS,
+  cleanScholarlyLabel,
+  computeCollapseToDepth,
+  computeVisibleTreeState,
+  layoutNormalizedTreeToCanvas,
+  parseMarkdownToNormalizedTree,
+  type NormalizedTreeDocument
+} from '../utils/hypermarkmapEngine';
 import type {
   KgDiscourseEdgeRecord,
   KgEdgeRecord,
@@ -266,12 +282,54 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   const [clusterLegendItems, setClusterLegendItems] = useState<EpistemicClusterEnvelope[]>([]);
   const [settledNodesState, setSettledNodesState] = useState<PositionedVisualNode[] | null>(null);
 
-  // Live SQLite v1.0.0 Knowledge Graph State (Primary Source of Truth) + Demo Baseline Toggle
-  const [corpusSourceMode, setCorpusSourceMode] = useState<'sqlite' | 'demo'>('sqlite');
+  // Live SQLite v1.0.0 Knowledge Graph State (Primary) + Live Markdown Sync + Demo (50) Baseline
+  const [corpusSourceMode, setCorpusSourceMode] = useState<'sqlite' | 'markdown' | 'demo'>('sqlite');
   const [kgPayload, setKgPayload] = useState<KgGraphPayload | null>(null);
   const [kgLoading, setKgLoading] = useState<boolean>(true);
   const [kgError, setKgError] = useState<string | null>(null);
   const [kgReloadTick, setKgReloadTick] = useState<number>(0);
+
+  // Pass 2 & Pass 4: Live Markdown Source Sync, Collapse State, Focus Branch, Breadcrumbs & Reduced Motion
+  const [liveMarkdownDraft, setLiveMarkdownDraft] = useState<string>(DEFAULT_LIVE_MARKDOWN_CORPUS);
+  const [liveMarkdownCommitted, setLiveMarkdownCommitted] = useState<string>(DEFAULT_LIVE_MARKDOWN_CORPUS);
+  const [isLiveMarkdownOpen, setIsLiveMarkdownOpen] = useState<boolean>(false);
+  const [isMarkdownSyncing, setIsMarkdownSyncing] = useState<boolean>(false);
+  const [userCollapsedNodeIds, setUserCollapsedNodeIds] = useState<Set<string>>(new Set());
+  const [activeCollapseDepth, setActiveCollapseDepth] = useState<number | null>(null);
+  const [focusBranchNodeId, setFocusBranchNodeId] = useState<string | null>(null);
+  const [hoverScreenPos, setHoverScreenPos] = useState<{ x: number; y: number } | null>(null);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+    return false;
+  });
+  const reducedMotionRef = useRef<boolean>(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const orbCacheRef = useRef<CosmicOrbCache>(new CosmicOrbCache());
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (ev: MediaQueryListEvent) => setReducedMotion(ev.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  // Debounce live Markdown edits (~180ms) while preserving pan/zoom viewport, focus & valid selection
+  useEffect(() => {
+    if (liveMarkdownDraft === liveMarkdownCommitted) {
+      setIsMarkdownSyncing(false);
+      return;
+    }
+    setIsMarkdownSyncing(true);
+    const timer = window.setTimeout(() => {
+      setLiveMarkdownCommitted(liveMarkdownDraft);
+      setIsMarkdownSyncing(false);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [liveMarkdownDraft, liveMarkdownCommitted]);
 
   // Toggleable Corpus & Reading Layers
   const [includeWikiVault, setIncludeWikiVault] = useState<boolean>(false);
@@ -587,7 +645,42 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   const ghostGapsRef = useRef<GhostGapArc[]>([]);
   ghostGapsRef.current = projectedKg?.ghostGaps ?? [];
 
+  // 2B. Deterministic Normalized Tree & Non-Mutating View State for Live Markdown Mode
+  const liveTreeDoc: NormalizedTreeDocument = useMemo(() => {
+    return parseMarkdownToNormalizedTree(liveMarkdownCommitted, {
+      defaultRootTitle: 'JOURNAL314 Ω — Live Hypermap',
+      includeCodeBlocks: true,
+    });
+  }, [liveMarkdownCommitted]);
+
+  const liveVisibleState = useMemo(() => {
+    return computeVisibleTreeState(liveTreeDoc, userCollapsedNodeIds, {
+      focusNodeId: focusBranchNodeId,
+      selectedNodeId: selectedNode?.id || null,
+      searchQuery,
+    });
+  }, [liveTreeDoc, userCollapsedNodeIds, focusBranchNodeId, selectedNode?.id, searchQuery]);
+
+  // Preserve valid selection & focus across live Markdown edits (clear gracefully only if deleted)
+  useEffect(() => {
+    if (corpusSourceMode !== 'markdown') return;
+    if (focusBranchNodeId && !liveTreeDoc.nodeById.has(focusBranchNodeId)) {
+      setFocusBranchNodeId(null);
+    }
+    if (selectedNode && !liveTreeDoc.nodeById.has(selectedNode.id)) {
+      setSelectedNode(null);
+      setDrawerOpen(false);
+    }
+  }, [corpusSourceMode, liveTreeDoc, focusBranchNodeId, selectedNode]);
+
   const viewGraph = useMemo(() => {
+    if (corpusSourceMode === 'markdown') {
+      return layoutNormalizedTreeToCanvas(liveTreeDoc, liveVisibleState, {
+        selectedNodeId: selectedNode?.id || null,
+        hoveredNodeId,
+        linkDistanceMult: layoutOptions.linkDistance ?? 1.0,
+      });
+    }
     if (corpusSourceMode === 'sqlite') {
       if (projectedKg) {
         return {
@@ -614,6 +707,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     });
   }, [
     corpusSourceMode,
+    liveTreeDoc,
+    liveVisibleState,
     projectedKg,
     treeData,
     ingestedGraph,
@@ -625,6 +720,80 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     hoveredNodeId,
     layoutOptions
   ]);
+
+  // Universal Focus Branch Isolation Set & Interactive Breadcrumb Trail across all modes
+  const focusBranchIdSet = useMemo<Set<string> | null>(() => {
+    if (!focusBranchNodeId) return null;
+    if (corpusSourceMode === 'markdown') {
+      return liveVisibleState.focusBranchIds;
+    }
+    const nodes = viewGraph.positionedNodes;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const target = byId.get(focusBranchNodeId);
+    if (!target) return null;
+    const set = new Set<string>();
+    // Ancestors
+    let cursor: PositionedVisualNode | undefined = target;
+    let guard = 0;
+    while (cursor && guard < 40) {
+      set.add(cursor.id);
+      cursor = cursor.parent ? byId.get(cursor.parent.id) : undefined;
+      guard++;
+    }
+    // Descendants via parent links + 1-hop neighbors
+    const childrenMap = new Map<string, string[]>();
+    nodes.forEach((n) => {
+      if (n.parent?.id) {
+        const list = childrenMap.get(n.parent.id) || [];
+        list.push(n.id);
+        childrenMap.set(n.parent.id, list);
+      }
+    });
+    const queue = [focusBranchNodeId];
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      set.add(curr);
+      const kids = childrenMap.get(curr) || [];
+      for (const k of kids) {
+        if (!set.has(k)) {
+          set.add(k);
+          queue.push(k);
+        }
+      }
+    }
+    if (target.connectedNodeIds) {
+      target.connectedNodeIds.forEach((cid) => set.add(cid));
+    }
+    return set;
+  }, [focusBranchNodeId, corpusSourceMode, liveVisibleState.focusBranchIds, viewGraph.positionedNodes]);
+
+  const focusBranchIdSetRef = useRef<Set<string> | null>(null);
+  focusBranchIdSetRef.current = focusBranchIdSet;
+
+  const breadcrumbItems = useMemo<Array<{ id: string; label: string }>>(() => {
+    if (corpusSourceMode === 'markdown') {
+      return liveVisibleState.breadcrumbPath.map((n) => ({
+        id: n.id,
+        label: cleanScholarlyLabel(n.label),
+      }));
+    }
+    const targetId = focusBranchNodeId || selectedNode?.id;
+    if (!targetId) return [];
+    const byId = new Map(viewGraph.positionedNodes.map((n) => [n.id, n]));
+    const chain: Array<{ id: string; label: string }> = [];
+    let curr = byId.get(targetId);
+    let guard = 0;
+    while (curr && guard < 24) {
+      chain.push({
+        id: curr.id,
+        label: cleanScholarlyLabel(formatCanvasDisplayLabel(curr.title, curr.nodeKind, 28)),
+      });
+      curr = curr.parent ? byId.get(curr.parent.id) : undefined;
+      guard++;
+    }
+    chain.reverse();
+    return chain;
+  }, [corpusSourceMode, liveVisibleState.breadcrumbPath, focusBranchNodeId, selectedNode?.id, viewGraph.positionedNodes]);
 
   // 3. Ref-Driven Smooth D3 Force Transition Engine (Single bound stateRef, 200ms budget)
   const transitionControllerRef = useRef<ClusterTransitionController | null>(null);
@@ -1105,6 +1274,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         }
       }
 
+      if (hitId) {
+        setHoverScreenPos({ x: canvasX, y: canvasY });
+      } else if (hoveredNodeIdRef.current !== null) {
+        setHoverScreenPos(null);
+      }
+
       if (hitId !== hoveredNodeIdRef.current) {
         setHoveredNodeId(hitId);
         if (canvasRef.current) {
@@ -1200,10 +1375,97 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     });
   }, []);
 
-  // Space-to-pan & Global Keyboard Shortcuts Listener
+  const handleToggleNodeCollapse = useCallback(
+    (nodeId: string) => {
+      if (corpusSourceMode === 'markdown') {
+        const target = liveTreeDoc.nodeById.get(nodeId);
+        if (!target || target.children.length === 0) return;
+        setActiveCollapseDepth(null);
+        setUserCollapsedNodeIds((prev) => {
+          const next = new Set(prev);
+          if (next.has(nodeId)) next.delete(nodeId);
+          else next.add(nodeId);
+          return next;
+        });
+        return;
+      }
+      handleToggleClusterExpansion(nodeId);
+    },
+    [corpusSourceMode, liveTreeDoc, handleToggleClusterExpansion]
+  );
+
+  const handleCollapseToDepth = useCallback(
+    (depth: number) => {
+      setActiveCollapseDepth(depth);
+      if (corpusSourceMode === 'markdown') {
+        setUserCollapsedNodeIds(computeCollapseToDepth(liveTreeDoc, depth));
+        return;
+      }
+      if (corpusSourceMode === 'demo') {
+        const applyDepth = (node: EpistemicTopologyNode, currentDepth = 0): EpistemicTopologyNode => ({
+          ...node,
+          _collapsed: Boolean(node.children && node.children.length > 0 && currentDepth >= depth),
+          children: node.children ? node.children.map((c) => applyDepth(c, currentDepth + 1)) : undefined,
+        });
+        setTreeData((prev) => applyDepth(prev, 0));
+      } else if (corpusSourceMode === 'sqlite') {
+        if (depth <= 1) {
+          setExpandedCommunityIds(new Set());
+        } else if (kgPayload) {
+          const limit = depth === 2 ? 3 : depth === 3 ? 8 : kgPayload.insights.communities.length;
+          setExpandedCommunityIds(
+            new Set(kgPayload.insights.communities.slice(0, limit).map((c) => c.community_id))
+          );
+        }
+      }
+    },
+    [corpusSourceMode, liveTreeDoc, kgPayload]
+  );
+
+  const handleFitSelection = useCallback(() => {
+    const activeSel = selectedNodeRef.current;
+    if (!activeSel) {
+      handleResetView();
+      return;
+    }
+    const nodes = transitionStateRef.current.positionedNodes;
+    const target = nodes.find((n) => n.id === activeSel.id);
+    if (!target) return;
+    const branch = nodes.filter(
+      (n) =>
+        n.id === target.id ||
+        n.parent?.id === target.id ||
+        (target.connectedNodeIds && target.connectedNodeIds.includes(n.id))
+    );
+    const dim = canvasDimensionsRef.current;
+    const xs = branch.map((n) => n.x);
+    const ys = branch.map((n) => n.y);
+    const minX = Math.min(...xs) - 110;
+    const maxX = Math.max(...xs) + 150;
+    const minY = Math.min(...ys) - 90;
+    const maxY = Math.max(...ys) + 90;
+    const spanX = Math.max(180, maxX - minX);
+    const spanY = Math.max(140, maxY - minY);
+    const scale = Math.max(0.4, Math.min(2.2, Math.min((dim.width - 120) / spanX, (dim.height - 120) / spanY)));
+    setViewport({
+      x: dim.width / 2 - ((minX + maxX) / 2) * scale,
+      y: dim.height / 2 - ((minY + maxY) / 2) * scale,
+      scale,
+    });
+  }, [handleResetView]);
+
+  // Full Keyboard Navigation: Arrows, Enter, Space, /, Ctrl/Cmd+F, +, -, Home, Esc
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) {
+        return;
+      }
+
+      // Ctrl/Cmd + F always focuses the in-canvas search bar
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
         return;
       }
 
@@ -1234,6 +1496,17 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           setIsIngestionOpen(false);
           return;
         }
+        if (isLiveMarkdownOpen) {
+          e.preventDefault();
+          setIsLiveMarkdownOpen(false);
+          canvasRef.current?.focus();
+          return;
+        }
+        if (focusBranchNodeId) {
+          e.preventDefault();
+          setFocusBranchNodeId(null);
+          return;
+        }
         if (layers.drawerOpen) {
           e.preventDefault();
           setDrawerOpen(false);
@@ -1245,10 +1518,15 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           setSidebarOpen(false);
           return;
         }
-        if (!isEditableElement(e.target) && layers.searchQuery) {
+        if (layers.searchQuery) {
           e.preventDefault();
           setSearchQuery('');
           canvasRef.current?.focus();
+          return;
+        }
+        if (selectedNodeRef.current) {
+          e.preventDefault();
+          setSelectedNode(null);
         }
         return;
       }
@@ -1257,8 +1535,94 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         return;
       }
 
+      // '/' focuses search bar immediately
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+
+      // '+' / '=' zoom in, '-' zoom out
+      if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        setViewport((v) => ({ ...v, scale: Math.min(4.0, (Number.isFinite(v.scale) ? v.scale : 0.85) * 1.18) }));
+        return;
+      }
+      if (e.key === '-' || e.key === '_') {
+        e.preventDefault();
+        setViewport((v) => ({ ...v, scale: Math.max(0.1, (Number.isFinite(v.scale) ? v.scale : 0.85) * 0.84) }));
+        return;
+      }
+
+      // Hierarchy Arrow Traversal (ArrowLeft=parent, ArrowRight=first child, ArrowUp/Down=siblings)
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        const nodes = transitionStateRef.current.positionedNodes;
+        if (nodes.length === 0) return;
+        e.preventDefault();
+        const curSel = selectedNodeRef.current;
+        const current = curSel ? nodes.find((n) => n.id === curSel.id) || nodes[0] : nodes[0];
+        let nextNode: PositionedVisualNode | undefined;
+
+        if (e.key === 'ArrowLeft') {
+          nextNode = current.parent ? nodes.find((n) => n.id === current.parent!.id) : undefined;
+        } else if (e.key === 'ArrowRight') {
+          if (current.isFolded) {
+            handleToggleNodeCollapse(current.id);
+          }
+          nextNode = nodes.find((n) => n.parent?.id === current.id);
+        } else {
+          const siblings = nodes.filter((n) => (n.parent?.id ?? null) === (current.parent?.id ?? null));
+          const idx = siblings.findIndex((s) => s.id === current.id);
+          if (siblings.length > 1 && idx >= 0) {
+            const delta = e.key === 'ArrowDown' ? 1 : -1;
+            nextNode = siblings[(idx + delta + siblings.length) % siblings.length];
+          }
+        }
+
+        if (nextNode) {
+          setSelectedNode(nextNode);
+          const dim = canvasDimensionsRef.current;
+          const sc = Math.max(0.65, viewportRef.current.scale);
+          setViewport({
+            x: dim.width / 2 - nextNode.x * sc,
+            y: dim.height / 2 - nextNode.y * sc,
+            scale: sc,
+          });
+        }
+        return;
+      }
+
+      // Enter focuses/isolates selected branch (or selects root)
+      if (e.key === 'Enter') {
+        const nodes = transitionStateRef.current.positionedNodes;
+        if (nodes.length === 0) return;
+        e.preventDefault();
+        const curSel = selectedNodeRef.current;
+        const target = curSel ? nodes.find((n) => n.id === curSel.id) : nodes[0];
+        if (target) {
+          setSelectedNode(target);
+          setFocusBranchNodeId((prev) => (prev === target.id ? null : target.id));
+          const dim = canvasDimensionsRef.current;
+          const sc = Math.max(0.95, Math.min(1.6, viewportRef.current.scale));
+          setViewport({
+            x: dim.width / 2 - target.x * sc,
+            y: dim.height / 2 - target.y * sc,
+            scale: sc,
+          });
+        }
+        return;
+      }
+
       if (e.code === 'Space') {
         e.preventDefault();
+        const curSel = selectedNodeRef.current;
+        if (curSel && !isSpaceHeldRef.current && corpusSourceMode === 'markdown') {
+          const treeTarget = liveTreeDoc.nodeById.get(curSel.id);
+          if (treeTarget && treeTarget.children.length > 0) {
+            handleToggleNodeCollapse(curSel.id);
+          }
+        }
         if (!isSpaceHeldRef.current) {
           isSpaceHeldRef.current = true;
           setIsSpaceHeld(true);
@@ -1277,7 +1641,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         setIsCreateNodeOpen(true);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         const curSelected = selectedNodeRef.current;
-        if (curSelected && curSelected.id !== 'markmap_root') {
+        if (curSelected && curSelected.id !== 'markmap_root' && corpusSourceMode === 'demo') {
           e.preventDefault();
           handleDeleteNode(curSelected.id);
         }
@@ -1306,7 +1670,15 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [handleDeleteNode, handleResetView]);
+  }, [
+    handleDeleteNode,
+    handleResetView,
+    handleToggleNodeCollapse,
+    focusBranchNodeId,
+    isLiveMarkdownOpen,
+    corpusSourceMode,
+    liveTreeDoc,
+  ]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (dragDistanceRef.current > 4 || isSpaceHeldRef.current) return;
@@ -1352,7 +1724,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         }
       }
 
-      if (found.isClusterHub && (found.childCount || 0) > 0) {
+      if (corpusSourceMode === 'markdown') {
+        const treeRec = liveTreeDoc.nodeById.get(found.id);
+        if (treeRec && treeRec.children.length > 0 && found.isFolded) {
+          handleToggleNodeCollapse(found.id);
+        }
+      } else if (found.isClusterHub && (found.childCount || 0) > 0) {
         handleToggleClusterExpansion(found.id);
       }
       setSelectedNode(found);
@@ -1457,10 +1834,13 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     }
 
     if (found) {
-      if (found.isClusterHub && (found.childCount || 0) > 0) {
+      if (corpusSourceMode === 'markdown') {
+        handleToggleNodeCollapse(found.id);
+      } else if (found.isClusterHub && (found.childCount || 0) > 0) {
         handleToggleClusterExpansion(found.id);
       }
       setSelectedNode(found);
+      setFocusBranchNodeId((prev) => (prev === found.id ? null : found.id));
       const kgMatch = kgNodeByIdRef.current.get(found.id) || null;
       if (corpusSourceMode === 'sqlite' && kgMatch) {
         setSelectedKgNode(kgMatch);
@@ -1472,13 +1852,14 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       } else {
         setDrawerOpen(true);
       }
-      const targetScale = Math.min(4.0, Math.max(1.35, vp.scale));
+      const targetScale = Math.min(4.0, Math.max(1.2, vp.scale));
       const dim = canvasDimensionsRef.current;
       const drawerOffset = window.innerWidth >= 640 ? 180 : 0;
       const targetX = (dim.width - drawerOffset) / 2 - found.x * targetScale;
       const targetY = dim.height / 2 - found.y * targetScale;
       setViewport({ x: targetX, y: targetY, scale: targetScale });
     } else {
+      setFocusBranchNodeId(null);
       handleResetView();
     }
   };
@@ -1502,6 +1883,11 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   }, [corpusSourceMode, projectedKg, handleResetView]);
 
   const handleExpandAll = () => {
+    setActiveCollapseDepth(null);
+    if (corpusSourceMode === 'markdown') {
+      setUserCollapsedNodeIds(new Set());
+      return;
+    }
     if (corpusSourceMode === 'sqlite' && kgPayload) {
       setExpandedCommunityIds(
         new Set(kgPayload.insights.communities.map((c) => c.community_id))
@@ -1525,6 +1911,11 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   };
 
   const handleCollapseAll = () => {
+    setActiveCollapseDepth(1);
+    if (corpusSourceMode === 'markdown') {
+      setUserCollapsedNodeIds(computeCollapseToDepth(liveTreeDoc, 1));
+      return;
+    }
     if (corpusSourceMode === 'sqlite') {
       setExpandedCommunityIds(new Set());
       return;
@@ -1638,103 +2029,70 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       ctx.save();
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Deep Void Base Gradient (strictly bounded to positive finite radii)
-      const maxDim = Math.max(width, height, 100);
-      const innerR = Math.min(50, maxDim * 0.1);
-      const baseGrad = ctx.createRadialGradient(
-        width / 2,
-        height / 2,
-        innerR,
-        width / 2,
-        height / 2,
-        maxDim
+      // 1. Abyssal Cosmic Backdrop + Subtle Concentric Radial Mandala Depth Rings
+      const isReducedMotion = reducedMotionRef.current;
+      drawCosmicMandalaBackdrop(
+        ctx,
+        width,
+        height,
+        { x: safeX, y: safeY, k: safeScale },
+        isReducedMotion,
+        t
       );
-      baseGrad.addColorStop(0, '#0B0E14');
-      baseGrad.addColorStop(0.5, '#070a10');
-      baseGrad.addColorStop(1, '#020308');
-      ctx.fillStyle = baseGrad;
-      ctx.fillRect(0, 0, width, height);
 
-      // 2. Render Ambient Nebula Clouds
-      nebulaCloudsRef.current.forEach((nebula) => {
-        const screenX = safeX + nebula.x * safeScale * 0.35;
-        const screenY = safeY + nebula.y * safeScale * 0.35;
-        const screenR = nebula.radius * safeScale;
-        if (!Number.isFinite(screenX) || !Number.isFinite(screenY) || !Number.isFinite(screenR) || screenR <= 1) {
-          return;
-        }
-        if (
-          screenX + screenR < 0 ||
-          screenX - screenR > width ||
-          screenY + screenR < 0 ||
-          screenY - screenR > height
-        )
-          return;
+      // 2. Render Subtle Ambient Nebula Clouds (skipped under reducedMotion)
+      if (!isReducedMotion) {
+        nebulaCloudsRef.current.forEach((nebula) => {
+          const screenX = safeX + nebula.x * safeScale * 0.35;
+          const screenY = safeY + nebula.y * safeScale * 0.35;
+          const screenR = nebula.radius * safeScale;
+          if (!Number.isFinite(screenX) || !Number.isFinite(screenY) || !Number.isFinite(screenR) || screenR <= 1) {
+            return;
+          }
+          if (
+            screenX + screenR < 0 ||
+            screenX - screenR > width ||
+            screenY + screenR < 0 ||
+            screenY - screenR > height
+          )
+            return;
 
-        const g = ctx.createRadialGradient(screenX, screenY, 0, screenX, screenY, screenR);
-        g.addColorStop(0, nebula.color);
-        g.addColorStop(1, 'transparent');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(screenX, screenY, screenR, 0, Math.PI * 2);
-        ctx.fill();
-      });
+          const g = ctx.createRadialGradient(screenX, screenY, 0, screenX, screenY, screenR);
+          g.addColorStop(0, nebula.color);
+          g.addColorStop(1, 'transparent');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(screenX, screenY, screenR, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
 
-      // 3. Render Twinkling Multi-Spectral Starfield
-      starsRef.current.forEach((star) => {
+      // 3. Render Multi-Depth Starfield (calm static alpha under reducedMotion)
+      const starLimit = isReducedMotion ? Math.min(180, starsRef.current.length) : starsRef.current.length;
+      for (let sIdx = 0; sIdx < starLimit; sIdx++) {
+        const star = starsRef.current[sIdx];
         const sx = safeX + star.x * safeScale * 0.55;
         const sy = safeY + star.y * safeScale * 0.55;
-        const starR = star.size * Math.max(0.6, safeScale * 0.9);
-        if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(starR) || starR <= 0) return;
-        if (sx < 0 || sx > width || sy < 0 || sy > height) return;
+        const starR = star.size * Math.max(0.55, Math.min(1.6, safeScale * 0.85));
+        if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(starR) || starR <= 0) continue;
+        if (sx < 0 || sx > width || sy < 0 || sy > height) continue;
 
-        const pulse = Math.sin(t * star.speed * 60 + star.phase);
-        const alpha = Math.max(0.1, star.baseAlpha + pulse * 0.3);
+        const alpha = isReducedMotion
+          ? Math.max(0.14, star.baseAlpha * 0.6)
+          : Math.max(0.1, star.baseAlpha + Math.sin(t * star.speed * 60 + star.phase) * 0.28);
 
         ctx.fillStyle = star.color;
         ctx.globalAlpha = alpha;
         ctx.beginPath();
         ctx.arc(sx, sy, starR, 0, Math.PI * 2);
         ctx.fill();
-      });
+      }
       ctx.globalAlpha = 1.0;
 
       // 4. World-Space Coordinate Transform
       ctx.save();
       ctx.translate(safeX, safeY);
       ctx.scale(safeScale, safeScale);
-
-      // 5. Render 3D Torus Geometric Wireframe (Central Baseline Void)
-      ctx.save();
-      const torusR = 380;
-      const tubeR = 110;
-      const rings = 18;
-      const segments = 22;
-      const rotY = t * 0.1;
-      const rotX = 0.55 + Math.sin(t * 0.07) * 0.08;
-
-      ctx.strokeStyle = 'rgba(0, 240, 255, 0.10)';
-      ctx.lineWidth = Math.max(0.5, 1 / safeScale);
-
-      for (let i = 0; i < rings; i++) {
-        const u = (i / rings) * Math.PI * 2;
-        ctx.beginPath();
-        for (let j = 0; j <= segments; j++) {
-          const v = (j / segments) * Math.PI * 2;
-          const x3 = (torusR + tubeR * Math.cos(v)) * Math.cos(u);
-          const y3 = tubeR * Math.sin(v);
-          const z3 = (torusR + tubeR * Math.cos(v)) * Math.sin(u);
-
-          const xRot = x3 * Math.cos(rotY) + z3 * Math.sin(rotY);
-          const zRot = -x3 * Math.sin(rotY) + z3 * Math.cos(rotY);
-          const yFinal = y3 * Math.cos(rotX) - zRot * Math.sin(rotX);
-
-          if (j === 0) ctx.moveTo(xRot, yFinal);
-          else ctx.lineTo(xRot, yFinal);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
 
       // 5B. Render Epistemic Metadata Cluster Envelopes (Convex Hulls & Centroid Headers with Smooth Fade)
       const activeClusterEnvelopes = transitionStateRef.current.clusters;
@@ -1839,51 +2197,44 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         }
       }
 
-      // 7. Render Hierarchical Baseline Light-Stream Bridges
+      // 7. Render Sweeping Organic Cyan-to-Violet Cubic-Bezier Filaments
+      const activeFocusBranchSet = focusBranchIdSetRef.current;
       activeNodes.forEach((node) => {
         if (!node.parent) return;
         const p = node.parent;
         if (!Number.isFinite(node.x) || !Number.isFinite(node.y) || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
 
-        const isHighlighted =
+        const isHighlighted = Boolean(
           node.isMatch ||
           (activeSpotlightId &&
             (node.id === activeSpotlightId ||
               p.id === activeSpotlightId ||
-              spotlightNeighborIds.has(node.id)));
+              spotlightNeighborIds.has(node.id)))
+        );
+
+        const inFocusedBranch =
+          !activeFocusBranchSet ||
+          (activeFocusBranchSet.has(node.id) && activeFocusBranchSet.has(p.id));
 
         const inFocusedCluster =
           !activeFocusedClusterId ||
           activeNodeClusterMap.get(node.id) === activeFocusedClusterId ||
           activeNodeClusterMap.get(p.id) === activeFocusedClusterId;
 
-        // Spotlight & cluster-focus dimming
-        const baseEdgeAlpha = spotlightActive ? (isHighlighted ? 0.95 : 0.15) : 0.35;
-        const edgeAlpha = inFocusedCluster ? baseEdgeAlpha : Math.min(baseEdgeAlpha, 0.08);
-        ctx.globalAlpha = edgeAlpha;
+        const isDimmed = !inFocusedBranch || !inFocusedCluster || (spotlightActive && !isHighlighted);
 
-        const dx = node.x - p.x;
-        const dy = node.y - p.y;
-        const cp1x = p.x + dx * 0.5;
-        const cp1y = p.y;
-        const cp2x = p.x + dx * 0.5;
-        const cp2y = node.y;
-
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, node.x, node.y);
-        ctx.strokeStyle = isHighlighted ? 'rgba(0, 240, 255, 0.9)' : 'rgba(56, 189, 248, 0.28)';
-        ctx.lineWidth = (isHighlighted ? 3.2 : 1.6) / safeScale;
-        ctx.stroke();
-
-        if (isHighlighted) {
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, node.x, node.y);
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.2 / safeScale;
-          ctx.stroke();
-        }
+        drawCosmicBezierFilament(ctx, {
+          sx: p.x,
+          sy: p.y,
+          tx: node.x,
+          ty: node.y,
+          isHighlighted,
+          isFocused: Boolean(activeFocusBranchSet && inFocusedBranch),
+          isDimmed,
+          startColor: '#00f0ff',
+          endColor: '#8b5cf6',
+          scale: safeScale,
+        });
       });
       ctx.globalAlpha = 1.0;
 
@@ -2228,88 +2579,65 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         ctx.restore();
       });
 
-      // 10. Render Luminous Nodes & Optical Glyphs
+      // 10. Render Luminous Glowing Orbs via Memoized Offscreen Sprite Cache (60 FPS @ 1,500–2,500+ nodes)
+      const orbCache = orbCacheRef.current;
       activeNodes.forEach((node) => {
         if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
-        const radius = Math.max(2, node.radius || 12);
+        const sx = safeX + node.x * safeScale;
+        const sy = safeY + node.y * safeScale;
+        const radius = Math.max(3, node.radius || 10);
+        const haloMargin = radius * 4.8 * safeScale + 32;
+        if (sx + haloMargin < 0 || sx - haloMargin > width || sy + haloMargin < 0 || sy - haloMargin > height) {
+          return;
+        }
+
         const isSelected = Boolean(activeSelectedNode && activeSelectedNode.id === node.id);
         const isHovered = activeHoverId === node.id;
-        const isMatch = node.isMatch;
+        const isMatch = Boolean(node.isMatch);
+        const isHub = Boolean(node.isClusterHub || (node.level !== undefined && node.level <= 1));
 
-        // Spotlight & epistemic cluster-focus dimming
+        const inFocusedBranch = !activeFocusBranchSet || activeFocusBranchSet.has(node.id);
         const isInFocusedCluster =
-          !activeFocusedClusterId ||
-          activeNodeClusterMap.get(node.id) === activeFocusedClusterId;
+          !activeFocusedClusterId || activeNodeClusterMap.get(node.id) === activeFocusedClusterId;
         const isSpotlightNode =
-          (!spotlightActive ||
-            node.id === activeSpotlightId ||
-            spotlightNeighborIds.has(node.id)) &&
-          isInFocusedCluster;
+          (!spotlightActive || node.id === activeSpotlightId || spotlightNeighborIds.has(node.id)) &&
+          isInFocusedCluster &&
+          inFocusedBranch;
 
-        ctx.globalAlpha = isSpotlightNode ? 1.0 : 0.15;
+        let orbState: OrbVisualState = 'normal';
+        if (!isSpotlightNode) orbState = 'dimmed';
+        else if (isSelected) orbState = 'selected';
+        else if (activeFocusBranchSet && activeFocusBranchSet.has(node.id) && node.id === activeSpotlightId) orbState = 'focused';
+        else if (isHovered) orbState = 'hover';
+        else if (isMatch) orbState = 'match';
+        else if (node.isFolded) orbState = 'collapsed';
 
-        // Aura Particles around Major Hubs
-        if (node.particleCount && (isSpotlightNode || (!spotlightActive && isInFocusedCluster))) {
-          ctx.fillStyle = node.color || '#00f0ff';
-          for (let p = 0; p < node.particleCount; p++) {
-            const pAngle = t * 0.8 + (p * Math.PI * 2) / node.particleCount;
-            const pDist = radius + 6 + Math.sin(t * 3 + p) * 3;
-            const px = node.x + Math.cos(pAngle) * pDist;
-            const py = node.y + Math.sin(pAngle) * pDist;
-            ctx.globalAlpha = 0.5 + Math.sin(t * 2 + p) * 0.3;
-            ctx.beginPath();
-            ctx.arc(px, py, 1.2, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.globalAlpha = isSpotlightNode ? 1.0 : 0.15;
-        }
+        const coreColor = node.color || (isHub ? '#00f0ff' : '#a78bfa');
+        const haloColor = isHub ? '#00f0ff' : (node.level !== undefined && node.level >= 2 ? '#8b5cf6' : '#00f0ff');
 
-        // Luminous Glow Radial Gradient
-        const glowR = Math.max(radius * 1.1, radius * (isSelected ? 3.8 : isHovered ? 3.0 : 2.4));
-        const innerGlow = Math.max(0.1, radius * 0.2);
-        if (Number.isFinite(glowR) && glowR > innerGlow) {
-          const glow = ctx.createRadialGradient(
-            node.x,
-            node.y,
-            innerGlow,
-            node.x,
-            node.y,
-            glowR
-          );
-          glow.addColorStop(0, node.color || '#00f0ff');
-          glow.addColorStop(0.4, node.glowColor || 'rgba(56, 189, 248, 0.4)');
-          glow.addColorStop(1, 'transparent');
-          ctx.fillStyle = glow;
-          ctx.beginPath();
-          ctx.arc(node.x, node.y, glowR, 0, Math.PI * 2);
-          ctx.fill();
-        }
+        ctx.globalAlpha = isSpotlightNode ? 1.0 : 0.16;
 
-        // Node Solid Core Orb
-        ctx.beginPath();
-        ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? '#ffffff' : isHovered ? '#e0f2fe' : (node.color || '#00f0ff');
-        ctx.fill();
-        ctx.strokeStyle = isSelected
-          ? '#38bdf8'
-          : isMatch
-          ? '#f43f5e'
-          : (node.glowColor || '#38bdf8');
-        ctx.lineWidth = (isSelected ? 3.5 : isHovered ? 2.5 : 1.5) / safeScale;
-        ctx.stroke();
+        orbCache.drawOrb(ctx, node.x, node.y, {
+          radius,
+          coreColor,
+          haloColor,
+          isHub,
+          state: orbState,
+          reducedMotion: isReducedMotion,
+        });
 
-        // Compound Supernode Folded Child Count Badge (+N items)
-        if (node.isFolded && (node.hiddenCount || node.childCount)) {
+        // Collapsed Descendant Count Badge (e.g., "(14)")
+        const collapsedHidden = node.isFolded ? (node.hiddenCount || node.childCount || 0) : 0;
+        if (collapsedHidden > 0) {
           ctx.save();
-          const badgeCount = node.hiddenCount || node.childCount || 0;
-          const badgeText = `+${badgeCount} items`;
-          ctx.font = 'bold 9px monospace';
+          const badgeText = `+${collapsedHidden}`;
+          ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
           const bw = ctx.measureText(badgeText).width;
           const bx = node.x;
           const by = node.y + radius + 11;
 
-          ctx.fillStyle = 'rgba(6, 78, 59, 0.9)';
-          ctx.strokeStyle = 'rgba(52, 211, 153, 0.8)';
+          ctx.fillStyle = 'rgba(10, 16, 25, 0.92)';
+          ctx.strokeStyle = 'rgba(0, 240, 255, 0.72)';
           ctx.lineWidth = 1 / safeScale;
 
           ctx.beginPath();
@@ -2317,41 +2645,42 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = '#6ee7b7';
+          ctx.fillStyle = '#67e8f9';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(badgeText, bx, by);
           ctx.restore();
         }
 
-        // Collision-Culled Node Typography
+        // Collision-Culled Node Typography (with inline "(N)" count when collapsed)
         if (node.canRenderLabel && node.canvasLabel) {
+          const displayText =
+            collapsedHidden > 0 ? `${node.canvasLabel} (${collapsedHidden})` : node.canvasLabel;
           const fontSize = Math.max(10, node.level !== undefined && node.level <= 1 ? 13 : 11);
-          ctx.font = `${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          ctx.font = `${node.level !== undefined && node.level <= 1 ? '600' : '400'} ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
           ctx.fillStyle = isSelected
             ? '#ffffff'
             : isHovered
-            ? '#38bdf8'
+            ? '#67e8f9'
             : isMatch
-            ? '#fda4af'
-            : '#e0f2fe';
+            ? '#38f8ff'
+            : '#e2f1ff';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
-          ctx.shadowBlur = 6;
-          ctx.fillText(node.canvasLabel, node.x + radius + 8, node.y);
+          ctx.shadowColor = 'rgba(2, 6, 15, 0.96)';
+          ctx.shadowBlur = 7;
+          ctx.fillText(displayText, node.x + radius + 9, node.y);
           ctx.shadowBlur = 0;
 
-          // Tier 3: Render confidence modality micro-tag
           if (lodTier >= 3 && node.confidenceStatus) {
-            ctx.font = '8px monospace';
+            ctx.font = '8px ui-monospace, SFMono-Regular, Menlo, monospace';
             ctx.fillStyle =
               node.confidenceStatus === 'source-explicit'
                 ? '#34d399'
                 : node.confidenceStatus === 'strongly-supported-inference'
                 ? '#38bdf8'
                 : '#fbbf24';
-            ctx.fillText(node.confidenceStatus, node.x + radius + 8, node.y + 13);
+            ctx.fillText(node.confidenceStatus, node.x + radius + 9, node.y + 13);
           }
         }
       });
@@ -2485,11 +2814,11 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                 </span>
               </div>
 
-              {/* Corpus Mode Switch: Live SQLite Corpus vs. Explicit Demo Baseline */}
+              {/* Corpus Mode Switch: Live SQLite Corpus · Live Markdown · Demo (50) */}
               <div
                 role="tablist"
                 aria-label="Corpus source mode"
-                className="grid grid-cols-2 gap-1 bg-[#121824]/90 p-1 rounded-xl border border-white/10 text-[11px] font-mono"
+                className="grid grid-cols-3 gap-1 bg-[#0d1522]/90 p-1 rounded-xl border border-cyan-500/20 text-[11px] font-mono"
               >
                 <button
                   type="button"
@@ -2497,15 +2826,35 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                   aria-selected={corpusSourceMode === 'sqlite'}
                   onClick={() => {
                     setCorpusSourceMode('sqlite');
+                    setFocusBranchNodeId(null);
                     if (clusterDimension === 'originType') setClusterDimension('part');
                   }}
-                  className={`py-1.5 px-2 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
+                  className={`py-1.5 px-1.5 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
                     corpusSourceMode === 'sqlite'
-                      ? 'bg-emerald-950/90 text-emerald-200 border border-emerald-600/60 font-semibold'
+                      ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-400/60 font-semibold'
                       : 'text-slate-400 hover:text-slate-200 border border-transparent'
                   }`}
                 >
-                  SQLite Corpus
+                  SQLite
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={corpusSourceMode === 'markdown'}
+                  onClick={() => {
+                    setCorpusSourceMode('markdown');
+                    setEvidencePanelOpen(false);
+                    setIsLiveMarkdownOpen(true);
+                    setFocusBranchNodeId(null);
+                    setClusterDimension('thematicGroup');
+                  }}
+                  className={`py-1.5 px-1.5 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
+                    corpusSourceMode === 'markdown'
+                      ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-400/60 font-semibold'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  Markdown
                 </button>
                 <button
                   type="button"
@@ -2514,11 +2863,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                   onClick={() => {
                     setCorpusSourceMode('demo');
                     setEvidencePanelOpen(false);
+                    setFocusBranchNodeId(null);
                     setClusterDimension('originType');
                   }}
-                  className={`py-1.5 px-2 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
+                  className={`py-1.5 px-1.5 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
                     corpusSourceMode === 'demo'
-                      ? 'bg-amber-950/90 text-amber-200 border border-amber-600/60 font-semibold'
+                      ? 'bg-slate-800/90 text-cyan-200 border border-cyan-500/45 font-semibold'
                       : 'text-slate-400 hover:text-slate-200 border border-transparent'
                   }`}
                 >
@@ -2527,7 +2877,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
               </div>
 
               {/* Node Counters Card (Tabular Live Denominators) */}
-              <div className="bg-[#121824]/70 rounded-xl p-2.5 border border-white/10 space-y-1.5 font-mono tabular-nums text-xs">
+              <div className="bg-[#0d1522]/85 rounded-xl p-2.5 border border-cyan-500/20 space-y-1.5 font-mono tabular-nums text-xs">
                 {corpusSourceMode === 'sqlite' ? (
                   <>
                     <div className="flex items-center justify-between">
@@ -2545,7 +2895,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                         {(kgPayload?.counts.verified_quotes ?? 0).toLocaleString()} qte
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-white/10 text-emerald-300">
+                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-700/50 text-emerald-300">
                       <span>53 Voices · Merged:</span>
                       <span>
                         {kgPayload?.counts.voices_count ?? 0} ·{' '}
@@ -2553,7 +2903,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                       </span>
                     </div>
                     {kgError && (
-                      <div className="text-[11px] text-rose-400 pt-1.5 border-t border-white/10 flex items-center justify-between gap-2">
+                      <div className="text-[11px] text-rose-400 pt-1.5 border-t border-slate-700/50 flex items-center justify-between gap-2">
                         <span className="truncate" title={kgError}>{kgError}</span>
                         <button
                           type="button"
@@ -2565,6 +2915,21 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                       </div>
                     )}
                   </>
+                ) : corpusSourceMode === 'markdown' ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Live Tree Visible:</span>
+                      <span className="text-cyan-300 font-semibold">
+                        {layoutTree.length} / {liveTreeDoc.totalNodes}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Max Depth / Orphans:</span>
+                      <span className="text-slate-200">
+                        D{liveTreeDoc.maxDepth} · {liveTreeDoc.orphans.length} isolated
+                      </span>
+                    </div>
+                  </>
                 ) : (
                   <>
                     <div className="flex items-center justify-between">
@@ -2573,7 +2938,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">Demo Fixture:</span>
-                      <span className="text-amber-300">
+                      <span className="text-sky-300">
                         {ingestedGraph.nodes.length > 0
                           ? `${50 + ingestedGraph.nodes.length} nodes`
                           : '50 baseline (Demo)'}
@@ -2606,8 +2971,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                       onClick={() => setIncludeLayerB((v) => !v)}
                       className={`py-1.5 px-2 rounded-lg border transition cursor-pointer text-left truncate ${
                         includeLayerB
-                          ? 'bg-purple-950/70 border-purple-500/60 text-purple-200 font-semibold'
-                          : 'bg-[#121824]/80 border-white/10 text-slate-400 hover:text-slate-200'
+                          ? 'bg-cyan-950/70 border-cyan-400/60 text-cyan-200 font-semibold'
+                          : 'bg-[#0d1522]/80 border-slate-700/60 text-slate-400 hover:text-slate-200'
                       }`}
                       title="Toggle Layer B moving-window co-occurrence (not assertion)"
                     >
@@ -2700,7 +3065,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                     onClick={() => setDensityMode('architecture')}
                     className={`py-1.5 px-1 rounded transition text-center ${
                       densityMode === 'architecture'
-                        ? 'bg-purple-950 text-purple-300 border border-purple-700/60 font-semibold shadow-sm'
+                        ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-400/55 font-semibold shadow-sm'
                         : 'text-slate-400 hover:text-slate-200'
                     }`}
                     title="Baseline + Document Hubs + Sections + Concepts"
@@ -3403,7 +3768,145 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           </div>
         )}
 
-        {/* Cosmic Glassmorphic Floating HUD (Minimap, Search & Auto-Pan, Layout Physics Sliders, Controls) */}
+        {/* Top-Center Interactive Ancestry Breadcrumb & Focus Mode Bar */}
+        {(breadcrumbItems.length > 0 || focusBranchNodeId) && (
+          <nav
+            aria-label="Hierarchy Breadcrumb Trail"
+            className="absolute top-4 left-1/2 -translate-x-1/2 z-30 max-w-[min(560px,calc(100vw-380px))] px-3 py-1.5 rounded-xl bg-[#0a1019]/88 backdrop-blur-md border border-cyan-400/40 shadow-[0_10px_30px_rgba(0,0,0,0.65),0_0_16px_rgba(0,240,255,0.1)] flex items-center gap-1.5 text-xs font-sans overflow-x-auto pointer-events-auto"
+          >
+            {breadcrumbItems.map((crumb, idx) => {
+              const isLast = idx === breadcrumbItems.length - 1;
+              return (
+                <React.Fragment key={crumb.id}>
+                  {idx > 0 && <ChevronRight className="w-3 h-3 text-cyan-500/60 shrink-0" />}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = transitionStateRef.current.positionedNodes.find((n) => n.id === crumb.id);
+                      if (target) {
+                        setSelectedNode(target);
+                        handlePanToWorld(target.x, target.y);
+                      }
+                    }}
+                    className={`truncate max-w-[140px] px-1.5 py-0.5 rounded transition cursor-pointer ${
+                      isLast
+                        ? 'text-cyan-200 font-semibold bg-cyan-950/55 border border-cyan-400/35'
+                        : 'text-slate-300 hover:text-cyan-200 hover:bg-slate-800/70'
+                    }`}
+                    title={crumb.label}
+                  >
+                    {crumb.label}
+                  </button>
+                </React.Fragment>
+              );
+            })}
+
+            {selectedNode && focusBranchNodeId !== selectedNode.id && (
+              <button
+                type="button"
+                onClick={() => setFocusBranchNodeId(selectedNode.id)}
+                className="ml-1 px-2 py-0.5 rounded-lg bg-cyan-950/75 hover:bg-cyan-900/80 border border-cyan-400/50 text-[10px] font-mono text-cyan-200 shrink-0 cursor-pointer transition"
+                title="Isolate and focus this branch (Enter)"
+              >
+                Focus Branch
+              </button>
+            )}
+
+            {focusBranchNodeId && (
+              <button
+                type="button"
+                onClick={() => setFocusBranchNodeId(null)}
+                className="ml-1 px-2 py-0.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-cyan-400/60 text-[10px] font-mono text-cyan-100 shrink-0 flex items-center gap-1 cursor-pointer transition"
+                title="Exit Focus Mode (Esc)"
+              >
+                <X className="w-3 h-3 text-cyan-300" />
+                Exit Focus
+              </button>
+            )}
+          </nav>
+        )}
+
+        {/* Translucent Dark Gunmetal Glassmorphic Hover Quote Card (1px Glowing Cyan Border) */}
+        {(() => {
+          if (!hoveredNodeId || !hoverScreenPos) return null;
+          const hovered = layoutTree.find((n) => n.id === hoveredNodeId);
+          if (!hovered) return null;
+          const cardW = 300;
+          const cardH = 148;
+          const left = Math.min(
+            Math.max(16, hoverScreenPos.x + 22),
+            Math.max(16, canvasDimensions.width - cardW - 20)
+          );
+          const top = Math.min(
+            Math.max(64, hoverScreenPos.y - 24),
+            Math.max(64, canvasDimensions.height - cardH - 24)
+          );
+          const cleanTitle = cleanScholarlyLabel(formatCanvasDisplayLabel(hovered.title, hovered.nodeKind, 48));
+          const quoteExcerpt =
+            hovered.quoteText ||
+            hovered.citations?.[0]?.quoteSnippet ||
+            (hovered.description && hovered.description !== hovered.title ? cleanScholarlyLabel(hovered.description) : '');
+          const attribution = hovered.quoteAuthor || hovered.citations?.[0]?.sourceTitle;
+          const isOrphan = (hovered.degree ?? 1) === 0;
+
+          return (
+            <div
+              role="tooltip"
+              style={{ left, top, width: cardW }}
+              className="absolute z-30 pointer-events-none rounded-xl bg-[#0a1019]/92 backdrop-blur-md border border-cyan-400/55 shadow-[0_14px_38px_rgba(0,0,0,0.82),0_0_22px_rgba(0,240,255,0.16)] p-3.5 transition-opacity duration-150"
+            >
+              <div className="flex items-start justify-between gap-2 mb-1.5">
+                <h4 className="text-xs font-semibold text-slate-100 leading-snug">
+                  {cleanTitle}
+                </h4>
+                {hovered.isFolded && (hovered.hiddenCount || 0) > 0 && (
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-400/50 text-cyan-200 shrink-0">
+                    +{hovered.hiddenCount}
+                  </span>
+                )}
+                {isOrphan && (
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800/90 border border-cyan-500/40 text-cyan-300 shrink-0">
+                    Isolated
+                  </span>
+                )}
+              </div>
+
+              {quoteExcerpt && (
+                <blockquote className="text-[11px] leading-relaxed text-slate-200/95 italic border-l-2 border-cyan-400/60 pl-2.5 my-1.5 line-clamp-3">
+                  “{quoteExcerpt.slice(0, 190)}{quoteExcerpt.length > 190 ? '…' : ''}”
+                </blockquote>
+              )}
+
+              <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-slate-700/50">
+                <span className="text-cyan-300 truncate max-w-[180px]">
+                  {attribution ? `— ${cleanScholarlyLabel(attribution)}` : hovered.thematicGroup || 'Concept'}
+                </span>
+                <span>
+                  {hovered.childCount ? `${hovered.childCount} children` : `deg ${hovered.degree ?? 0}`}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Live Markdown Source Sync Drawer */}
+        <LiveMarkdownDrawer
+          isOpen={isLiveMarkdownOpen}
+          value={liveMarkdownDraft}
+          onChange={(nextMd) => {
+            setLiveMarkdownDraft(nextMd);
+            if (corpusSourceMode !== 'markdown') {
+              setCorpusSourceMode('markdown');
+            }
+          }}
+          onClose={() => setIsLiveMarkdownOpen(false)}
+          nodeCount={liveTreeDoc.totalNodes}
+          orphanCount={liveTreeDoc.orphans.length}
+          maxDepth={liveTreeDoc.maxDepth}
+          isSyncing={isMarkdownSyncing}
+        />
+
+        {/* Cosmic Glassmorphic Floating HUD */}
         <CosmicFloatingHUD
           nodes={layoutTree}
           viewport={viewport}
@@ -3413,6 +3916,10 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           onSearchChange={setSearchQuery}
           searchMatchCount={searchMatchCount}
           matchingNodes={matchingNodes}
+          searchInputRef={searchInputRef}
+          temporarilyRevealedCount={
+            corpusSourceMode === 'markdown' ? liveVisibleState.temporarilyRevealedIds.size : 0
+          }
           onSelectNode={(node) => {
             setSelectedNode(node);
             const kgMatch = kgNodeByIdRef.current.get(node.id) || null;
@@ -3432,6 +3939,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           onLayoutOptionsChange={setLayoutOptions}
           onOpenResetLayoutModal={handleOpenResetLayoutModal}
           onResetView={handleResetView}
+          onFitSelection={handleFitSelection}
+          hasSelection={Boolean(selectedNode)}
           onZoomIn={() =>
             setViewport((v) => ({ ...v, scale: Math.min(4.0, (Number.isFinite(v.scale) ? v.scale : 0.85) * 1.2) }))
           }
@@ -3448,6 +3957,20 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           }}
           onOpenCreateNode={() => setIsCreateNodeOpen(true)}
           onOpenExport={() => setIsExportModalOpen(true)}
+          reducedMotion={reducedMotion}
+          onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+          activeCollapseDepth={activeCollapseDepth}
+          onCollapseToDepth={handleCollapseToDepth}
+          onExpandAll={handleExpandAll}
+          onCollapseAll={handleCollapseAll}
+          isLiveMarkdownOpen={isLiveMarkdownOpen}
+          onToggleLiveMarkdown={() => {
+            setIsLiveMarkdownOpen((prev) => {
+              const next = !prev;
+              if (next) setCorpusSourceMode('markdown');
+              return next;
+            });
+          }}
         />
 
         {/* Floating Quick Viewport Dock (Bottom-Right) */}
@@ -3457,7 +3980,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             onClick={() =>
               setViewport((v) => ({ ...v, scale: Math.min(4.0, (Number.isFinite(v.scale) ? v.scale : 0.85) * 1.2) }))
             }
-            className="p-2.5 rounded-xl bg-[#0B0E14]/85 text-cyan-300 border border-white/10 hover:border-cyan-400/50 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#0a1019]/88 text-cyan-300 border border-cyan-400/30 hover:border-cyan-400/70 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
             title="Zoom In (+)"
             aria-label="Zoom in"
           >
@@ -3469,7 +3992,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             onClick={() =>
               setViewport((v) => ({ ...v, scale: Math.max(0.1, (Number.isFinite(v.scale) ? v.scale : 0.85) * 0.8) }))
             }
-            className="p-2.5 rounded-xl bg-[#0B0E14]/85 text-cyan-300 border border-white/10 hover:border-cyan-400/50 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#0a1019]/88 text-cyan-300 border border-cyan-400/30 hover:border-cyan-400/70 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
             title="Zoom Out (-)"
             aria-label="Zoom out"
           >
@@ -3479,9 +4002,9 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           <button
             type="button"
             onClick={handleResetView}
-            className="p-2.5 rounded-xl bg-[#0B0E14]/85 text-cyan-300 border border-white/10 hover:border-cyan-400/50 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
-            title="Center Canvas (Home)"
-            aria-label="Center Canvas"
+            className="p-2.5 rounded-xl bg-[#0a1019]/88 text-cyan-300 border border-cyan-400/30 hover:border-cyan-400/70 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            title="Fit Map (Home)"
+            aria-label="Fit Map"
           >
             <Maximize2 className="w-4 h-4" />
           </button>
@@ -3495,7 +4018,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                 await containerRef.current?.requestFullscreen().catch(() => setIsFullscreen(true));
               }
             }}
-            className="p-2.5 rounded-xl bg-[#0B0E14]/85 text-purple-300 border border-white/10 hover:border-purple-400/50 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#0a1019]/88 text-cyan-300 border border-cyan-400/30 hover:border-cyan-400/70 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
             title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
             aria-label="Toggle Fullscreen"
           >
@@ -3505,14 +4028,11 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
         {/* Canvas Navigation Hints & Zoom Scale (Bottom-Left) */}
         <footer className="absolute bottom-4 left-4 z-20 flex flex-wrap items-center gap-2 text-[9px] sm:text-[11px] font-mono text-cyan-300/80 pointer-events-none">
-          <span className="hidden sm:inline px-2.5 py-1 rounded-lg bg-[#0B0E14]/90 backdrop-blur-md border border-white/10 shadow-sm">
-            • Pan: Drag or Space+Drag
+          <span className="hidden sm:inline px-2.5 py-1 rounded-lg bg-[#0a1019]/88 backdrop-blur-md border border-cyan-500/25 shadow-sm">
+            Arrows: Navigate · Enter: Focus · Space: Collapse/Pan
           </span>
-          <span className="hidden sm:inline px-2.5 py-1 rounded-lg bg-[#0B0E14]/90 backdrop-blur-md border border-white/10 shadow-sm">
-            • Zoom: Scroll wheel ({Math.round(viewport.scale * 100)}%)
-          </span>
-          <span className="px-2.5 py-1 rounded-lg bg-[#0B0E14]/90 backdrop-blur-md border border-white/10 shadow-sm">
-            • Focus: Double-click node
+          <span className="hidden md:inline px-2.5 py-1 rounded-lg bg-[#0a1019]/88 backdrop-blur-md border border-cyan-500/25 shadow-sm">
+            /: Search · +/-: Zoom ({Math.round(viewport.scale * 100)}%) · Home: Fit
           </span>
         </footer>
 
@@ -3577,10 +4097,18 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           onCancel={() => setConfirmModalConfig((prev) => ({ ...prev, isOpen: false }))}
         />
 
-        {/* Export Topology JSON Modal */}
+        {/* Publication-Grade Export Modal (SVG / 2x PNG / Markdown / JSON v2.0) */}
         <ExportTopologyModal
           isOpen={isExportModalOpen}
           onClose={() => setIsExportModalOpen(false)}
+          activeNodes={layoutTree}
+          activeEdges={bundledEdges}
+          activeTreeDoc={corpusSourceMode === 'markdown' ? liveTreeDoc : null}
+          activeTitle={
+            corpusSourceMode === 'markdown'
+              ? liveTreeDoc.root.label
+              : 'JOURNAL314 Ω — Nihiltheistic Hypermap'
+          }
         />
 
         {/* Evidence Inspector, Structural Insights & Audit Ledger Panel */}
