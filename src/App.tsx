@@ -1,6 +1,6 @@
 import React, { Component, Suspense, lazy, type ReactNode } from 'react';
-import { TopologyVisualizer } from './components/TopologyVisualizer';
-import { RotateCcw, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { CosmicForceAtlas } from './components/CosmicForceAtlas';
 
 const ARCHITECT_PATH = '/architect';
 
@@ -16,10 +16,12 @@ function isArchitectRoute(): boolean {
 
 function ArchitectFallback() {
   return (
-    <div className="flex h-full w-full items-center justify-center bg-zinc-950 text-zinc-400">
+    <div className="flex h-full w-full items-center justify-center bg-[#040609] text-slate-400">
       <div className="flex flex-col items-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-400/30 border-t-amber-400" />
-        <p className="font-mono text-xs uppercase tracking-[0.25em] text-zinc-500">Loading Architect workbench…</p>
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#d8a657]/30 border-t-[#d8a657]" />
+        <p className="font-mono text-xs uppercase tracking-[0.25em] text-slate-500">
+          Loading Architect workbench…
+        </p>
       </div>
     </div>
   );
@@ -45,29 +47,29 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   }
 
   public componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error('[Topology App] Uncaught rendering exception:', error, errorInfo);
+    console.error('[Cosmic Force Atlas] Uncaught rendering exception:', error, errorInfo);
   }
 
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="w-screen h-screen bg-[#0B0E14] text-white flex flex-col items-center justify-center p-6 text-center">
-          <div className="p-4 rounded-full bg-rose-950/60 border border-rose-500/40 text-rose-400 mb-4 shadow-[0_0_20px_rgba(244,63,94,0.3)]">
+        <div className="w-screen h-screen bg-[#040609] text-slate-100 flex flex-col items-center justify-center p-6 text-center">
+          <div className="p-4 rounded-full bg-[#1a130b] border border-[#d98a4a]/40 text-[#d98a4a] mb-4">
             <AlertTriangle className="w-8 h-8" />
           </div>
-          <h1 className="text-xl font-serif font-bold text-slate-100 mb-2">
-            Epistemic Topology Visualization Interrupted
+          <h1 className="text-xl atlas-serif font-semibold text-slate-100 mb-2">
+            JOURNAL314 Ω³ — Cosmic Force Atlas Interrupted
           </h1>
           <p className="text-xs font-mono text-slate-400 max-w-md mb-6">
-            {this.state.error?.message || 'An unexpected rendering error occurred within the visual canvas.'}
+            {this.state.error?.message || 'An unexpected rendering error occurred within the 3D canvas.'}
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="px-4 py-2 rounded-xl bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 text-xs font-mono flex items-center gap-2 cursor-pointer transition active:scale-95 shadow-md"
+            className="px-4 py-2 rounded-lg bg-[#0d1c29] hover:bg-[#13293d] border border-sky-400/40 text-sky-200 text-xs font-mono uppercase tracking-[0.16em] flex items-center gap-2 cursor-pointer transition"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reload Topology</span>
+            <span>REINITIALIZE ATLAS</span>
           </button>
         </div>
       );
@@ -79,7 +81,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 export default function App() {
   if (isArchitectRoute()) {
     return (
-      <main className="w-screen h-screen overflow-y-auto bg-zinc-950 text-zinc-100">
+      <main className="w-screen h-screen overflow-y-auto bg-[#040609] text-slate-100">
         <ErrorBoundary>
           <Suspense fallback={<ArchitectFallback />}>
             <ArchitectShell />
@@ -90,9 +92,9 @@ export default function App() {
   }
 
   return (
-    <main className="w-screen h-screen overflow-hidden bg-[#0B0E14] select-none">
+    <main className="w-screen h-screen overflow-hidden bg-[#040609]">
       <ErrorBoundary>
-        <TopologyVisualizer onOpenArchitect={() => { window.location.href = ARCHITECT_PATH; }} />
+        <CosmicForceAtlas />
       </ErrorBoundary>
     </main>
   );

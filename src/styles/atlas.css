@@ -1,0 +1,188 @@
+/**
+ * JOURNAL314 Ω³ — Cosmic Force Atlas Stylesheet
+ * Smoky translucent gunmetal glassmorphism, deep obsidian radial vignette,
+ * refined dark scrollbars, and .graph-tooltip styling.
+ *
+ * STRICT CHROMATIC POLICY: ZERO purple, violet, lavender, or magenta values.
+ */
+
+:root {
+  --atlas-void: #040609;
+  --atlas-glass: rgba(11, 15, 22, 0.78);
+  --atlas-glass-solid: rgba(11, 15, 22, 0.94);
+  --atlas-hairline: rgba(148, 163, 184, 0.14);
+  --atlas-hairline-strong: rgba(148, 163, 184, 0.25);
+  --atlas-cyan: #00e5ff;
+  --atlas-sky: #38bdf8;
+  --atlas-gold: #d8a657;
+  --atlas-amber: #d98a4a;
+  --atlas-teal: #2dd4bf;
+  --atlas-silver: #b8c7d9;
+}
+
+.atlas-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse 78% 72% at 46% 52%,
+    #0c1421 0%,
+    #070b12 48%,
+    #040609 100%
+  );
+  color: #f1f5f9;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.atlas-serif {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+}
+
+.atlas-glass {
+  background: rgba(11, 15, 22, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.atlas-glass-solid {
+  background: rgba(11, 15, 22, 0.94);
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.atlas-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  height: 52px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  gap: 12px;
+}
+
+.atlas-inspector-drawer {
+  position: fixed;
+  top: 52px;
+  right: 0;
+  bottom: 0;
+  width: min(410px, 92vw);
+  z-index: 25;
+  border-left: 1px solid rgba(148, 163, 184, 0.15);
+  box-shadow: -18px 0 42px rgba(2, 4, 8, 0.65);
+  display: flex;
+  flex-direction: column;
+}
+
+.atlas-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(15, 22, 33, 0.68);
+  color: #94a3b8;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  cursor: pointer;
+}
+
+.atlas-icon-btn:hover {
+  background: rgba(24, 34, 49, 0.9);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #f1f5f9;
+}
+
+.atlas-icon-btn-active {
+  background: rgba(14, 44, 62, 0.72);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #e0f2fe;
+}
+
+.atlas-control-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(15, 22, 33, 0.68);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  cursor: pointer;
+}
+
+.atlas-control-chip:hover {
+  background: rgba(24, 34, 49, 0.92);
+  border-color: rgba(56, 189, 248, 0.38);
+  color: #f8fafc;
+}
+
+.atlas-control-chip-active {
+  background: rgba(14, 44, 62, 0.76);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #e0f2fe;
+}
+
+/* Override 3d-force-graph floating tooltip to match smoky gunmetal HUD */
+.scene-tooltip,
+.graph-tooltip {
+  background: rgba(11, 15, 22, 0.92) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-radius: 8px !important;
+  padding: 7px 10px !important;
+  color: #f1f5f9 !important;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif !important;
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+  box-shadow: 0 10px 28px rgba(2, 4, 8, 0.72) !important;
+  pointer-events: none !important;
+  max-width: 280px !important;
+}
+
+/* Dark sleek scrollbars inside InspectorDrawer */
+.atlas-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.atlas-scroll::-webkit-scrollbar-track {
+  background: rgba(6, 10, 16, 0.4);
+}
+
+.atlas-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 3px;
+}
+
+.atlas-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}
+
+/* Loading orb ring (gentle slow rotation, strictly obsidian/cyan/gold) */
+@keyframes atlas-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.atlas-spinner-ring {
+  animation: atlas-orbit-spin 2.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-spinner-ring {
+    animation: none;
+  }
+}

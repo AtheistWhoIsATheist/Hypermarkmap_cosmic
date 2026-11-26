@@ -268,3 +268,19 @@ export interface GraphPersistenceSnapshot {
   fileHashes: string[];
   timestamp: number;
 }
+
+export type {
+  GraphNode as AtlasGraphNode,
+  GraphLink as AtlasGraphLink,
+  GraphData as AtlasGraphData,
+  SemanticOperatorSymbol,
+  EpistemicStratum,
+  AtlasLoDMode,
+  AtlasDataMode,
+  Engine3DStatus,
+  InspectorDetail,
+  InspectorDocDetail,
+  InspectorConceptDetail,
+  RelationPreview,
+} from './atlas';
+

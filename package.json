@@ -24,6 +24,8 @@
     "test:all": "bun run test && bun run test:regression && bun run test:client:spatial && bun run test:client:export && bun run test:client:workspace && bun run test:client:ingestion && bun run test:runtime && bun run test:runtime:bundle"
   },
   "dependencies": {
+    "3d-force-graph": "^1.80.2",
+    "@types/three": "^0.187.0",
     "d3": "^7.9.0",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
@@ -32,7 +34,8 @@
     "lucide-react": "^0.546.0",
     "pdf-parse": "^2.4.5",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

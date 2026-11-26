@@ -1,5 +1,6 @@
 @import "tailwindcss" source("./");
 @config "../tailwind.config.js";
+@import "./styles/atlas.css";
 
 * {
   box-sizing: border-box;

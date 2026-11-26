@@ -53,6 +53,11 @@ import {
   rebuildKgFromSources,
   searchKgSpans
 } from './server/kgService';
+import {
+  buildPhilovoidGraphPayload,
+  getPhilovoidConceptDetail,
+  getPhilovoidDocDetail
+} from './server/philovoidAdapter';
 
 async function startServer() {
   const app = express();
@@ -874,6 +879,37 @@ async function startServer() {
     try {
       const summary = rebuildKgFromSources();
       res.json({ status: 'rebuilt', ...summary });
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // COSMIC FORCE ATLAS 3D GRAPH API (/api/philovoid/graph)
+  // -------------------------------------------------------------------------
+  app.get('/api/philovoid/graph', (req: Request, res: Response) => {
+    try {
+      const docId = typeof req.query.doc === 'string' ? req.query.doc.trim() : '';
+      if (docId) {
+        const detail = getPhilovoidDocDetail(docId);
+        if (!detail) return res.status(404).json({ error: 'Document node not found.' });
+        return res.json(detail);
+      }
+
+      const conceptId = typeof req.query.concept === 'string' ? req.query.concept.trim() : '';
+      if (conceptId) {
+        const detail = getPhilovoidConceptDetail(conceptId);
+        if (!detail) return res.status(404).json({ error: 'Concept node not found.' });
+        return res.json(detail);
+      }
+
+      const maxNodesParam = req.query.limit ? Number(req.query.limit) : undefined;
+      const includeWikiVault = req.query.includeWikiVault === '1' || req.query.includeWikiVault === 'true';
+      const payload = buildPhilovoidGraphPayload({
+        maxNodes: Number.isFinite(maxNodesParam) ? maxNodesParam : undefined,
+        includeWikiVault,
+      });
+      return res.json(payload);
     } catch (err: any) {
       apiError(res, err);
     }
