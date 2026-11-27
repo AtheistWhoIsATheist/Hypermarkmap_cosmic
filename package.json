@@ -6,10 +6,10 @@
   "scripts": {
     "clear-cache": "rm -rf node_modules/.vite",
     "dev": "bun run clear-cache && NODE_ENV=development PORT=3000 bun run --hot server.ts",
-    "build": "bun run clear-cache && tsc && vite build",
+    "build": "npm run clear-cache && tsc && vite build",
     "build:server": "bun build --target=node --format=cjs --external vite --outfile dist/server.cjs server.ts",
     "prod": "bun run build && NODE_ENV=production PORT=3000 bun run server.ts",
-    "start": "NODE_ENV=production PORT=3000 bun run server.ts",
+    "start": "node server.ts",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "preview": "bun run vite preview",

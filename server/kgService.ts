@@ -7,13 +7,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getDb } from './db';
-import { InputError, requireText } from './errors';
+import { getDb } from './db.ts';
+import { InputError, requireText } from './errors.ts';
 import {
   computeStructuralAnalytics,
   parseMarkmapCorpus,
   type MarkmapParseOutput
-} from './markmapIngest';
+} from './markmapIngest.ts';
 import {
   KG_SCHEMA_VERSION,
   type KgAuditReport,
@@ -28,9 +28,12 @@ import {
   type KgSearchSpanHit,
   type KgSourceRecord,
   type KgSpanContextResponse
-} from '../shared/kgTypes';
+} from '../shared/kgTypes.ts';
 
-const DEFAULT_ASSETS_DIR = path.resolve(process.cwd(), 'public', 'assets', 'aistudio');
+const DEFAULT_ASSETS_DIRS = [
+  path.resolve(process.cwd(), 'public', 'assets', 'aistudio'),
+  path.resolve(process.cwd(), 'dist', 'assets', 'aistudio')
+];
 const DEFAULT_EXPORT_FILENAME = 'export-nihiltheism-knowledge-graph-2026-11-15_11012381.md';
 
 function sha256Hex(raw: string): string {
@@ -322,11 +325,18 @@ export function ingestMarkmapSource(input: IngestMarkmapInput): IngestMarkmapRes
  * Strictly confined inside public/assets/aistudio with trailing path.sep boundary guard.
  */
 export function ensureDefaultCorpusIngested(): IngestMarkmapResult | null {
-  const resolved = path.resolve(DEFAULT_ASSETS_DIR, DEFAULT_EXPORT_FILENAME);
-  if (!resolved.startsWith(DEFAULT_ASSETS_DIR + path.sep)) {
-    throw new InputError('Default export path failed directory confinement check.', 400);
+  let resolved: string | null = null;
+  for (const dir of DEFAULT_ASSETS_DIRS) {
+    const candidate = path.resolve(dir, DEFAULT_EXPORT_FILENAME);
+    if (!candidate.startsWith(dir + path.sep)) {
+      throw new InputError('Default export path failed directory confinement check.', 400);
+    }
+    if (fs.existsSync(candidate)) {
+      resolved = candidate;
+      break;
+    }
   }
-  if (!fs.existsSync(resolved)) {
+  if (!resolved) {
     return null;
   }
   const rawText = fs.readFileSync(resolved, 'utf8');

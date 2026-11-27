@@ -5,7 +5,7 @@
  * Cosmic Force Atlas contract while preserving degree-0 orphans and verbatim corpus spans.
  */
 
-import { getDb } from './db';
+import { getDb } from './db.ts';
 
 export type PhilovoidOperator = 'Ø' | '⛨' | '☍' | '△' | '◦';
 

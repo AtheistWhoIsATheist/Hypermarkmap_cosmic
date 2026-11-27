@@ -26,7 +26,7 @@ import {
   type KgSpanEvidence,
   type KgStructuralHoleRecord,
   type KgStructuralInsights
-} from '../shared/kgTypes';
+} from '../shared/kgTypes.ts';
 
 const VALID_NODE_TYPES = new Set<string>(KG_NODE_TYPES);
 const VALID_EDGE_TYPES = new Set<string>(KG_EDGE_TYPES);

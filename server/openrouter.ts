@@ -1,7 +1,9 @@
 /** Server-only OpenRouter transport. Credentials never enter the Vite bundle. */
 export class OpenRouterError extends Error {
-  constructor(message: string, public readonly status = 502) {
+  readonly status: number;
+  constructor(message: string, status = 502) {
     super(message);
+    this.status = status;
     this.name = 'OpenRouterError';
   }
 }

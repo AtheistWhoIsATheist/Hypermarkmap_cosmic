@@ -186,13 +186,67 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     return () => window.removeEventListener('resize', handleViewportChange);
   }, []);
 
-  // Fullscreen state listener
+  // Fullscreen state listener & cross-browser iframe-safe toggle
   const [isFullscreen, setIsFullscreen] = useState(false);
   useEffect(() => {
-    const update = () => setIsFullscreen(document.fullscreenElement === containerRef.current);
+    const update = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      const fsEl = document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+      setIsFullscreen(fsEl === containerRef.current);
+    };
     document.addEventListener('fullscreenchange', update);
-    return () => document.removeEventListener('fullscreenchange', update);
+    document.addEventListener('webkitfullscreenchange', update);
+    return () => {
+      document.removeEventListener('fullscreenchange', update);
+      document.removeEventListener('webkitfullscreenchange', update);
+    };
   }, []);
+
+  const handleToggleFullscreen = useCallback(async () => {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const fsEl = document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+
+    if (fsEl || isFullscreen) {
+      if (fsEl) {
+        try {
+          if (typeof document.exitFullscreen === 'function') {
+            await Promise.resolve(document.exitFullscreen());
+          } else if (typeof doc.webkitExitFullscreen === 'function') {
+            await Promise.resolve(doc.webkitExitFullscreen());
+          }
+        } catch {
+          // Ignore exit errors and fall back to CSS fullscreen state reset
+        }
+      }
+      setIsFullscreen(false);
+      return;
+    }
+
+    const el = containerRef.current as (HTMLDivElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    }) | null;
+
+    if (el) {
+      try {
+        if (typeof el.requestFullscreen === 'function') {
+          await Promise.resolve(el.requestFullscreen());
+          setIsFullscreen(true);
+          return;
+        }
+        if (typeof el.webkitRequestFullscreen === 'function') {
+          await Promise.resolve(el.webkitRequestFullscreen());
+          setIsFullscreen(true);
+          return;
+        }
+      } catch {
+        // Sandboxed iframe or browser blocked native fullscreen — fall back to viewport-fixed mode
+      }
+    }
+    setIsFullscreen(true);
+  }, [isFullscreen]);
 
   // Viewport Camera State
   const [viewport, setViewport] = useState({
@@ -3948,13 +4002,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             setViewport((v) => ({ ...v, scale: Math.max(0.1, (Number.isFinite(v.scale) ? v.scale : 0.85) * 0.8) }))
           }
           isFullscreen={isFullscreen}
-          onToggleFullscreen={async () => {
-            if (document.fullscreenElement) {
-              await document.exitFullscreen().catch(() => setIsFullscreen(false));
-            } else {
-              await containerRef.current?.requestFullscreen().catch(() => setIsFullscreen(true));
-            }
-          }}
+          onToggleFullscreen={handleToggleFullscreen}
           onOpenCreateNode={() => setIsCreateNodeOpen(true)}
           onOpenExport={() => setIsExportModalOpen(true)}
           reducedMotion={reducedMotion}
@@ -4011,13 +4059,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
           <button
             type="button"
-            onClick={async () => {
-              if (document.fullscreenElement) {
-                await document.exitFullscreen().catch(() => setIsFullscreen(false));
-              } else {
-                await containerRef.current?.requestFullscreen().catch(() => setIsFullscreen(true));
-              }
-            }}
+            onClick={handleToggleFullscreen}
             className="p-2.5 rounded-xl bg-[#0a1019]/88 text-cyan-300 border border-cyan-400/30 hover:border-cyan-400/70 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
             title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
             aria-label="Toggle Fullscreen"

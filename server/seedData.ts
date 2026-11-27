@@ -7,8 +7,8 @@
 
 import { DatabaseSync } from 'node:sqlite';
 import crypto from 'node:crypto';
-import { MANUSCRIPT_CHAPTERS } from './manuscriptData.js';
-import { generateCanonical1808HypermapNodes } from './hypermapData';
+import { MANUSCRIPT_CHAPTERS } from './manuscriptData.ts';
+import { generateCanonical1808HypermapNodes } from './hypermapData.ts';
 
 export function seedHypermapIfEmpty(db: DatabaseSync): void {
   try {

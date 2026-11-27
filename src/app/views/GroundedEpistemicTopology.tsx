@@ -1758,9 +1758,48 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         </button>
 
         <button
+          type="button"
           onClick={async () => {
-            if (document.fullscreenElement) await document.exitFullscreen().catch(() => setIsFullscreen(false));
-            else await containerRef.current?.requestFullscreen().catch(() => setIsFullscreen(true));
+            const doc = document as Document & {
+              webkitFullscreenElement?: Element | null;
+              webkitExitFullscreen?: () => Promise<void> | void;
+            };
+            const fsEl = document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+            if (fsEl || isFullscreen) {
+              if (fsEl) {
+                try {
+                  if (typeof document.exitFullscreen === 'function') {
+                    await Promise.resolve(document.exitFullscreen());
+                  } else if (typeof doc.webkitExitFullscreen === 'function') {
+                    await Promise.resolve(doc.webkitExitFullscreen());
+                  }
+                } catch {
+                  // Fall back to resetting CSS fullscreen state
+                }
+              }
+              setIsFullscreen(false);
+              return;
+            }
+            const el = containerRef.current as (HTMLDivElement & {
+              webkitRequestFullscreen?: () => Promise<void> | void;
+            }) | null;
+            if (el) {
+              try {
+                if (typeof el.requestFullscreen === 'function') {
+                  await Promise.resolve(el.requestFullscreen());
+                  setIsFullscreen(true);
+                  return;
+                }
+                if (typeof el.webkitRequestFullscreen === 'function') {
+                  await Promise.resolve(el.webkitRequestFullscreen());
+                  setIsFullscreen(true);
+                  return;
+                }
+              } catch {
+                // Fall back to CSS fullscreen
+              }
+            }
+            setIsFullscreen(true);
           }}
           className="p-2 rounded-lg bg-zinc-950/80 text-purple-300 border border-purple-500/50 hover:border-purple-400 backdrop-blur-md"
           title={isFullscreen ? 'Exit Fullscreen' : 'Immersive Cosmic Viewport'}

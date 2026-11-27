@@ -4,12 +4,13 @@
  * file ingestion, exports, and mounts Vite middleware.
  */
 
-import './server/config';
+import './server/config.ts';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import * as nodeCrypto from 'node:crypto';
-import { getOpenRouterStatus } from './server/openrouter';
-import { InputError } from './server/errors';
+import fs from 'node:fs';
+import { getOpenRouterStatus } from './server/openrouter.ts';
+import { InputError } from './server/errors.ts';
 
 function apiError(res: Response, error: unknown) {
   if (error instanceof InputError) return res.status(error.status).json({ error: error.message });
@@ -25,8 +26,8 @@ function safeJsonParse<T>(raw: unknown, fallback: T): T {
   }
 }
 import path from 'node:path';
-import { getDb, closeDb } from './server/db';
-import { seedDatabase } from './server/seedData';
+import { getDb, closeDb } from './server/db.ts';
+import { seedDatabase } from './server/seedData.ts';
 import {
   ingestDocument,
   searchPassages,
@@ -43,7 +44,7 @@ import {
   updateHypermapNode,
   deleteHypermapNode,
   densifyHypermapNode
-} from './server/services';
+} from './server/services.ts';
 import {
   ensureDefaultCorpusIngested,
   getKgAuditReport,
@@ -52,19 +53,22 @@ import {
   ingestMarkmapSource,
   rebuildKgFromSources,
   searchKgSpans
-} from './server/kgService';
+} from './server/kgService.ts';
 import {
   buildPhilovoidGraphPayload,
   getPhilovoidConceptDetail,
   getPhilovoidDocDetail
-} from './server/philovoidAdapter';
+} from './server/philovoidAdapter.ts';
 
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT || 3000);
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('PORT must be an integer between 1 and 65535.');
-  const HOST = process.env.HOST || '127.0.0.1';
-  const production = process.env.NODE_ENV === 'production' || process.argv[1]?.endsWith('server.cjs');
+  const isBunEnv = typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined';
+  const distIndexExists = fs.existsSync(path.join(process.cwd(), 'dist', 'index.html'));
+  const production = process.env.NODE_ENV === 'production'
+    || Boolean(process.argv[1]?.endsWith('server.cjs'))
+    || (!isBunEnv && process.env.NODE_ENV !== 'development' && distIndexExists);
   app.disable('x-powered-by');
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -957,7 +961,16 @@ async function startServer() {
 // cross-origin write guard keeps working.
 // ---------------------------------------------------------------------------
 import http from 'node:http';
-import config from './zosite.json';
+
+let config: { local_port?: number } = { local_port: 3000 };
+try {
+  const zositePath = path.join(process.cwd(), 'zosite.json');
+  if (fs.existsSync(zositePath)) {
+    config = JSON.parse(fs.readFileSync(zositePath, 'utf8')) as { local_port?: number };
+  }
+} catch {
+  config = { local_port: 3000 };
+}
 
 // No top-level await: `bun build --format=cjs` cannot emit it. This shape also
 // binds the platform port immediately while the bridge boots in the background;
@@ -1027,51 +1040,47 @@ export default { fetch: handler, port, hostname: host, idleTimeout: 255 };
 const isBunRuntime = typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined';
 const isNodeEntrypoint = !isBunRuntime
   && typeof process.argv[1] === 'string'
-  && /server\.cjs$/.test(process.argv[1]);
+  && /server\.(cjs|mjs|js|ts)$/.test(process.argv[1]);
 
 if (isNodeEntrypoint) {
-  void handlerReady.then(() => {
-    const nodeServer = http.createServer((req, res) => {
-      void (async () => {
-        try {
-          const chunks: Buffer[] = [];
-          for await (const chunk of req) chunks.push(chunk as Buffer);
-          const body = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
-          const headers = new Headers();
-          for (const [name, value] of Object.entries(req.headers)) {
-            if (value === undefined) continue;
-            if (Array.isArray(value)) { for (const item of value) headers.append(name, item); }
-            else headers.set(name, value);
-          }
-          const host = req.headers.host || '127.0.0.1';
-          const request = new globalThis.Request(`http://${host}${req.url || '/'}`, {
-            method: req.method,
-            headers,
-            body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body
-          });
-          const response = await handler(request);
-          res.statusCode = response.status;
-          response.headers.forEach((value, key) => { res.setHeader(key, value); });
-          const payload = Buffer.from(await response.arrayBuffer());
-          res.end(payload);
-        } catch (error) {
-          console.error('Request handling failed:', error);
-          if (!res.headersSent) {
-            res.statusCode = 500;
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ error: 'Internal server error.' }));
-          } else {
-            res.end();
-          }
+  const nodeServer = http.createServer((req, res) => {
+    void (async () => {
+      try {
+        await handlerReady;
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(chunk as Buffer);
+        const body = chunks.length > 0 ? Buffer.concat(chunks) : undefined;
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(req.headers)) {
+          if (value === undefined) continue;
+          if (Array.isArray(value)) { for (const item of value) headers.append(name, item); }
+          else headers.set(name, value);
         }
-      })();
-    });
-    const nodeHost = process.env.HOST || '127.0.0.1';
-    nodeServer.listen(port, nodeHost, () => {
-      console.log(`Nihiltheism Architect (node bundle): http://${nodeHost}:${port}`);
-    });
-  }).catch((error) => {
-    console.error('Fatal server startup error:', error);
-    process.exit(1);
+        const reqHost = req.headers.host || '127.0.0.1';
+        const request = new globalThis.Request(`http://${reqHost}${req.url || '/'}`, {
+          method: req.method,
+          headers,
+          body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body
+        });
+        const response = await handler(request);
+        res.statusCode = response.status;
+        response.headers.forEach((value, key) => { res.setHeader(key, value); });
+        const payload = Buffer.from(await response.arrayBuffer());
+        res.end(payload);
+      } catch (error) {
+        console.error('Request handling failed:', error);
+        if (!res.headersSent) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Internal server error.' }));
+        } else {
+          res.end();
+        }
+      }
+    })();
+  });
+  const nodeHost = process.env.HOST || '0.0.0.0';
+  nodeServer.listen(port, nodeHost, () => {
+    console.log(`Nihiltheism Architect (node server): http://${nodeHost}:${port}`);
   });
 }

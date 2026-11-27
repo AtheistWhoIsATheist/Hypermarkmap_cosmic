@@ -7,11 +7,11 @@
  * - Export Engine (Markdown, JSON, ZIP bundle)
  */
 
-import { getDb } from './db';
-import { InputError, requireText, requireEnum } from './errors';
+import { getDb } from './db.ts';
+import { InputError, requireText, requireEnum } from './errors.ts';
 import crypto from 'node:crypto';
 import JSZip from 'jszip';
-import { getOpenRouterStatus, openRouterJson, validateResearchCandidate, validateBranches } from './openrouter';
+import { getOpenRouterStatus, openRouterJson, validateResearchCandidate, validateBranches } from './openrouter.ts';
 import type { 
   AuditReport, 
   Claim, 
@@ -30,7 +30,7 @@ import type {
   HypermapNodeInput,
   HypermapStats,
   HypermapDensifyResult
-} from '../shared/types';
+} from '../shared/types.ts';
 
 // Synchronous savepoints keep related writes atomic without locking during API calls.
 function atomic<T>(fn: () => T): T {
