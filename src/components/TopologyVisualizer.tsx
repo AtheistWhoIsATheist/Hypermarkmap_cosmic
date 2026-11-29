@@ -82,9 +82,11 @@ import {
 import {
   adaptKgPayloadToCanvasGraph,
   fetchKgGraph,
+  fetchKgNodeDetail,
   ingestKgMarkdownFile,
   KG_NODE_TYPE_PALETTE,
-  type AdaptedCanvasGraph
+  type AdaptedCanvasGraph,
+  type KgNodeDetailResponse
 } from '../services/kgApi';
 import {
   projectKgCanvasGraph,
@@ -96,6 +98,7 @@ import {
   type RightPanelTab
 } from './EvidenceInsightsPanel';
 import { LiveMarkdownDrawer } from './LiveMarkdownDrawer';
+import { PhilosopherChatDrawer } from './PhilosopherChatDrawer';
 import {
   CosmicOrbCache,
   drawCosmicBezierFilament,
@@ -403,6 +406,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   const [selectedKgNode, setSelectedKgNode] = useState<KgNodeRecord | null>(null);
   const [selectedKgEdge, setSelectedKgEdge] = useState<KgEdgeRecord | null>(null);
   const [selectedDiscourseEdge, setSelectedDiscourseEdge] = useState<KgDiscourseEdgeRecord | null>(null);
+  const [fetchedKgNodeDetail, setFetchedKgNodeDetail] = useState<KgNodeDetailResponse | null>(null);
 
   const selectedKgEdgeRef = useRef<KgEdgeRecord | null>(null);
   selectedKgEdgeRef.current = selectedKgEdge;
@@ -470,24 +474,78 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   }, [corpusSourceMode, includeWikiVault, includeLayerB, includeQuotes, kgReloadTick]);
 
   const handleQuickMarkmapFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
     e.target.value = '';
-    setQuickUploadStatus(`Ingesting ${file.name}…`);
-    try {
-      const contentText = await file.text();
-      const res = await ingestKgMarkdownFile({
-        filename: file.name,
-        contentText,
-        mediaType: 'text/markdown+markmap'
-      });
-      setQuickUploadStatus(
-        `${res.already_ingested ? 'Already registered' : 'Ingested'}: ${res.nodes_count} nodes, ${res.quotes_count} quotes`
-      );
+
+    if (files.length === 1) {
+      const file = files[0];
+      setQuickUploadStatus(`Ingesting ${file.name}…`);
+      try {
+        const contentText = await file.text();
+        const res = await ingestKgMarkdownFile({
+          filename: file.name,
+          contentText,
+          mediaType: 'text/markdown+markmap'
+        });
+        setQuickUploadStatus(
+          `${res.already_ingested ? 'Already registered' : 'Ingested'}: ${res.nodes_count} nodes, ${res.quotes_count} quotes`
+        );
+        setCorpusSourceMode('sqlite');
+        setKgReloadTick((t) => t + 1);
+      } catch (err: any) {
+        setQuickUploadStatus(`Error: ${err?.message || 'Upload failed'}`);
+      }
+      return;
+    }
+
+    let ingestedCount = 0;
+    let alreadyRegisteredCount = 0;
+    let totalNodes = 0;
+    let totalQuotes = 0;
+    const failedFiles: string[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      setQuickUploadStatus(`Ingesting ${i + 1}/${files.length}: ${file.name}…`);
+      try {
+        const contentText = await file.text();
+        const res = await ingestKgMarkdownFile({
+          filename: file.name,
+          contentText,
+          mediaType: 'text/markdown+markmap'
+        });
+        if (res.already_ingested) {
+          alreadyRegisteredCount += 1;
+        } else {
+          ingestedCount += 1;
+        }
+        totalNodes += res.nodes_count;
+        totalQuotes += res.quotes_count;
+      } catch {
+        failedFiles.push(file.name);
+      }
+    }
+
+    const succeededCount = ingestedCount + alreadyRegisteredCount;
+    if (succeededCount > 0) {
       setCorpusSourceMode('sqlite');
       setKgReloadTick((t) => t + 1);
-    } catch (err: any) {
-      setQuickUploadStatus(`Error: ${err?.message || 'Upload failed'}`);
+    }
+
+    if (failedFiles.length === 0) {
+      const regNote = alreadyRegisteredCount > 0 ? ` (${alreadyRegisteredCount} already registered)` : '';
+      setQuickUploadStatus(
+        `Ingested ${ingestedCount}/${files.length} files${regNote}: ${totalNodes} nodes, ${totalQuotes} quotes`
+      );
+    } else if (succeededCount > 0) {
+      setQuickUploadStatus(
+        `Processed ${succeededCount}/${files.length} files (${failedFiles.length} failed): ${totalNodes} nodes, ${totalQuotes} quotes`
+      );
+    } else {
+      setQuickUploadStatus(
+        `Error: Failed to ingest ${failedFiles.length} files (${failedFiles.slice(0, 2).join(', ')})`
+      );
     }
   }, []);
 
@@ -1273,6 +1331,135 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     [allNodesMap, handleCenterNode]
   );
 
+  // Zero-dead-click node focus & inspection handler for PhilosopherChatDrawer citations
+  const handleFocusNodeFromChat = useCallback(
+    async (nodeId: string) => {
+      const cleanId = nodeId.trim();
+      if (!cleanId) return;
+
+      const liveNode = transitionStateRef.current.positionedNodes.find((n) => n.id === cleanId);
+      if (liveNode) {
+        setSelectedNode(liveNode);
+        handlePanToWorld(liveNode.x, liveNode.y);
+        if (corpusSourceMode === 'sqlite') {
+          const kgRec = kgNodeByIdRef.current.get(cleanId) || null;
+          if (kgRec) {
+            setSelectedKgNode(kgRec);
+            setSelectedKgEdge(null);
+            setSelectedDiscourseEdge(null);
+            setEvidencePanelTab('inspect');
+            setEvidencePanelOpen(true);
+            setDrawerOpen(false);
+            return;
+          }
+        }
+        setDrawerOpen(true);
+        return;
+      }
+
+      if (corpusSourceMode === 'markdown') {
+        const treeRec = liveTreeDoc.nodeById.get(cleanId);
+        if (treeRec) {
+          const ancestorsToUnfold = new Set<string>();
+          let curParentId = treeRec.parentId;
+          while (curParentId) {
+            ancestorsToUnfold.add(curParentId);
+            curParentId = liveTreeDoc.nodeById.get(curParentId)?.parentId ?? null;
+          }
+          if (ancestorsToUnfold.size > 0) {
+            setUserCollapsedNodeIds((prev) => {
+              const next = new Set(prev);
+              for (const anc of ancestorsToUnfold) next.delete(anc);
+              return next;
+            });
+          }
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              const revealed = transitionStateRef.current.positionedNodes.find((n) => n.id === cleanId);
+              if (revealed) {
+                setSelectedNode(revealed);
+                handlePanToWorld(revealed.x, revealed.y);
+                setDrawerOpen(true);
+              }
+            });
+          });
+        }
+        return;
+      }
+
+      if (corpusSourceMode === 'sqlite') {
+        const kgRec = kgNodeByIdRef.current.get(cleanId) || null;
+        if (kgRec) {
+          if (typeof kgRec.community_id === 'number') {
+            setExpandedCommunityIds((prev) => new Set(prev).add(kgRec.community_id!));
+          }
+          setSelectedKgNode(kgRec);
+          setSelectedKgEdge(null);
+          setSelectedDiscourseEdge(null);
+          setEvidencePanelTab('inspect');
+          setEvidencePanelOpen(true);
+          setDrawerOpen(false);
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              const expandedNode = transitionStateRef.current.positionedNodes.find((n) => n.id === cleanId);
+              if (expandedNode) {
+                setSelectedNode(expandedNode);
+                handlePanToWorld(expandedNode.x, expandedNode.y);
+              }
+            });
+          });
+          return;
+        }
+
+        // Off-canvas SQLite node (e.g., Wiki Vault or non-loaded backbone node): fetch full record directly
+        try {
+          const detail = await fetchKgNodeDetail(cleanId);
+          setFetchedKgNodeDetail(detail);
+          setSelectedKgNode(detail.node);
+          setSelectedKgEdge(null);
+          setSelectedDiscourseEdge(null);
+          setEvidencePanelTab('inspect');
+          setEvidencePanelOpen(true);
+          setDrawerOpen(false);
+        } catch {
+          // Non-fatal if node no longer exists in database
+        }
+        return;
+      }
+
+      handleSelectNodeById(cleanId);
+    },
+    [corpusSourceMode, handlePanToWorld, handleSelectNodeById, liveTreeDoc]
+  );
+
+  // Merge any off-canvas fetched SQLite node detail into EvidenceInsightsPanel collections
+  const mergedKgNodesMap = useMemo(() => {
+    const base = adaptedKgGraph?.kgNodeById ?? new Map<string, KgNodeRecord>();
+    if (!fetchedKgNodeDetail) return base;
+    const merged = new Map(base);
+    merged.set(fetchedKgNodeDetail.node.id, fetchedKgNodeDetail.node);
+    for (const nb of fetchedKgNodeDetail.neighbor_nodes) {
+      if (!merged.has(nb.id)) merged.set(nb.id, nb);
+    }
+    return merged;
+  }, [adaptedKgGraph?.kgNodeById, fetchedKgNodeDetail]);
+
+  const mergedKgEdges = useMemo(() => {
+    const base = kgPayload?.edges ?? [];
+    if (!fetchedKgNodeDetail || fetchedKgNodeDetail.edges.length === 0) return base;
+    const seen = new Set(base.map((e) => e.id));
+    const extras = fetchedKgNodeDetail.edges.filter((e) => !seen.has(e.id));
+    return extras.length > 0 ? [...base, ...extras] : base;
+  }, [kgPayload?.edges, fetchedKgNodeDetail]);
+
+  const mergedKgQuotes = useMemo(() => {
+    const base = kgPayload?.quotes ?? [];
+    if (!fetchedKgNodeDetail || fetchedKgNodeDetail.quotes.length === 0) return base;
+    const seen = new Set(base.map((q) => q.id));
+    const extras = fetchedKgNodeDetail.quotes.filter((q) => !seen.has(q.id));
+    return extras.length > 0 ? [...base, ...extras] : base;
+  }, [kgPayload?.quotes, fetchedKgNodeDetail]);
+
   // Mouse & Gesture Handlers with Defensive Checks
   // Mouse & Gesture Handlers with Space-to-pan & GPU Dampening
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1512,6 +1699,11 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) {
+        return;
+      }
+
+      // Strictly isolate keyboard shortcuts inside the Philosophical Companion drawer
+      if (e.target instanceof Element && e.target.closest('[data-chat-drawer="true"]')) {
         return;
       }
 
@@ -3419,11 +3611,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                   <span className="text-[10px] font-mono text-indigo-300/80 uppercase">N</span>
                 </button>
 
-                {/* Direct SQLite Markmap File Upload (Zero-JSON Upload) */}
+                {/* Direct SQLite Markmap File Upload (Zero-JSON Bulk Upload) */}
                 <input
                   ref={quickFileInputRef}
                   type="file"
                   accept=".md,.markdown,.txt"
+                  multiple
                   onChange={handleQuickMarkmapFileChange}
                   className="hidden"
                 />
@@ -3431,7 +3624,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                   type="button"
                   onClick={() => quickFileInputRef.current?.click()}
                   className="w-full py-2 px-3 rounded-lg text-xs font-semibold text-emerald-200 border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 transition-colors flex items-center justify-between cursor-pointer"
-                  title="Upload a Markdown or Markmap file directly into SQLite with span verification"
+                  title="Upload one or more Markdown or Markmap files directly into SQLite with span verification"
                 >
                   <span className="flex items-center gap-2">
                     <Upload className="w-4 h-4 text-emerald-400" />
@@ -4166,23 +4359,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           selectedKgNode={selectedKgNode}
           selectedKgEdge={selectedKgEdge}
           selectedDiscourseEdge={selectedDiscourseEdge}
-          allKgNodes={adaptedKgGraph?.kgNodeById ?? new Map()}
-          allKgEdges={kgPayload?.edges ?? []}
-          allKgQuotes={kgPayload?.quotes ?? []}
+          allKgNodes={mergedKgNodesMap}
+          allKgEdges={mergedKgEdges}
+          allKgQuotes={mergedKgQuotes}
           insights={kgPayload?.insights ?? null}
           onFocusNode={(nodeId) => {
-            const liveNode = transitionStateRef.current.positionedNodes.find((n) => n.id === nodeId);
-            const kgRec = kgNodeByIdRef.current.get(nodeId) || null;
-            if (kgRec) {
-              setSelectedKgNode(kgRec);
-              setSelectedKgEdge(null);
-              setSelectedDiscourseEdge(null);
-              setEvidencePanelTab('inspect');
-            }
-            if (liveNode) {
-              setSelectedNode(liveNode);
-              handlePanToWorld(liveNode.x, liveNode.y);
-            }
+            void handleFocusNodeFromChat(nodeId);
           }}
           onFocusCommunity={(communityId) => {
             setLayoutMode('clustered');
@@ -4197,6 +4379,35 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           }}
           onAfterRebuild={() => {
             setKgReloadTick((t) => t + 1);
+          }}
+        />
+
+        {/* Floating JOURNAL314 Ω — Nihiltheistic Philosophical Companion Drawer */}
+        <PhilosopherChatDrawer
+          selectedNode={selectedNode}
+          selectedKgNode={selectedKgNode}
+          graphNodes={layoutTree}
+          graphEdges={bundledEdges}
+          allKgQuotes={mergedKgQuotes}
+          activeMode={corpusSourceMode}
+          includeWikiVault={includeWikiVault}
+          includeLayerB={includeLayerB}
+          showIsolatedNodes={showIsolatedNodes}
+          activeCollapseDepth={activeCollapseDepth}
+          searchQuery={searchQuery}
+          totalNodeCount={
+            corpusSourceMode === 'sqlite'
+              ? kgPayload?.counts.total_nodes_in_store ?? layoutTree.length
+              : corpusSourceMode === 'markdown'
+              ? liveTreeDoc.totalNodes
+              : layoutTree.length
+          }
+          coreBackboneCount={kgPayload?.counts.core_nodes_in_store}
+          verifiedQuoteCount={kgPayload?.counts.verified_quotes}
+          rightPanelOpen={drawerOpen || evidencePanelOpen}
+          reducedMotion={reducedMotion}
+          onFocusNode={(nodeId) => {
+            void handleFocusNodeFromChat(nodeId);
           }}
         />
       </main>

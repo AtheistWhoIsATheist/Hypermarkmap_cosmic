@@ -49,11 +49,16 @@ import {
   ensureDefaultCorpusIngested,
   getKgAuditReport,
   getKgGraph,
+  getKgNodeDetailById,
   getKgSpanContext,
   ingestMarkmapSource,
   rebuildKgFromSources,
   searchKgSpans
 } from './server/kgService.ts';
+import {
+  executePhilosopherChat,
+  formatSseFrame
+} from './server/geminiChatService.ts';
 import {
   buildPhilovoidGraphPayload,
   getPhilovoidConceptDetail,
@@ -115,9 +120,9 @@ async function startServer() {
   // per client identity (first hop of x-forwarded-for, else socket peer).
   const RATE_WINDOW_MS = 60_000;
   const RATE_MAX_WRITES = 120;
-  const RATE_MAX_AI_CALLS = 20;
+  const RATE_MAX_AI_CALLS = 40;
   const RATE_MAX_BYTES = 256 * 1024 * 1024;
-  const AI_PATHS = ['/api/hypermap/densify', '/api/research'];
+  const AI_PATHS = ['/api/hypermap/densify', '/api/research', '/api/kg/chat'];
   const rateBuckets = new Map<string, { writes: number; ai: number; bytes: number; resetAt: number }>();
   const clientKey = (req: Request): string => {
     const forwarded = req.get('x-forwarded-for');
@@ -888,6 +893,99 @@ async function startServer() {
     }
   });
 
+  app.get('/api/kg/node/:id', (req: Request, res: Response) => {
+    try {
+      const detail = getKgNodeDetailById(String(req.params.id || ''));
+      res.json(detail);
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/kg/chat', async (req: Request, res: Response) => {
+    const acceptHeader = String(req.get('accept') || '');
+    const wantsSse =
+      req.body?.stream !== false && acceptHeader.includes('text/event-stream');
+
+    const abortController = new AbortController();
+    req.on('close', () => {
+      if (!res.writableEnded) {
+        abortController.abort();
+      }
+    });
+
+    let sseHeadersSent = false;
+    const ensureSseHeaders = () => {
+      if (sseHeadersSent || res.headersSent) return;
+      sseHeadersSent = true;
+      res.status(200);
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      if (typeof (res as any).flushHeaders === 'function') {
+        (res as any).flushHeaders();
+      }
+    };
+
+    const writeSse = (eventName: string, payload: unknown) => {
+      if (res.writableEnded) return;
+      ensureSseHeaders();
+      res.write(formatSseFrame(eventName, payload));
+    };
+
+    try {
+      const result = await executePhilosopherChat(req.body, {
+        signal: abortController.signal,
+        callbacks: wantsSse
+          ? {
+              onRetrieval: (ev) => writeSse('retrieval', ev),
+              onDelta: (ev) => writeSse('delta', ev),
+            }
+          : undefined,
+      });
+
+      if (wantsSse) {
+        writeSse('verified', result);
+        writeSse('done', { ok: true });
+        if (!res.writableEnded) res.end();
+      } else {
+        res.status(200).json(result);
+      }
+    } catch (err: unknown) {
+      const status = err instanceof InputError ? err.status : 500;
+      const message =
+        err instanceof InputError
+          ? err.message
+          : 'The Philosophical Companion encountered an internal error. Please try again.';
+      const setupHint =
+        status === 503 || status === 403
+          ? 'Configure or update GEMINI_API_KEY in Settings > Secrets.'
+          : undefined;
+
+      if (wantsSse && (sseHeadersSent || res.headersSent)) {
+        if (!res.writableEnded) {
+          res.write(
+            formatSseFrame('error', {
+              ok: false,
+              error: message,
+              code: String(status),
+              setupHint,
+            })
+          );
+          res.end();
+        }
+      } else if (!res.headersSent) {
+        res.status(status).json({
+          ok: false,
+          error: message,
+          code: String(status),
+          ...(setupHint ? { setupHint } : {}),
+        });
+      }
+    }
+  });
+
   // -------------------------------------------------------------------------
   // COSMIC FORCE ATLAS 3D GRAPH API (/api/philovoid/graph)
   // -------------------------------------------------------------------------
@@ -1000,7 +1098,7 @@ async function initBridge(): Promise<void> {
     if (!headers.has('x-forwarded-host')) headers.set('x-forwarded-host', url.host);
     if (!headers.has('x-forwarded-proto')) headers.set('x-forwarded-proto', url.protocol === 'https:' ? 'https' : 'http');
     const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body;
-    return await fetch(target, { method: request.method, headers, body: body as any, duplex: 'half' } as RequestInit);
+    return await fetch(target, { method: request.method, headers, body: body as any, signal: request.signal, duplex: 'half' } as RequestInit);
   };
 }
 
@@ -1056,17 +1154,40 @@ if (isNodeEntrypoint) {
           if (Array.isArray(value)) { for (const item of value) headers.append(name, item); }
           else headers.set(name, value);
         }
+        const reqAbort = new AbortController();
+        req.on('close', () => {
+          if (!res.writableEnded) reqAbort.abort();
+        });
         const reqHost = req.headers.host || '127.0.0.1';
         const request = new globalThis.Request(`http://${reqHost}${req.url || '/'}`, {
           method: req.method,
           headers,
-          body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body
+          body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body,
+          signal: reqAbort.signal,
         });
         const response = await handler(request);
         res.statusCode = response.status;
         response.headers.forEach((value, key) => { res.setHeader(key, value); });
-        const payload = Buffer.from(await response.arrayBuffer());
-        res.end(payload);
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('text/event-stream') && response.body) {
+          if (typeof res.flushHeaders === 'function') res.flushHeaders();
+          const reader = response.body.getReader();
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value && !res.writableEnded) {
+                res.write(Buffer.from(value));
+              }
+            }
+          } finally {
+            reader.releaseLock();
+          }
+          if (!res.writableEnded) res.end();
+        } else {
+          const payload = Buffer.from(await response.arrayBuffer());
+          res.end(payload);
+        }
       } catch (error) {
         console.error('Request handling failed:', error);
         if (!res.headersSent) {

@@ -735,3 +735,119 @@ export function getKgAuditReport(): KgAuditReport {
     last_run_at: runRows[0]?.created_at || null
   };
 }
+
+export interface KgNodeDetailResponse {
+  node: KgNodeRecord;
+  edges: KgEdgeRecord[];
+  quotes: KgQuoteRecord[];
+  neighbor_nodes: KgNodeRecord[];
+}
+
+function mapNodeRow(r: any): KgNodeRecord {
+  return {
+    id: r.id,
+    source_id: r.source_id,
+    type: r.type,
+    label: r.label,
+    subtitle: r.subtitle,
+    layer: r.layer as KgLayerTag,
+    part_label: r.part_label,
+    tradition_label: r.tradition_label,
+    thematic_cross_cut: r.thematic_cross_cut,
+    chamber_label: r.chamber_label,
+    community_id: r.community_id,
+    degree: r.degree,
+    betweenness: r.betweenness,
+    clustering: r.clustering,
+    char_start: r.char_start,
+    char_end: r.char_end,
+    heading_path: safeJson<string[]>(r.heading_path_json, []),
+    metadata: safeJson<Record<string, unknown>>(r.metadata_json, {}),
+    schema_version: r.schema_version
+  };
+}
+
+/**
+ * Fetches any single KG node by ID across all layers (including Wiki Vault and
+ * collapsed communities) along with its incident Layer A edges, neighbor nodes,
+ * and verified quotes for zero-dead-click citation inspection.
+ */
+export function getKgNodeDetailById(nodeId: string): KgNodeDetailResponse {
+  const cleanId = typeof nodeId === 'string' ? nodeId.trim() : '';
+  if (!cleanId) {
+    throw new InputError('Node ID is required.', 400);
+  }
+  const db = getDb();
+  const nodeRow = db.prepare('SELECT * FROM kg_nodes WHERE id = ? LIMIT 1').get(cleanId) as any;
+  if (!nodeRow) {
+    throw new InputError(`Knowledge graph node not found: ${cleanId}`, 404);
+  }
+
+  const node = mapNodeRow(nodeRow);
+
+  const edgeRows = db
+    .prepare('SELECT * FROM kg_edges WHERE from_id = ? OR to_id = ? LIMIT 120')
+    .all(cleanId, cleanId) as any[];
+
+  const edges: KgEdgeRecord[] = edgeRows.map((r) => ({
+    id: r.id,
+    source_id: r.source_id,
+    type: r.type,
+    from: r.from_id,
+    to: r.to_id,
+    status: r.status,
+    evidence: safeJson(r.evidence_json, []),
+    warrant: r.warrant,
+    scope_note: r.scope_note,
+    confidence: r.confidence,
+    layer: r.layer as KgLayerTag,
+    extractor: safeJson(r.extractor_json, {
+      model: 'deterministic-markmap-ast',
+      version: '1.0.0',
+      prompt_sha: 'deterministic'
+    }),
+    schema: r.schema_version,
+    created_at: r.created_at,
+    supersedes: r.supersedes
+  }));
+
+  const neighborIds = new Set<string>();
+  for (const e of edges) {
+    if (e.from !== cleanId) neighborIds.add(e.from);
+    if (e.to !== cleanId) neighborIds.add(e.to);
+  }
+
+  const neighbor_nodes: KgNodeRecord[] = [];
+  if (neighborIds.size > 0) {
+    const ids = Array.from(neighborIds).slice(0, 120);
+    const placeholders = ids.map(() => '?').join(', ');
+    const nbRows = db
+      .prepare(`SELECT * FROM kg_nodes WHERE id IN (${placeholders})`)
+      .all(...ids) as any[];
+    for (const r of nbRows) {
+      neighbor_nodes.push(mapNodeRow(r));
+    }
+  }
+
+  const quoteRows = db
+    .prepare('SELECT * FROM kg_quotes WHERE node_id = ? ORDER BY verified DESC, start_offset ASC LIMIT 40')
+    .all(cleanId) as any[];
+
+  const quotes: KgQuoteRecord[] = quoteRows.map((r) => ({
+    id: r.id,
+    source_id: r.source_id,
+    node_id: r.node_id,
+    start: r.start_offset,
+    end: r.end_offset,
+    text: r.text,
+    heading_path: safeJson<string[]>(r.heading_path_json, []),
+    verified: r.verified === 1,
+    excerpted_fragment: r.excerpted_fragment === 1,
+    truncated_in_export: r.truncated_in_export === 1,
+    layer: r.layer as KgLayerTag,
+    schema_version: r.schema_version
+  }));
+
+  return { node, edges, quotes, neighbor_nodes };
+}
+

@@ -10,6 +10,7 @@ import type {
   KgGraphPayload,
   KgNodeRecord,
   KgNodeType,
+  KgQuoteRecord,
   KgSearchSpanHit,
   KgSpanContextResponse
 } from '../../shared/kgTypes';
@@ -91,6 +92,24 @@ export async function fetchKgAudit(signal?: AbortSignal): Promise<KgAuditReport>
     throw new Error(`Audit ledger fetch failed (${res.status})`);
   }
   return (await res.json()) as KgAuditReport;
+}
+
+export interface KgNodeDetailResponse {
+  node: KgNodeRecord;
+  edges: KgEdgeRecord[];
+  quotes: KgQuoteRecord[];
+  neighbor_nodes: KgNodeRecord[];
+}
+
+export async function fetchKgNodeDetail(
+  nodeId: string,
+  signal?: AbortSignal
+): Promise<KgNodeDetailResponse> {
+  const res = await fetch(`/api/kg/node/${encodeURIComponent(nodeId)}`, { signal });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch knowledge graph node (${res.status})`);
+  }
+  return (await res.json()) as KgNodeDetailResponse;
 }
 
 export async function ingestKgMarkdownFile(params: {
