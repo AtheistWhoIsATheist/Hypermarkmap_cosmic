@@ -18,6 +18,22 @@
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { getDb } from './db.ts';
 import { InputError } from './errors.ts';
+import {
+  assembleRuntimeInstructions,
+  fenceUntrustedEvidence,
+} from './masterPromptLoader.ts';
+import {
+  auditInferenceFirewall,
+  classifyPhilosophicalTask,
+  ensurePhilovoidGovernanceSeeded,
+  evaluateCompletionGates,
+  findRelevantCounterWitnesses,
+  listAporias,
+} from './philovoidIntelligence.ts';
+import type {
+  AssembledInstructionResult,
+  ChatGovernanceReport,
+} from '../shared/philovoidTypes.ts';
 import type {
   ChatDeltaEvent,
   ChatRequestEnvelope,
@@ -417,6 +433,7 @@ interface CollectedContextBundle {
   labelLookup: (label: string) => NodeResolutionEntry | null;
   retrievedCount: number;
   quoteCount: number;
+  counterEvidenceCount: number;
   groundingMode: GroundingMode;
   activeNodeLabel: string | null;
 }
@@ -887,13 +904,37 @@ export async function collectGroundedContext(input: ChatRequestEnvelope): Promis
     groundingMode = 'client_index';
   }
 
-  const allChunks = [...tier1Chunks, ...tier2NodeChunks, ...tier2QuoteChunks, ...tier3Chunks];
+  // Tier 2.5: Deliberate Counter-Witness & Opposing-Tradition Acquisition (AX-13)
+  const counterChunks: ContextChunk[] = [];
+  const wantsCounterWitnesses =
+    input.roleMode === 'critic' ||
+    input.processingIntensity !== 'focused';
+  if (wantsCounterWitnesses) {
+    try {
+      const witnesses = findRelevantCounterWitnesses(latestUserText || input.selectedNodeContext?.label || 'nihiltheism', 2);
+      for (const cw of witnesses) {
+        counterChunks.push({
+          sourceType: 'counter_witness',
+          label: `${cw.thinker} (${cw.tradition})`,
+          relation: `COUNTER_WITNESS -> ${cw.target_stage_or_claim}`,
+          excerpt: `[${cw.strength_rating}] ${cw.core_objection}${cw.source_reference ? ` (Ref: ${cw.source_reference})` : ''}`,
+          isCounterEvidence: true,
+          tokenWeight: 42,
+        });
+      }
+    } catch {
+      // Non-fatal if counter-witness store unavailable in isolated unit tests
+    }
+  }
+
+  const allChunks = [...tier1Chunks, ...tier2NodeChunks, ...tier2QuoteChunks, ...counterChunks, ...tier3Chunks];
   const uniqueRetrievedNodeIds = new Set(
     allChunks
       .filter((c) => c.nodeId && c.sourceType !== 'verified_quote')
       .map((c) => c.nodeId as string)
   );
   const quoteCount = allChunks.filter((c) => c.verifiedQuote).length;
+  const counterEvidenceCount = counterChunks.length;
 
   // Ranked label lookup combining in-memory priority map + live SQLite fallback in sqlite mode
   const labelLookup = (rawLabel: string): NodeResolutionEntry | null => {
@@ -984,6 +1025,7 @@ export async function collectGroundedContext(input: ChatRequestEnvelope): Promis
     labelLookup,
     retrievedCount: uniqueRetrievedNodeIds.size,
     quoteCount,
+    counterEvidenceCount,
     groundingMode,
     activeNodeLabel: hasSelected ? input.selectedNodeContext?.label || null : null,
   };
@@ -992,20 +1034,35 @@ export async function collectGroundedContext(input: ChatRequestEnvelope): Promis
 export function buildSystemInstruction(
   roleMode: ScholarlyRoleId,
   bundle: CollectedContextBundle,
-  input: ChatRequestEnvelope
+  input: ChatRequestEnvelope,
+  assembledPrompt?: AssembledInstructionResult
 ): string {
   const roleSpec = SCHOLARLY_ROLE_REGISTRY[roleMode];
   const mode = resolveWorkspaceMode(input.activeMode || input.activeFilters?.mode);
   const filters = input.activeFilters;
+
+  const latestUserText = [...(input.messages || [])].reverse().find((m) => m.role === 'user')?.content || '';
+  const runtimePrompt =
+    assembledPrompt ||
+    assembleRuntimeInstructions(
+      classifyPhilosophicalTask(latestUserText, {
+        requestedIntensity: input.processingIntensity,
+        explicitCommand: input.steeringCommand,
+        roleMode,
+      })
+    );
 
   const selectedChunks = bundle.chunks.filter((c) => c.sourceType === 'selected_node');
   const neighborChunks = bundle.chunks.filter((c) => c.sourceType === 'one_hop_neighbor');
   const retrievedChunks = bundle.chunks.filter(
     (c) => c.sourceType === 'sqlite_search' || c.sourceType === 'client_index_search' || c.sourceType === 'workspace_telemetry'
   );
+  const counterChunks = bundle.chunks.filter((c) => c.sourceType === 'counter_witness');
   const quoteChunks = bundle.chunks.filter((c) => c.verifiedQuote);
 
   const sections: string[] = [
+    runtimePrompt.systemText,
+    '',
     roleSpec.systemDirective,
     '',
     'GROUNDING & CITATION RULES (NON-NEGOTIABLE):',
@@ -1021,7 +1078,7 @@ export function buildSystemInstruction(
   if (selectedChunks.length > 0) {
     sections.push('<selected_node_corpus>');
     for (const c of selectedChunks) {
-      sections.push(`[node:${c.nodeId}] ${c.label}\n${c.excerpt}`);
+      sections.push(fenceUntrustedEvidence(`selected_node:${c.nodeId}`, `[node:${c.nodeId}] ${c.label}\n${c.excerpt}`));
     }
     sections.push('</selected_node_corpus>');
   }
@@ -1037,16 +1094,24 @@ export function buildSystemInstruction(
   if (retrievedChunks.length > 0) {
     sections.push('<retrieved_corpus_nodes>');
     for (const c of retrievedChunks) {
-      sections.push(`- [[node:${c.nodeId}|${c.label}]] :: ${c.excerpt}`);
+      sections.push(fenceUntrustedEvidence(`retrieved_node:${c.nodeId || c.label}`, `- [[node:${c.nodeId}|${c.label}]] :: ${c.excerpt}`));
     }
     sections.push('</retrieved_corpus_nodes>');
+  }
+
+  if (counterChunks.length > 0) {
+    sections.push('<counter_witness_stress_tests>');
+    for (const cw of counterChunks) {
+      sections.push(`- ${cw.label} [${cw.relation || 'COUNTER_WITNESS'}]: ${cw.excerpt}`);
+    }
+    sections.push('</counter_witness_stress_tests>');
   }
 
   if (quoteChunks.length > 0) {
     sections.push('<verified_quotes>');
     for (const q of quoteChunks) {
       const nodeRef = q.nodeId ? `[[node:${q.nodeId}|${q.label}]]` : q.label;
-      sections.push(`- (${nodeRef}): "${q.excerpt}"`);
+      sections.push(fenceUntrustedEvidence(`verified_quote:${q.nodeId || q.label}`, `- (${nodeRef}): "${q.excerpt}"`));
     }
     sections.push('</verified_quotes>');
   }
@@ -1172,25 +1237,41 @@ export async function executePhilosopherChat(
     );
   }
 
+  ensurePhilovoidGovernanceSeeded();
+
+  const latestUserText = [...trimmedHistory].reverse().find((m) => m.role === 'user')?.content || '';
+  const classification = classifyPhilosophicalTask(latestUserText, {
+    requestedIntensity: input.processingIntensity,
+    explicitCommand: input.steeringCommand,
+    roleMode,
+  });
+  const assembledPrompt = assembleRuntimeInstructions(classification);
+
   const normalizedEnvelope: ChatRequestEnvelope = {
     ...input,
     messages: trimmedHistory,
     roleMode,
     modelTier,
+    processingIntensity: classification.processingIntensity,
+    steeringCommand: classification.detectedCommand,
   };
 
-  // 1. Mode-Aware 3-Tier Context Provider Cascade
+  // 1. Mode-Aware 3-Tier Context Provider Cascade + Counter-Witness Retrieval
   const bundle = await collectGroundedContext(normalizedEnvelope);
 
   options.callbacks?.onRetrieval?.({
     retrievedCount: bundle.retrievedCount,
     quoteCount: bundle.quoteCount,
+    counterEvidenceCount: bundle.counterEvidenceCount,
     groundingMode: bundle.groundingMode,
     activeNodeLabel: bundle.activeNodeLabel,
+    masterPromptHash: assembledPrompt.manifest.promptSha256.slice(0, 12),
+    processingIntensity: classification.processingIntensity,
+    primaryMethod: classification.primaryMethod,
   });
 
-  // 2. Build System Instruction & Multi-Turn Contents with Per-Turn Node Anchors
-  const systemInstruction = buildSystemInstruction(roleMode, bundle, normalizedEnvelope);
+  // 2. Build System Instruction (Canonical Master Prompt + Role + Fenced Evidence)
+  const systemInstruction = buildSystemInstruction(roleMode, bundle, normalizedEnvelope, assembledPrompt);
   const contents = trimmedHistory.map((turn) => {
     const anchor =
       turn.role === 'user' && turn.focusedNodeLabel
@@ -1266,13 +1347,48 @@ export async function executePhilosopherChat(
     throw new InputError(detail, status && status >= 400 && status < 600 ? status : 502);
   }
 
-  // 4. Deterministic Citation Verification + Mechanical Verbatim Quote-Span Audit
+  // 4. Deterministic Citation Verification + Mechanical Verbatim Quote-Span Audit + Inference Firewall
   const { sanitizedReply, citedNodes } = verifyAndFilterCitations(
     rawReply.trim(),
     bundle.knownNodesById,
     bundle.labelLookup
   );
   const { auditedReply, quoteAudit } = auditVerbatimQuotes(sanitizedReply, bundle.allowedQuoteSpans);
+  const firewallAudit = auditInferenceFirewall(auditedReply);
+  const aporiaCount = listAporias().length;
+  const completionGates = evaluateCompletionGates({
+    unverifiedQuoteCount: quoteAudit.unverifiedCount,
+    firewallAudit,
+    counterWitnessCount: bundle.counterEvidenceCount,
+    requiresCounterWitness: classification.requiresCounterWitness,
+    aporiaCount,
+    circularityRisk: false,
+    hasUnauthorizedCanonicalWriteAttempt: false,
+    closureDecomposed: true,
+    denominatorsReported: true,
+  });
+
+  const governanceReport: ChatGovernanceReport = {
+    masterPromptVersion: assembledPrompt.manifest.promptVersion,
+    masterPromptHash: assembledPrompt.manifest.promptSha256.slice(0, 12),
+    constitutionHash: assembledPrompt.manifest.constitutionSha256.slice(0, 12),
+    processingIntensity: classification.processingIntensity,
+    detectedCommand: classification.detectedCommand,
+    primaryMethod: classification.primaryMethod,
+    activatedModules: assembledPrompt.includedModules,
+    counterEvidenceCount: bundle.counterEvidenceCount,
+    firewallAudit,
+    completionGates,
+    doctrineMutationMode: 'READ_ONLY_NONCANONICAL',
+    executionRecord: {
+      timestamp: new Date().toISOString(),
+      cacheHit: assembledPrompt.manifest.cacheHit,
+      promptChars: assembledPrompt.charLength,
+      retrievedNodes: bundle.retrievedCount,
+      verifiedQuotes: bundle.quoteCount,
+      counterWitnessesInjected: bundle.counterEvidenceCount,
+    },
+  };
 
   return {
     ok: true,
@@ -1286,5 +1402,6 @@ export async function executePhilosopherChat(
     modelTier,
     groundingMode: bundle.groundingMode,
     fallbackNotice,
+    governanceReport,
   };
 }

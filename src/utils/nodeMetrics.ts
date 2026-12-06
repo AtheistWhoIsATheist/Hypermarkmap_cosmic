@@ -431,7 +431,7 @@ export const citationProvenanceAdapter: MetricAdapter<CitationProvenanceSeries> 
         label: 'Primary Citations',
         shortLabel: 'Citations',
         value: citations.length,
-        color: '#22d3ee',
+        color: '#7e97b0',
         sources: citationSources
       },
       {
@@ -439,7 +439,7 @@ export const citationProvenanceAdapter: MetricAdapter<CitationProvenanceSeries> 
         label: 'Ingested Docs',
         shortLabel: 'Docs',
         value: linkedDocRefs.size,
-        color: '#34d399',
+        color: '#6d9b85',
         sources: Array.from(linkedDocRefs.values())
       },
       {
@@ -447,7 +447,7 @@ export const citationProvenanceAdapter: MetricAdapter<CitationProvenanceSeries> 
         label: 'Grounded Spans',
         shortLabel: 'Spans',
         value: spanIdSet.size,
-        color: '#a78bfa',
+        color: '#c89b54',
         sources: spanSources
       }
     ];
@@ -488,9 +488,9 @@ export const epistemicWeightsAdapter: MetricAdapter<EpistemicWeightSeries> = {
       shortLabel: string;
       color: string;
     }> = [
-      { key: 'voidWeight', label: 'Void Weight', shortLabel: 'Void', color: '#818cf8' },
-      { key: 'resonanceWeight', label: 'Resonance Weight', shortLabel: 'Resonance', color: '#22d3ee' },
-      { key: 'evidenceDensity', label: 'Evidence Density', shortLabel: 'Evidence', color: '#34d399' }
+      { key: 'voidWeight', label: 'Void Weight', shortLabel: 'Void', color: '#7e97b0' },
+      { key: 'resonanceWeight', label: 'Resonance Weight', shortLabel: 'Resonance', color: '#c89b54' },
+      { key: 'evidenceDensity', label: 'Evidence Density', shortLabel: 'Evidence', color: '#6d9b85' }
     ];
 
     const corpusNodes = Array.from(ctx.allNodesMap.values());

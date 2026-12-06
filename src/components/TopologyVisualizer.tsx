@@ -95,10 +95,14 @@ import {
 } from '../utils/kgCanvasLayout';
 import {
   EvidenceInsightsPanel,
+  type AskCompanionPayload,
   type RightPanelTab
 } from './EvidenceInsightsPanel';
 import { LiveMarkdownDrawer } from './LiveMarkdownDrawer';
-import { PhilosopherChatDrawer } from './PhilosopherChatDrawer';
+import {
+  PhilosopherChatDrawer,
+  type IncomingCompanionPrompt
+} from './PhilosopherChatDrawer';
 import {
   CosmicOrbCache,
   drawCosmicBezierFilament,
@@ -114,6 +118,15 @@ import {
   parseMarkdownToNormalizedTree,
   type NormalizedTreeDocument
 } from '../utils/hypermarkmapEngine';
+import {
+  cleanFragmentHeading,
+  formatAuthorityLayer,
+  formatNodeRole,
+  formatRelationLabel,
+  formatScaleTier,
+  MINERAL_CANVAS_PALETTE,
+  SCHOLARLY_TOOLTIPS
+} from '../utils/scholarlyLabels';
 import type {
   KgDiscourseEdgeRecord,
   KgEdgeRecord,
@@ -171,18 +184,23 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   const animFrameIdRef = useRef<number | null>(null);
 
   // Sidebar Open & Viewport Responsiveness State
-  const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen);
   const [isMobile, setIsMobile] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      return window.innerWidth < 1024;
+      return window.innerWidth < 768;
     }
     return false;
+  });
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      return false;
+    }
+    return initialSidebarOpen;
   });
 
   // Observe screen width for responsive desktop grid vs mobile overlay drawer switch
   useEffect(() => {
     const handleViewportChange = () => {
-      const mobile = window.innerWidth < 1024;
+      const mobile = window.innerWidth < 768;
       setIsMobile(mobile);
     };
     window.addEventListener('resize', handleViewportChange);
@@ -267,6 +285,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
   // Interactive UI State
   const [searchQuery, setSearchQuery] = useState('');
+  const [systemToolsOpen, setSystemToolsOpen] = useState(false);
   const [selectedNode, setSelectedNode] = useState<EpistemicTopologyNode | null>(null);
   const selectedNodeRef = useRef(selectedNode);
   selectedNodeRef.current = selectedNode;
@@ -281,6 +300,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [customRenames, setCustomRenames] = useState<Record<string, string>>({});
   const [googleUser, setGoogleUser] = useState<User | null>(() => getCurrentUser());
+  const [pendingCompanionPrompt, setPendingCompanionPrompt] =
+    useState<IncomingCompanionPrompt | null>(null);
 
   // Confirm Modal state for graph clear, layout reset, and node deletion
   const [confirmModalConfig, setConfirmModalConfig] = useState<{
@@ -674,33 +695,33 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     };
   }, []);
 
-  // Initialize Deep Starfield & Nebula Clusters
+  // Initialize Quiet Mineral Backdrop Field & Subtle Atmospheric Depth
   useEffect(() => {
     const stars: typeof starsRef.current = [];
     const width = 4500;
     const height = 3500;
-    const starColors = ['#ffffff', '#e0f2fe', '#38bdf8', '#00f0ff', '#c084fc', '#818cf8', '#f472b6'];
+    const starColors = ['#cbd5e1', '#9aa6b8', '#7e97b0', '#b59a72', '#6b778a'];
 
-    for (let i = 0; i < 500; i++) {
+    for (let i = 0; i < 360; i++) {
       stars.push({
         x: (Math.random() - 0.5) * width,
         y: (Math.random() - 0.5) * height,
-        size: Math.random() < 0.85 ? Math.random() * 1.5 + 0.5 : Math.random() * 2.6 + 1.4,
-        baseAlpha: Math.random() * 0.7 + 0.3,
+        size: Math.random() < 0.88 ? Math.random() * 1.2 + 0.4 : Math.random() * 2.0 + 1.0,
+        baseAlpha: Math.random() * 0.28 + 0.1,
         phase: Math.random() * Math.PI * 2,
-        speed: Math.random() * 0.02 + 0.008,
+        speed: Math.random() * 0.012 + 0.005,
         color: starColors[Math.floor(Math.random() * starColors.length)]
       });
     }
     starsRef.current = stars;
 
     nebulaCloudsRef.current = [
-      { x: -350, y: -200, radius: 600, color: 'rgba(0, 240, 255, 0.08)', opacity: 0.8 },
-      { x: 500, y: 100, radius: 720, color: 'rgba(139, 92, 246, 0.09)', opacity: 0.9 },
-      { x: 150, y: -300, radius: 450, color: 'rgba(56, 189, 248, 0.07)', opacity: 0.75 },
-      { x: 750, y: -250, radius: 500, color: 'rgba(217, 70, 239, 0.07)', opacity: 0.8 },
-      { x: -200, y: 400, radius: 600, color: 'rgba(30, 58, 138, 0.15)', opacity: 0.85 },
-      { x: 950, y: 300, radius: 480, color: 'rgba(14, 165, 233, 0.07)', opacity: 0.7 }
+      { x: -350, y: -200, radius: 600, color: 'rgba(126, 151, 176, 0.045)', opacity: 0.7 },
+      { x: 500, y: 100, radius: 720, color: 'rgba(154, 166, 184, 0.04)', opacity: 0.7 },
+      { x: 150, y: -300, radius: 450, color: 'rgba(181, 154, 114, 0.032)', opacity: 0.65 },
+      { x: 750, y: -250, radius: 500, color: 'rgba(109, 155, 133, 0.032)', opacity: 0.65 },
+      { x: -200, y: 400, radius: 600, color: 'rgba(36, 43, 55, 0.16)', opacity: 0.8 },
+      { x: 950, y: 300, radius: 480, color: 'rgba(126, 151, 176, 0.035)', opacity: 0.65 }
     ];
   }, []);
 
@@ -1146,15 +1167,20 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     setViewport((v) => ({ ...v, x: targetX, y: targetY }));
   }, []);
 
-  // Pan to world coordinates (from Minimap click/drag or search auto-pan)
-  const handlePanToWorld = useCallback((worldX: number, worldY: number) => {
-    const dim = canvasDimensionsRef.current;
-    const curScale = viewportRef.current.scale;
-    const drawerOffset = window.innerWidth >= 640 ? 180 : 0;
-    const targetX = (dim.width - drawerOffset) / 2 - worldX * curScale;
-    const targetY = dim.height / 2 - worldY * curScale;
-    setViewport((v) => ({ ...v, x: targetX, y: targetY }));
-  }, []);
+  // Pan to world coordinates (from Minimap click/drag, search auto-pan, or Evidence Focus)
+  const handlePanToWorld = useCallback(
+    (worldX: number, worldY: number, minScale?: number) => {
+      const dim = canvasDimensionsRef.current;
+      const curScale = viewportRef.current.scale;
+      const nextScale =
+        typeof minScale === 'number' ? Math.max(curScale, minScale) : curScale;
+      const drawerOffset = window.innerWidth >= 640 ? 180 : 0;
+      const targetX = (dim.width - drawerOffset) / 2 - worldX * nextScale;
+      const targetY = dim.height / 2 - worldY * nextScale;
+      setViewport((v) => ({ ...v, x: targetX, y: targetY, scale: nextScale }));
+    },
+    []
+  );
 
   // Create custom conceptual node with screen-to-world projection and optional parent edge
   const handleCreateNode = useCallback(
@@ -1340,7 +1366,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       const liveNode = transitionStateRef.current.positionedNodes.find((n) => n.id === cleanId);
       if (liveNode) {
         setSelectedNode(liveNode);
-        handlePanToWorld(liveNode.x, liveNode.y);
+        handlePanToWorld(liveNode.x, liveNode.y, 0.95);
         if (corpusSourceMode === 'sqlite') {
           const kgRec = kgNodeByIdRef.current.get(cleanId) || null;
           if (kgRec) {
@@ -1378,7 +1404,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
               const revealed = transitionStateRef.current.positionedNodes.find((n) => n.id === cleanId);
               if (revealed) {
                 setSelectedNode(revealed);
-                handlePanToWorld(revealed.x, revealed.y);
+                handlePanToWorld(revealed.x, revealed.y, 0.95);
                 setDrawerOpen(true);
               }
             });
@@ -1404,7 +1430,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
               const expandedNode = transitionStateRef.current.positionedNodes.find((n) => n.id === cleanId);
               if (expandedNode) {
                 setSelectedNode(expandedNode);
-                handlePanToWorld(expandedNode.x, expandedNode.y);
+                handlePanToWorld(expandedNode.x, expandedNode.y, 0.95);
               }
             });
           });
@@ -2184,6 +2210,41 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
     let running = true;
     let lastFrame = 0;
+    let lastIdlePaint = 0;
+    let lastSceneSig = '';
+    let lastActiveNodesRef: PositionedVisualNode[] | null = null;
+    let lastActiveEdgesRef: BundledVisualEdge[] | null = null;
+    let lastFocusBranchRef: Set<string> | null = null;
+    let lastGhostGapsRef: GhostGapArc[] | null = null;
+    let lastClustersRef: EpistemicClusterEnvelope[] | null = null;
+    let bakedNebulaCanvas: HTMLCanvasElement | null = null;
+
+    const getBakedNebula = (): HTMLCanvasElement | null => {
+      if (bakedNebulaCanvas || typeof document === 'undefined') return bakedNebulaCanvas;
+      const clouds = nebulaCloudsRef.current;
+      if (!clouds || clouds.length === 0) return null;
+      const off = document.createElement('canvas');
+      off.width = 512;
+      off.height = 384;
+      const gCtx = off.getContext('2d');
+      if (!gCtx) return null;
+      const scaleX = 512 / 2400;
+      const scaleY = 384 / 1800;
+      clouds.forEach((nebula) => {
+        const cx = 256 + nebula.x * scaleX;
+        const cy = 192 + nebula.y * scaleY;
+        const cr = nebula.radius * scaleX;
+        const grad = gCtx.createRadialGradient(cx, cy, 0, cx, cy, cr);
+        grad.addColorStop(0, nebula.color);
+        grad.addColorStop(1, 'transparent');
+        gCtx.fillStyle = grad;
+        gCtx.beginPath();
+        gCtx.arc(cx, cy, cr, 0, Math.PI * 2);
+        gCtx.fill();
+      });
+      bakedNebulaCanvas = off;
+      return bakedNebulaCanvas;
+    };
 
     const handleResize = () => {
       const parent = canvasContainerRef.current || canvas.parentElement;
@@ -2204,6 +2265,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         canvas.height = targetH;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      lastSceneSig = '';
     };
 
     handleResize();
@@ -2222,13 +2284,77 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         animFrameIdRef.current = requestAnimationFrame(render);
         return;
       }
+
+      const activeController = transitionControllerRef.current;
+      const controllerRunning = Boolean(activeController && activeController.isRunning());
+      const vp = viewportRef.current;
+      const activeNodes = transitionStateRef.current.positionedNodes;
+      const activeEdges = transitionStateRef.current.bundledEdges;
+      const activeHoverId = hoveredNodeIdRef.current;
+      const activeSelectedNode = selectedNodeRef.current;
+      const activeFocusedClusterId = focusedClusterIdRef.current;
+      const activeFocusBranchSet = focusBranchIdSetRef.current;
+      const activeGhostGaps = ghostGapsRef.current;
+      const activeClusterEnvelopes = transitionStateRef.current.clusters;
+      const activeHullFade = transitionStateRef.current.hullAlpha;
+      const isReducedMotion = reducedMotionRef.current;
+      const width = canvasDimensionsRef.current.width;
+      const height = canvasDimensionsRef.current.height;
+
+      if (width <= 0 || height <= 0) {
+        animFrameIdRef.current = requestAnimationFrame(render);
+        return;
+      }
+
+      const sceneSig = [
+        Math.round(vp.x * 2),
+        Math.round(vp.y * 2),
+        Math.round(vp.scale * 1000),
+        width,
+        height,
+        activeHoverId || '',
+        activeSelectedNode?.id || '',
+        selectedKgEdgeRef.current?.id || '',
+        selectedDiscourseEdgeRef.current?.id || '',
+        activeFocusedClusterId || '',
+        showClusterHullsRef.current ? 1 : 0,
+        Math.round(activeHullFade * 100),
+        isReducedMotion ? 1 : 0,
+        activeNodes.length,
+        activeEdges.length,
+      ].join('|');
+
+      const refsChanged =
+        activeNodes !== lastActiveNodesRef ||
+        activeEdges !== lastActiveEdgesRef ||
+        activeFocusBranchSet !== lastFocusBranchRef ||
+        activeGhostGaps !== lastGhostGapsRef ||
+        activeClusterEnvelopes !== lastClustersRef;
+
+      const isDirty = controllerRunning || refsChanged || sceneSig !== lastSceneSig;
+
+      // When the graph is completely stationary, avoid pegging the main thread at 60 FPS:
+      // skip redraws under reducedMotion and gently refresh ambient motion at ~4 FPS otherwise.
+      if (!isDirty) {
+        if (isReducedMotion || now - lastIdlePaint < 260) {
+          animFrameIdRef.current = requestAnimationFrame(render);
+          return;
+        }
+      }
+
       timeRef.current += lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 1 / 60;
       lastFrame = now;
+      lastIdlePaint = now;
+      lastSceneSig = sceneSig;
+      lastActiveNodesRef = activeNodes;
+      lastActiveEdgesRef = activeEdges;
+      lastFocusBranchRef = activeFocusBranchSet;
+      lastGhostGapsRef = activeGhostGaps;
+      lastClustersRef = activeClusterEnvelopes;
       const t = timeRef.current;
 
       // Advance live D3 force transition using per-frame elapsedMs within the 200ms budget
-      const activeController = transitionControllerRef.current;
-      if (activeController && activeController.isRunning()) {
+      if (activeController && controllerRunning) {
         if (transitionStartMsRef.current === null) {
           transitionStartMsRef.current = now;
           lastTransitionFrameMsRef.current = now;
@@ -2248,23 +2374,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         if (!activeController.isRunning()) {
           transitionStartMsRef.current = null;
           lastTransitionFrameMsRef.current = null;
+          lastSceneSig = '';
           onTransitionSettledRef.current?.(
             transitionStateRef.current.positionedNodes,
             transitionStateRef.current.clusters
           );
         }
-      }
-
-      const vp = viewportRef.current;
-      const activeNodes = transitionStateRef.current.positionedNodes;
-      const activeEdges = transitionStateRef.current.bundledEdges;
-      const activeHoverId = hoveredNodeIdRef.current;
-
-      const width = canvasDimensionsRef.current.width;
-      const height = canvasDimensionsRef.current.height;
-      if (width <= 0 || height <= 0) {
-        animFrameIdRef.current = requestAnimationFrame(render);
-        return;
       }
 
       const safeScale = Number.isFinite(vp.scale) && vp.scale > 0 ? vp.scale : 0.85;
@@ -2276,7 +2391,6 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       ctx.clearRect(0, 0, width, height);
 
       // 1. Abyssal Cosmic Backdrop + Subtle Concentric Radial Mandala Depth Rings
-      const isReducedMotion = reducedMotionRef.current;
       drawCosmicMandalaBackdrop(
         ctx,
         width,
@@ -2286,52 +2400,32 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         t
       );
 
-      // 2. Render Subtle Ambient Nebula Clouds (skipped under reducedMotion)
+      // 2. Render Pre-Baked Ambient Nebula Wash (single blit, zero per-frame gradients)
       if (!isReducedMotion) {
-        nebulaCloudsRef.current.forEach((nebula) => {
-          const screenX = safeX + nebula.x * safeScale * 0.35;
-          const screenY = safeY + nebula.y * safeScale * 0.35;
-          const screenR = nebula.radius * safeScale;
-          if (!Number.isFinite(screenX) || !Number.isFinite(screenY) || !Number.isFinite(screenR) || screenR <= 1) {
-            return;
-          }
-          if (
-            screenX + screenR < 0 ||
-            screenX - screenR > width ||
-            screenY + screenR < 0 ||
-            screenY - screenR > height
-          )
-            return;
-
-          const g = ctx.createRadialGradient(screenX, screenY, 0, screenX, screenY, screenR);
-          g.addColorStop(0, nebula.color);
-          g.addColorStop(1, 'transparent');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(screenX, screenY, screenR, 0, Math.PI * 2);
-          ctx.fill();
-        });
+        const nebulaSprite = getBakedNebula();
+        if (nebulaSprite) {
+          const parallaxX = ((safeX - width * 0.5) * 0.08) % 120;
+          const parallaxY = ((safeY - height * 0.5) * 0.08) % 90;
+          ctx.drawImage(nebulaSprite, parallaxX - 60, parallaxY - 45, width + 120, height + 90);
+        }
       }
 
-      // 3. Render Multi-Depth Starfield (calm static alpha under reducedMotion)
-      const starLimit = isReducedMotion ? Math.min(180, starsRef.current.length) : starsRef.current.length;
+      // 3. Render Multi-Depth Starfield via lightweight fillRect (avoids 360 arc paths/frame)
+      const starLimit = isReducedMotion ? Math.min(120, starsRef.current.length) : Math.min(220, starsRef.current.length);
       for (let sIdx = 0; sIdx < starLimit; sIdx++) {
         const star = starsRef.current[sIdx];
         const sx = safeX + star.x * safeScale * 0.55;
         const sy = safeY + star.y * safeScale * 0.55;
-        const starR = star.size * Math.max(0.55, Math.min(1.6, safeScale * 0.85));
-        if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(starR) || starR <= 0) continue;
         if (sx < 0 || sx > width || sy < 0 || sy > height) continue;
+        const starD = Math.max(1, star.size * Math.max(0.65, Math.min(1.5, safeScale * 0.85)) * 1.6);
 
         const alpha = isReducedMotion
           ? Math.max(0.14, star.baseAlpha * 0.6)
-          : Math.max(0.1, star.baseAlpha + Math.sin(t * star.speed * 60 + star.phase) * 0.28);
+          : Math.max(0.1, star.baseAlpha + Math.sin(t * star.speed * 60 + star.phase) * 0.22);
 
         ctx.fillStyle = star.color;
         ctx.globalAlpha = alpha;
-        ctx.beginPath();
-        ctx.arc(sx, sy, starR, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(sx - starD * 0.5, sy - starD * 0.5, starD, starD);
       }
       ctx.globalAlpha = 1.0;
 
@@ -2341,10 +2435,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       ctx.scale(safeScale, safeScale);
 
       // 5B. Render Epistemic Metadata Cluster Envelopes (Convex Hulls & Centroid Headers with Smooth Fade)
-      const activeClusterEnvelopes = transitionStateRef.current.clusters;
-      const activeFocusedClusterId = focusedClusterIdRef.current;
       const activeNodeClusterMap = transitionStateRef.current.nodeClusterMap;
-      const activeHullFade = transitionStateRef.current.hullAlpha;
       const shouldDrawHulls =
         showClusterHullsRef.current &&
         activeClusterEnvelopes.length > 0 &&
@@ -2428,7 +2519,6 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       }
 
       // 6. 1-Hop Ego-Network Spotlight Calculation
-      const activeSelectedNode = selectedNodeRef.current;
       const spotlightActive = Boolean(activeSelectedNode || activeHoverId);
       const activeSpotlightId = activeSelectedNode?.id || activeHoverId;
       const activeSpotlightNode = activeSpotlightId
@@ -2443,8 +2533,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         }
       }
 
-      // 7. Render Sweeping Organic Cyan-to-Violet Cubic-Bezier Filaments
-      const activeFocusBranchSet = focusBranchIdSetRef.current;
+      // 7. Render Sweeping Organic Mineral Cubic-Bezier Filaments
       activeNodes.forEach((node) => {
         if (!node.parent) return;
         const p = node.parent;
@@ -2477,8 +2566,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           isHighlighted,
           isFocused: Boolean(activeFocusBranchSet && inFocusedBranch),
           isDimmed,
-          startColor: '#00f0ff',
-          endColor: '#8b5cf6',
+          startColor: '#9aa6b8',
+          endColor: '#708096',
           scale: safeScale,
         });
       });
@@ -2499,7 +2588,6 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       }> = [];
 
       // 7B. Render Optional Ghost Structural Holes (Faint Dashed Amber Arcs — Open Questions, Not Claims)
-      const activeGhostGaps = ghostGapsRef.current;
       if (activeGhostGaps.length > 0) {
         const livePosMap = new Map(activeNodes.map((n) => [n.id, n]));
         ctx.save();
@@ -2553,17 +2641,17 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         );
 
         const edgeAlpha = isEdgeSelected
-          ? 1.0
+          ? 0.95
           : spotlightActive
           ? isHighlighted
-            ? 0.96
-            : 0.1
+            ? 0.78
+            : 0.07
           : isLayerB
-          ? 0.24
-          : 0.44;
+          ? 0.22
+          : 0.36;
         ctx.globalAlpha = edgeAlpha;
 
-        // Quadratic Bézier curve with wider orthogonal arc for Layer B so it never overlaps Layer A
+        // Quadratic Bézier curve with wider orthogonal arc for co-occurrence links
         const midX = (edge.sourceX + edge.targetX) / 2;
         const midY = (edge.sourceY + edge.targetY) / 2;
         const dist = Math.hypot(edge.targetX - edge.sourceX, edge.targetY - edge.sourceY) || 1;
@@ -2574,29 +2662,36 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         const ctrlY = midY + ny;
 
         const baseWidth = edge.isMetaEdge
-          ? Math.min(6, 1.4 + Math.log2(edge.bundleCount + 1))
+          ? Math.min(5, 1.3 + Math.log2(edge.bundleCount + 1))
           : isLayerB
-          ? 1.15
-          : 1.45;
-        const strokeW = (isEdgeSelected ? baseWidth * 2.4 : isHighlighted ? baseWidth * 1.6 : baseWidth) / safeScale;
+          ? 1.1
+          : 1.35;
+        const strokeW = (isEdgeSelected ? baseWidth * 2.2 : isHighlighted ? baseWidth * 1.55 : baseWidth) / safeScale;
 
         const status = kgEdgeMeta?.status;
 
         if (isLayerB) {
-          // Layer B Co-occurrence: translucent curved violet arc (never mistaken for Layer A assertion)
+          // Co-occurrence link: curved slate arc (distinct from textual claims)
           ctx.setLineDash([]);
-          ctx.strokeStyle = isEdgeSelected ? '#e879f9' : 'rgba(192, 132, 252, 0.55)';
+          ctx.strokeStyle = isEdgeSelected ? '#cbd5e1' : 'rgba(148, 163, 184, 0.55)';
           ctx.lineWidth = strokeW;
           ctx.beginPath();
           ctx.moveTo(edge.sourceX, edge.sourceY);
           ctx.quadraticCurveTo(ctrlX, ctrlY, edge.targetX, edge.targetY);
           ctx.stroke();
         } else if (status === 'disputed' || edge.relationType === 'CONTRADICTS' || edge.relationType === 'contradicts') {
-          // Disputed / Contradicts: double parallel stroke (non-hue-only visual distinction)
+          // Contested Tension / Contradicts: double parallel stroke in burnished ochre / terracotta
           const pxOff = (-(edge.targetY - edge.sourceY) / dist) * (2.2 / safeScale);
           const pyOff = ((edge.targetX - edge.sourceX) / dist) * (2.2 / safeScale);
           ctx.setLineDash([]);
-          ctx.strokeStyle = isHighlighted ? 'rgba(244, 63, 94, 0.98)' : 'rgba(244, 63, 94, 0.72)';
+          ctx.strokeStyle =
+            edge.relationType === 'CONTRADICTS' || edge.relationType === 'contradicts'
+              ? isHighlighted
+                ? '#b85c5c'
+                : 'rgba(184, 92, 92, 0.72)'
+              : isHighlighted
+              ? '#c89b54'
+              : 'rgba(200, 155, 84, 0.72)';
           ctx.lineWidth = Math.max(0.8, strokeW * 0.75);
           ctx.beginPath();
           ctx.moveTo(edge.sourceX + pxOff, edge.sourceY + pyOff);
@@ -2607,36 +2702,36 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           ctx.quadraticCurveTo(ctrlX - pxOff, ctrlY - pyOff, edge.targetX - pxOff, edge.targetY - pyOff);
           ctx.stroke();
         } else if (status === 'editorial') {
-          // Editorial comparative edge: dotted stroke + warm amber Okabe-Ito hue
+          // Editorial note link: dotted stroke in muted ochre
           const dot = Math.max(1.5, 2.2 / safeScale);
           ctx.setLineDash([dot, dot * 2.2]);
-          ctx.strokeStyle = isHighlighted ? 'rgba(230, 159, 0, 0.98)' : 'rgba(230, 159, 0, 0.68)';
+          ctx.strokeStyle = isHighlighted ? '#c89b54' : 'rgba(200, 155, 84, 0.65)';
           ctx.lineWidth = strokeW;
           ctx.beginPath();
           ctx.moveTo(edge.sourceX, edge.sourceY);
           ctx.quadraticCurveTo(ctrlX, ctrlY, edge.targetX, edge.targetY);
           ctx.stroke();
         } else if (status === 'inferential') {
-          // Inferential edge: medium dashed stroke + sky blue hue
+          // Philosophical inference: dashed stroke in weathered steel blue
           const dash = Math.max(3, 7 / safeScale);
           ctx.setLineDash([dash, dash * 0.6]);
-          ctx.strokeStyle = isHighlighted ? 'rgba(86, 180, 233, 0.98)' : 'rgba(86, 180, 233, 0.65)';
+          ctx.strokeStyle = isHighlighted ? '#cbd5e1' : 'rgba(126, 151, 176, 0.68)';
           ctx.lineWidth = strokeW;
           ctx.beginPath();
           ctx.moveTo(edge.sourceX, edge.sourceY);
           ctx.quadraticCurveTo(ctrlX, ctrlY, edge.targetX, edge.targetY);
           ctx.stroke();
         } else {
-          // Textual (span-verified) edge: solid stroke + emerald/teal
+          // Textual link: calm mineral slate/sage solid stroke
           ctx.setLineDash([]);
           ctx.strokeStyle =
             edge.edgeCategory === 'philosophical' || status === 'textual'
               ? isHighlighted
-                ? 'rgba(0, 158, 115, 0.98)'
-                : 'rgba(0, 158, 115, 0.52)'
+                ? MINERAL_CANVAS_PALETTE.edgeHover
+                : 'rgba(109, 155, 133, 0.56)'
               : isHighlighted
-              ? 'rgba(0, 240, 255, 0.9)'
-              : 'rgba(56, 189, 248, 0.4)';
+              ? MINERAL_CANVAS_PALETTE.edgeHover
+              : MINERAL_CANVAS_PALETTE.edgeResting;
           ctx.lineWidth = strokeW;
           ctx.beginPath();
           ctx.moveTo(edge.sourceX, edge.sourceY);
@@ -2651,10 +2746,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
         if (shouldShowEdgeLabel && lodTier >= 1) {
           const badgeText = isLayerB
-            ? 'Co-occurrence'
+            ? 'Co-Occurs With'
             : edge.isMetaEdge && lodTier < 3
             ? `${edge.bundleCount} links`
-            : edge.relationType || `${edge.bundleCount} links`;
+            : edge.relationType
+            ? formatRelationLabel(edge.relationType)
+            : `${edge.bundleCount} links`;
 
           const screenCtrlX = safeX + ctrlX * safeScale;
           const screenCtrlY = safeY + ctrlY * safeScale;
@@ -2794,12 +2891,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         ctx.save();
         ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
-        ctx.fillStyle = badge.isHighlighted ? 'rgba(15, 23, 42, 0.95)' : 'rgba(2, 6, 23, 0.85)';
+        ctx.fillStyle = badge.isHighlighted ? 'rgba(24, 28, 36, 0.94)' : 'rgba(18, 21, 26, 0.88)';
         ctx.strokeStyle = badge.isHighlighted
-          ? 'rgba(56, 189, 248, 0.85)'
-          : badge.relationType === 'contradicts'
-          ? 'rgba(244, 63, 94, 0.6)'
-          : 'rgba(148, 163, 184, 0.35)';
+          ? 'rgba(203, 213, 225, 0.55)'
+          : badge.relationType === 'contradicts' || badge.relationType === 'CONTRADICTS'
+          ? 'rgba(184, 92, 92, 0.55)'
+          : 'rgba(180, 192, 208, 0.24)';
         ctx.lineWidth = 1 / safeScale;
 
         ctx.beginPath();
@@ -2815,9 +2912,9 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         ctx.stroke();
 
         ctx.fillStyle = badge.isHighlighted
-          ? '#38bdf8'
-          : badge.relationType === 'contradicts'
-          ? '#fda4af'
+          ? '#e6ecf5'
+          : badge.relationType === 'contradicts' || badge.relationType === 'CONTRADICTS'
+          ? '#e8b4b4'
           : '#cbd5e1';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -2825,14 +2922,14 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         ctx.restore();
       });
 
-      // 10. Render Luminous Glowing Orbs via Memoized Offscreen Sprite Cache (60 FPS @ 1,500–2,500+ nodes)
+      // 10. Render Mineral Orbs via Memoized Offscreen Sprite Cache
       const orbCache = orbCacheRef.current;
       activeNodes.forEach((node) => {
         if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
         const sx = safeX + node.x * safeScale;
         const sy = safeY + node.y * safeScale;
         const radius = Math.max(3, node.radius || 10);
-        const haloMargin = radius * 4.8 * safeScale + 32;
+        const haloMargin = radius * 4.2 * safeScale + 32;
         if (sx + haloMargin < 0 || sx - haloMargin > width || sy + haloMargin < 0 || sy - haloMargin > height) {
           return;
         }
@@ -2858,10 +2955,13 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         else if (isMatch) orbState = 'match';
         else if (node.isFolded) orbState = 'collapsed';
 
-        const coreColor = node.color || (isHub ? '#00f0ff' : '#a78bfa');
-        const haloColor = isHub ? '#00f0ff' : (node.level !== undefined && node.level >= 2 ? '#8b5cf6' : '#00f0ff');
+        const coreColor =
+          isSelected || isHovered
+            ? MINERAL_CANVAS_PALETTE.leafHover
+            : node.color || (isHub ? MINERAL_CANVAS_PALETTE.thinker : MINERAL_CANVAS_PALETTE.leafResting);
+        const haloColor = isHub ? '#cbd5e1' : '#708096';
 
-        ctx.globalAlpha = isSpotlightNode ? 1.0 : 0.16;
+        ctx.globalAlpha = isSpotlightNode ? (isHub || isSelected || isHovered || isMatch ? 1.0 : 0.82) : 0.16;
 
         orbCache.drawOrb(ctx, node.x, node.y, {
           radius,
@@ -2872,7 +2972,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           reducedMotion: isReducedMotion,
         });
 
-        // Collapsed Descendant Count Badge (e.g., "(14)")
+        // Collapsed Descendant Count Badge
         const collapsedHidden = node.isFolded ? (node.hiddenCount || node.childCount || 0) : 0;
         if (collapsedHidden > 0) {
           ctx.save();
@@ -2882,8 +2982,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           const bx = node.x;
           const by = node.y + radius + 11;
 
-          ctx.fillStyle = 'rgba(10, 16, 25, 0.92)';
-          ctx.strokeStyle = 'rgba(0, 240, 255, 0.72)';
+          ctx.fillStyle = MINERAL_CANVAS_PALETTE.labelPillBg;
+          ctx.strokeStyle = MINERAL_CANVAS_PALETTE.labelPillBorder;
           ctx.lineWidth = 1 / safeScale;
 
           ctx.beginPath();
@@ -2891,42 +2991,65 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = '#67e8f9';
+          ctx.fillStyle = '#e6ecf5';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(badgeText, bx, by);
           ctx.restore();
         }
 
-        // Collision-Culled Node Typography (with inline "(N)" count when collapsed)
+        // Collision-Culled Node Typography with Translucent Dark Pill Backdrop
         if (node.canRenderLabel && node.canvasLabel) {
           const displayText =
             collapsedHidden > 0 ? `${node.canvasLabel} (${collapsedHidden})` : node.canvasLabel;
           const fontSize = Math.max(10, node.level !== undefined && node.level <= 1 ? 13 : 11);
           ctx.font = `${node.level !== undefined && node.level <= 1 ? '600' : '400'} ${fontSize}px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+
+          const labelX = node.x + radius + 9;
+          const labelY = node.y;
+
+          // Subtle translucent pill backdrop so text never bleeds into crossing edges
+          if (isSelected || isHovered || isHub || isMatch) {
+            const textW = ctx.measureText(displayText).width;
+            const padX = 5;
+            const padY = 3;
+            const pillH = fontSize + padY * 2;
+            ctx.save();
+            ctx.fillStyle = MINERAL_CANVAS_PALETTE.labelPillBg;
+            ctx.strokeStyle =
+              isSelected || isHovered
+                ? 'rgba(203, 213, 225, 0.36)'
+                : MINERAL_CANVAS_PALETTE.labelPillBorder;
+            ctx.lineWidth = 0.85 / safeScale;
+            ctx.beginPath();
+            drawRoundRect(ctx, labelX - padX, labelY - pillH / 2, textW + padX * 2, pillH, 4);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(12, 15, 20, 0.88)';
+          ctx.fillText(displayText, labelX, labelY + 1);
           ctx.fillStyle = isSelected
             ? '#ffffff'
             : isHovered
-            ? '#67e8f9'
+            ? '#e6ecf5'
             : isMatch
-            ? '#38f8ff'
-            : '#e2f1ff';
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.shadowColor = 'rgba(2, 6, 15, 0.96)';
-          ctx.shadowBlur = 7;
-          ctx.fillText(displayText, node.x + radius + 9, node.y);
-          ctx.shadowBlur = 0;
+            ? '#e6c88f'
+            : '#d6e0ec';
+          ctx.fillText(displayText, labelX, labelY);
 
           if (lodTier >= 3 && node.confidenceStatus) {
-            ctx.font = '8px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.font = '8.5px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
             ctx.fillStyle =
               node.confidenceStatus === 'source-explicit'
-                ? '#34d399'
+                ? '#6d9b85'
                 : node.confidenceStatus === 'strongly-supported-inference'
-                ? '#38bdf8'
-                : '#fbbf24';
-            ctx.fillText(node.confidenceStatus, node.x + radius + 9, node.y + 13);
+                ? '#7e97b0'
+                : '#c89b54';
+            ctx.fillText(formatAuthorityLayer(node.confidenceStatus), labelX, labelY + 13);
           }
         }
       });
@@ -2951,7 +3074,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full min-h-screen overflow-hidden select-none font-sans bg-black ${
+      className={`relative w-full h-full min-h-screen overflow-hidden select-none font-sans bg-[#12151a] ${
         isFullscreen ? 'fixed inset-0 z-50' : 'w-full h-full'
       }`}
       style={{
@@ -2965,12 +3088,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       {isMobile && sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm transition-opacity"
+          className="fixed inset-0 z-30 bg-[#12151a]/80 backdrop-blur-sm transition-opacity"
           aria-hidden="true"
         />
       )}
 
-      {/* 1. Collapsible Glassmorphic Left Sidebar */}
+      {/* 1. Collapsible Smoky Gunmetal Left Sidebar */}
       <aside
         className={`
           ${
@@ -2982,48 +3105,48 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                   sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
                 }`
           }
-          flex flex-col bg-[#0B0E14]/90 backdrop-blur-md border-r border-white/10 text-slate-100
+          flex flex-col bg-[#181c24]/92 backdrop-blur-md border-r border-[#b4c0d0]/16 text-[#e6ecf5]
         `}
         style={!isMobile ? { width: 'var(--sidebar-width, 320px)' } : undefined}
       >
         <div className="w-[320px] min-w-[320px] h-full flex flex-col overflow-hidden">
-          {/* Sidebar Header & Brand Telemetry */}
-          <div className="p-4 border-b border-white/10 bg-[#121824]/90 flex flex-col gap-1.5 flex-shrink-0">
+          {/* Sidebar Header */}
+          <div className="p-4 border-b border-[#b4c0d0]/14 bg-[#1b2029]/95 flex flex-col gap-1.5 flex-shrink-0">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-cyan-950/80 border border-cyan-500/50 flex items-center justify-center shadow-[0_0_12px_rgba(0,240,255,0.3)]">
-                  <Sparkles className="w-4 h-4 text-cyan-400 animate-pulse" />
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-lg bg-[#242b37] border border-[#c89b54]/40 flex items-center justify-center">
+                  <Sparkles className="w-4 h-4 text-[#c89b54]" />
                 </div>
                 <div>
-                  <h1 className="text-sm font-bold tracking-wide text-white drop-shadow-[0_0_8px_rgba(0,240,255,0.5)]">
+                  <h1 className="text-sm font-serif font-semibold tracking-wide text-[#e6ecf5]">
                     JOURNAL314 Ω
                   </h1>
-                  <p className="text-[10px] text-cyan-400/80 font-mono tracking-wider">
+                  <p className="text-[10.5px] text-[#9aa6b8] tracking-wide">
                     Nihiltheistic Hypermap
                   </p>
                 </div>
               </div>
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-medium bg-cyan-950/60 border border-cyan-800/60 text-cyan-300">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#242b37] border border-[#b4c0d0]/18 text-[#9aa6b8]">
                 v2.6 Ω
               </span>
             </div>
           </div>
 
-          {/* Sticky Search & Filtering Section */}
-          <div className="p-3 border-b border-white/10 bg-[#0B0E14]/80 backdrop-blur-sm flex-shrink-0">
+          {/* Sticky Search */}
+          <div className="p-3 border-b border-[#b4c0d0]/14 bg-[#181c24]/90 backdrop-blur-sm flex-shrink-0">
             <div className="relative w-full">
-              <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-3 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-[#9aa6b8] absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search concepts, authors..."
-                className="w-full rounded-xl pl-8 pr-7 py-1.5 text-xs text-white placeholder-slate-500 border border-white/10 transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-cyan-400 bg-[#121824]/90 hover:border-white/20"
+                placeholder="Search concepts, thinkers, or passages..."
+                className="w-full rounded-xl pl-8 pr-7 py-1.5 text-xs text-[#e6ecf5] placeholder-[#6b778a] border border-[#b4c0d0]/18 transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-[#cbd5e1]/60 bg-[#12151a] hover:border-[#b4c0d0]/30"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-white"
+                  className="absolute right-2.5 top-2.5 text-[#9aa6b8] hover:text-[#e6ecf5]"
                   title="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -3031,11 +3154,11 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
               )}
             </div>
             {searchQuery && (
-              <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono px-1">
-                <span className="text-rose-400">{searchMatchCount} matching entities</span>
+              <div className="mt-1.5 flex items-center justify-between text-[11px] px-1">
+                <span className="text-[#c89b54]">{searchMatchCount} matching notes</span>
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="text-slate-400 hover:text-slate-200 underline"
+                  className="text-[#9aa6b8] hover:text-[#e6ecf5] underline cursor-pointer"
                 >
                   Reset
                 </button>
@@ -3045,26 +3168,26 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
           {/* Scrollable Workspace Controls */}
           <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-5 custom-scrollbar">
-            {/* Section 1: Navigation & Telemetry */}
+            {/* Section 1: Graph View */}
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider uppercase text-slate-400">
-                <span className="flex items-center gap-1.5">
-                  <Activity className="w-3.5 h-3.5 text-cyan-400" />
-                  Telemetry & LoD
+              <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider uppercase text-[#9aa6b8]">
+                <span className="flex items-center gap-1.5" title={SCHOLARLY_TOOLTIPS.graphView}>
+                  <Activity className="w-3.5 h-3.5 text-[#cbd5e1]" />
+                  Graph View
                 </span>
                 <span
-                  className="px-1.5 py-0.5 rounded text-[9px] font-mono font-medium bg-[#121824] border border-white/10 text-cyan-300"
-                  title={LOD_TIER_LABELS[currentLoDTier].description}
+                  className="px-1.5 py-0.5 rounded text-[10px] font-medium normal-case tracking-normal bg-[#242b37] border border-[#b4c0d0]/18 text-[#e6ecf5]"
+                  title={formatScaleTier(currentLoDTier).description}
                 >
-                  {LOD_TIER_LABELS[currentLoDTier].name}
+                  {formatScaleTier(currentLoDTier).name}
                 </span>
               </div>
 
-              {/* Corpus Mode Switch: Live SQLite Corpus · Live Markdown · Demo (50) */}
+              {/* Corpus Mode Switch: Library · Markdown · Sample (50) */}
               <div
                 role="tablist"
-                aria-label="Corpus source mode"
-                className="grid grid-cols-3 gap-1 bg-[#0d1522]/90 p-1 rounded-xl border border-cyan-500/20 text-[11px] font-mono"
+                aria-label="Workspace data source"
+                className="grid grid-cols-3 gap-1 bg-[#12151a] p-1 rounded-xl border border-[#b4c0d0]/16 text-[11px]"
               >
                 <button
                   type="button"
@@ -3075,13 +3198,14 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                     setFocusBranchNodeId(null);
                     if (clusterDimension === 'originType') setClusterDimension('part');
                   }}
+                  title={SCHOLARLY_TOOLTIPS.libraryMode}
                   className={`py-1.5 px-1.5 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
                     corpusSourceMode === 'sqlite'
-                      ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-400/60 font-semibold'
-                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/35 font-semibold'
+                      : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                   }`}
                 >
-                  SQLite
+                  Library
                 </button>
                 <button
                   type="button"
@@ -3094,10 +3218,11 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                     setFocusBranchNodeId(null);
                     setClusterDimension('thematicGroup');
                   }}
+                  title={SCHOLARLY_TOOLTIPS.markdownMode}
                   className={`py-1.5 px-1.5 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
                     corpusSourceMode === 'markdown'
-                      ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-400/60 font-semibold'
-                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/35 font-semibold'
+                      : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                   }`}
                 >
                   Markdown
@@ -3112,49 +3237,49 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                     setFocusBranchNodeId(null);
                     setClusterDimension('originType');
                   }}
+                  title={SCHOLARLY_TOOLTIPS.sampleMode}
                   className={`py-1.5 px-1.5 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
                     corpusSourceMode === 'demo'
-                      ? 'bg-slate-800/90 text-cyan-200 border border-cyan-500/45 font-semibold'
-                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/35 font-semibold'
+                      : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                   }`}
                 >
-                  Demo (50)
+                  Sample (50)
                 </button>
               </div>
 
-              {/* Node Counters Card (Tabular Live Denominators) */}
-              <div className="bg-[#0d1522]/85 rounded-xl p-2.5 border border-cyan-500/20 space-y-1.5 font-mono tabular-nums text-xs">
+              {/* Clean Live Summary Card */}
+              <div className="bg-[#1b2029]/90 rounded-xl p-2.5 border border-[#b4c0d0]/16 space-y-1.5 tabular-nums text-[11.5px]">
                 {corpusSourceMode === 'sqlite' ? (
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">Visible on Canvas:</span>
-                      <span className="text-cyan-300 font-semibold">
+                      <span className="text-[#9aa6b8]">Showing</span>
+                      <span className="text-[#e6ecf5] font-semibold">
                         {kgLoading && !kgPayload
-                          ? 'Loading…'
-                          : `${layoutTree.length.toLocaleString()} / ${(kgPayload?.counts.total_nodes_in_store ?? layoutTree.length).toLocaleString()}`}
+                          ? 'Loading library…'
+                          : `${layoutTree.length.toLocaleString()} of ${(kgPayload?.counts.total_nodes_in_store ?? layoutTree.length).toLocaleString()} notes`}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">Layer A / Quotes:</span>
-                      <span className="text-slate-200">
-                        {(kgPayload?.counts.returned_layer_a_edges ?? 0).toLocaleString()} ·{' '}
-                        {(kgPayload?.counts.verified_quotes ?? 0).toLocaleString()} qte
+                      <span className="text-[#9aa6b8]">Claims & Quotes</span>
+                      <span className="text-[#cbd5e1]">
+                        {(kgPayload?.counts.returned_layer_a_edges ?? 0).toLocaleString()} claims ·{' '}
+                        {(kgPayload?.counts.verified_quotes ?? 0).toLocaleString()} quotes
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-700/50 text-emerald-300">
-                      <span>53 Voices · Merged:</span>
+                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-[#b4c0d0]/12 text-[#6d9b85]">
+                      <span>{kgPayload?.counts.voices_count ?? 0} thinkers</span>
                       <span>
-                        {kgPayload?.counts.voices_count ?? 0} ·{' '}
-                        {(kgPayload?.counts.duplicate_occurrences_merged ?? 0).toLocaleString()} dup
+                        {(kgPayload?.counts.duplicate_occurrences_merged ?? 0).toLocaleString()} duplicates merged
                       </span>
                     </div>
                     {kgError && (
-                      <div className="text-[11px] text-rose-400 pt-1.5 border-t border-slate-700/50 flex items-center justify-between gap-2">
+                      <div className="text-[11px] text-[#e8b4b4] pt-1.5 border-t border-[#b4c0d0]/12 flex items-center justify-between gap-2">
                         <span className="truncate" title={kgError}>{kgError}</span>
                         <button
                           type="button"
                           onClick={() => setKgReloadTick((t) => t + 1)}
-                          className="px-2 py-0.5 rounded bg-rose-950/80 border border-rose-500/50 text-rose-200 hover:bg-rose-900 cursor-pointer shrink-0"
+                          className="px-2 py-0.5 rounded bg-[#242b37] border border-[#b85c5c]/50 text-[#e6ecf5] hover:bg-[#2c3442] cursor-pointer shrink-0"
                         >
                           Retry
                         </button>
@@ -3164,50 +3289,50 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                 ) : corpusSourceMode === 'markdown' ? (
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">Live Tree Visible:</span>
-                      <span className="text-cyan-300 font-semibold">
-                        {layoutTree.length} / {liveTreeDoc.totalNodes}
+                      <span className="text-[#9aa6b8]">Showing</span>
+                      <span className="text-[#e6ecf5] font-semibold">
+                        {layoutTree.length.toLocaleString()} of {liveTreeDoc.totalNodes.toLocaleString()} notes
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">Max Depth / Orphans:</span>
-                      <span className="text-slate-200">
-                        D{liveTreeDoc.maxDepth} · {liveTreeDoc.orphans.length} isolated
+                      <span className="text-[#9aa6b8]">Structure</span>
+                      <span className="text-[#cbd5e1]">
+                        {liveTreeDoc.maxDepth} levels deep · {liveTreeDoc.orphans.length} unlinked notes
                       </span>
                     </div>
                   </>
                 ) : (
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">Visible on Canvas:</span>
-                      <span className="text-cyan-300 font-semibold">{layoutTree.length} nodes</span>
+                      <span className="text-[#9aa6b8]">Showing</span>
+                      <span className="text-[#e6ecf5] font-semibold">{layoutTree.length} notes</span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">Demo Fixture:</span>
-                      <span className="text-sky-300">
+                      <span className="text-[#9aa6b8]">Sample Workspace</span>
+                      <span className="text-[#cbd5e1]">
                         {ingestedGraph.nodes.length > 0
-                          ? `${50 + ingestedGraph.nodes.length} nodes`
-                          : '50 baseline (Demo)'}
+                          ? `${50 + ingestedGraph.nodes.length} notes`
+                          : '50 sample notes'}
                       </span>
                     </div>
                   </>
                 )}
               </div>
 
-              {/* Layer & Structural Reading Toggles (SQLite Mode) */}
+              {/* Layer & Structural Reading Toggles (Library Mode) */}
               {corpusSourceMode === 'sqlite' && (
                 <div className="space-y-1.5">
-                  <div className="grid grid-cols-2 gap-1 text-[10px] font-mono">
+                  <div className="grid grid-cols-2 gap-1 text-[10.5px]">
                     <button
                       type="button"
                       aria-pressed={includeWikiVault}
                       onClick={() => setIncludeWikiVault((v) => !v)}
                       className={`py-1.5 px-2 rounded-lg border transition cursor-pointer text-left truncate ${
                         includeWikiVault
-                          ? 'bg-cyan-950/70 border-cyan-600/60 text-cyan-200 font-semibold'
-                          : 'bg-[#121824]/80 border-white/10 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#2c3442] border-[#cbd5e1]/40 text-[#e6ecf5] font-medium'
+                          : 'bg-[#1b2029] border-[#b4c0d0]/14 text-[#9aa6b8] hover:text-[#e6ecf5]'
                       }`}
-                      title="Toggle Wiki Vault Export layer (lines 8710–23566)"
+                      title={SCHOLARLY_TOOLTIPS.wikiVault}
                     >
                       Wiki Vault: {includeWikiVault ? 'On' : 'Off'}
                     </button>
@@ -3217,12 +3342,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                       onClick={() => setIncludeLayerB((v) => !v)}
                       className={`py-1.5 px-2 rounded-lg border transition cursor-pointer text-left truncate ${
                         includeLayerB
-                          ? 'bg-cyan-950/70 border-cyan-400/60 text-cyan-200 font-semibold'
-                          : 'bg-[#0d1522]/80 border-slate-700/60 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#2c3442] border-[#cbd5e1]/40 text-[#e6ecf5] font-medium'
+                          : 'bg-[#1b2029] border-[#b4c0d0]/14 text-[#9aa6b8] hover:text-[#e6ecf5]'
                       }`}
-                      title="Toggle Layer B moving-window co-occurrence (not assertion)"
+                      title={SCHOLARLY_TOOLTIPS.exploratoryLinks}
                     >
-                      Layer B: {includeLayerB ? 'On' : 'Off'}
+                      Exploratory Links: {includeLayerB ? 'On' : 'Off'}
                     </button>
                     <button
                       type="button"
@@ -3230,12 +3355,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                       onClick={() => setShowGhostGaps((v) => !v)}
                       className={`py-1.5 px-2 rounded-lg border transition cursor-pointer text-left truncate ${
                         showGhostGaps
-                          ? 'bg-amber-950/70 border-amber-500/60 text-amber-200 font-semibold'
-                          : 'bg-[#121824]/80 border-white/10 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#2c3442] border-[#c89b54]/50 text-[#e6c88f] font-medium'
+                          : 'bg-[#1b2029] border-[#b4c0d0]/14 text-[#9aa6b8] hover:text-[#e6ecf5]'
                       }`}
-                      title="Show dashed ghost arcs for candidate Structural Holes (questions, not claims)"
+                      title={SCHOLARLY_TOOLTIPS.structuralGaps}
                     >
-                      Ghost Gaps: {showGhostGaps ? 'On' : 'Off'}
+                      Structural Gaps: {showGhostGaps ? 'On' : 'Off'}
                     </button>
                     <button
                       type="button"
@@ -3243,26 +3368,27 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                       onClick={() => setShowIsolatedNodes((v) => !v)}
                       className={`py-1.5 px-2 rounded-lg border transition cursor-pointer text-left truncate ${
                         !showIsolatedNodes
-                          ? 'bg-slate-800 border-slate-500 text-white font-semibold'
-                          : 'bg-[#121824]/80 border-white/10 text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#2c3442] border-[#cbd5e1]/40 text-[#e6ecf5] font-medium'
+                          : 'bg-[#1b2029] border-[#b4c0d0]/14 text-[#9aa6b8] hover:text-[#e6ecf5]'
                       }`}
-                      title="Show or hide isolated degree-0 nodes"
+                      title={SCHOLARLY_TOOLTIPS.unlinkedNotes}
                     >
-                      Isolated: {showIsolatedNodes ? 'Show' : 'Hide'}
+                      Unlinked Notes: {showIsolatedNodes ? 'Show' : 'Hide'}
                     </button>
                   </div>
 
-                  {/* Quick Open Evidence / Insights / Audit Panel */}
-                  <div className="grid grid-cols-3 gap-1 text-[10px] font-mono">
+                  {/* Quick Open Sources / Synthesis / Warrants Panel */}
+                  <div className="grid grid-cols-3 gap-1 text-[10.5px]">
                     <button
                       type="button"
                       onClick={() => {
                         setEvidencePanelTab('inspect');
                         setEvidencePanelOpen(true);
                       }}
-                      className="py-1.5 px-1.5 rounded-lg border border-white/10 bg-[#121824]/90 hover:border-cyan-500/50 text-slate-200 transition cursor-pointer whitespace-nowrap"
+                      title={SCHOLARLY_TOOLTIPS.tabSources}
+                      className="py-1.5 px-1.5 rounded-lg border border-[#b4c0d0]/16 bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] transition cursor-pointer whitespace-nowrap"
                     >
-                      Evidence
+                      Sources
                     </button>
                     <button
                       type="button"
@@ -3270,9 +3396,10 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                         setEvidencePanelTab('insights');
                         setEvidencePanelOpen(true);
                       }}
-                      className="py-1.5 px-1.5 rounded-lg border border-white/10 bg-[#121824]/90 hover:border-cyan-500/50 text-cyan-200 transition cursor-pointer whitespace-nowrap"
+                      title={SCHOLARLY_TOOLTIPS.tabSynthesis}
+                      className="py-1.5 px-1.5 rounded-lg border border-[#b4c0d0]/16 bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] transition cursor-pointer whitespace-nowrap"
                     >
-                      Insights
+                      Synthesis
                     </button>
                     <button
                       type="button"
@@ -3280,81 +3407,81 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                         setEvidencePanelTab('audit');
                         setEvidencePanelOpen(true);
                       }}
-                      className="py-1.5 px-1.5 rounded-lg border border-white/10 bg-[#121824]/90 hover:border-emerald-500/50 text-emerald-200 transition cursor-pointer whitespace-nowrap"
+                      title={SCHOLARLY_TOOLTIPS.tabWarrants}
+                      className="py-1.5 px-1.5 rounded-lg border border-[#b4c0d0]/16 bg-[#242b37] hover:bg-[#2c3442] text-[#6d9b85] transition cursor-pointer whitespace-nowrap"
                     >
-                      Audit
+                      Warrants
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* Density Mode Segmented Selector */}
+              {/* Detail Level Segmented Selector */}
               <div className="space-y-1">
-                <label className="text-[10px] font-mono uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                  <Sliders className="w-3 h-3 text-cyan-400" /> Density Mode
+                <label className="text-[10.5px] font-semibold uppercase tracking-wider text-[#9aa6b8] flex items-center gap-1">
+                  <Sliders className="w-3 h-3 text-[#cbd5e1]" /> Detail Level
                 </label>
-                <div className="grid grid-cols-3 gap-1 bg-[#121824]/90 p-1 rounded-xl border border-white/10 text-[11px] font-mono">
+                <div className="grid grid-cols-3 gap-1 bg-[#12151a] p-1 rounded-xl border border-[#b4c0d0]/16 text-[11px]">
                   <button
                     type="button"
                     onClick={() => setDensityMode('smart')}
-                    className={`py-1.5 px-1 rounded transition text-center ${
+                    className={`py-1.5 px-1 rounded-lg transition text-center cursor-pointer ${
                       densityMode === 'smart'
-                        ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/60 font-semibold shadow-sm'
-                        : 'text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/35 font-medium'
+                        : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                     }`}
-                    title="Auto Progressive Disclosure with Semantic Zoom"
+                    title={SCHOLARLY_TOOLTIPS.detailKeyHubs}
                   >
-                    Smart LoD
+                    Key Hubs
                   </button>
                   <button
                     type="button"
                     onClick={() => setDensityMode('architecture')}
-                    className={`py-1.5 px-1 rounded transition text-center ${
+                    className={`py-1.5 px-1 rounded-lg transition text-center cursor-pointer ${
                       densityMode === 'architecture'
-                        ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-400/55 font-semibold shadow-sm'
-                        : 'text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/35 font-medium'
+                        : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                     }`}
-                    title="Baseline + Document Hubs + Sections + Concepts"
+                    title={SCHOLARLY_TOOLTIPS.detailStructure}
                   >
-                    Arch
+                    Structure
                   </button>
                   <button
                     type="button"
                     onClick={() => setDensityMode('full')}
-                    className={`py-1.5 px-1 rounded transition text-center ${
+                    className={`py-1.5 px-1 rounded-lg transition text-center cursor-pointer ${
                       densityMode === 'full'
-                        ? 'bg-indigo-950 text-indigo-300 border border-indigo-700/60 font-semibold shadow-sm'
-                        : 'text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/35 font-medium'
+                        : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                     }`}
-                    title="Phyllotaxis Spiral Packing (Full Horizon)"
+                    title={SCHOLARLY_TOOLTIPS.detailAllNotes}
                   >
-                    Full
+                    All Notes
                   </button>
                 </div>
               </div>
 
-              {/* Unified Collapsible Layout & Clustering Configuration Panel */}
+              {/* Graph Arrangement Panel */}
               <div
-                className="space-y-2.5 pt-2.5 border-t border-white/10"
+                className="space-y-2.5 pt-2.5 border-t border-[#b4c0d0]/14"
                 data-testid="layout-configuration-panel"
               >
-                {/* Collapsible Section Header */}
                 <button
                   type="button"
                   onClick={() => setLayoutPanelExpanded((prev) => !prev)}
                   aria-expanded={layoutPanelExpanded}
-                  className="w-full flex items-center justify-between text-left group cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 rounded"
+                  className="w-full flex items-center justify-between text-left group cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#cbd5e1] rounded"
                 >
-                  <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-300 group-hover:text-white flex items-center gap-1.5 transition">
-                    <Network className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                    <span>Layout Configuration</span>
+                  <span className="text-[11px] font-semibold tracking-wider uppercase text-[#9aa6b8] group-hover:text-[#e6ecf5] flex items-center gap-1.5 transition">
+                    <Network className="w-3.5 h-3.5 text-[#cbd5e1] shrink-0" />
+                    <span>Graph Arrangement</span>
                   </span>
-                  <span className="flex items-center gap-1.5 text-[10px] font-mono text-slate-400 tabular-nums">
+                  <span className="flex items-center gap-1.5 text-[10.5px] text-[#9aa6b8] tabular-nums">
                     {layoutMode === 'clustered' && clusterLegendItems.length > 0 && (
-                      <span className="text-cyan-300">{clusterLegendItems.length} groups</span>
+                      <span className="text-[#e6ecf5]">{clusterLegendItems.length} groups</span>
                     )}
                     <ChevronRight
-                      className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                      className={`w-3.5 h-3.5 text-[#9aa6b8] transition-transform duration-200 ${
                         layoutPanelExpanded ? 'rotate-90' : ''
                       }`}
                     />
@@ -3363,11 +3490,10 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
                 {layoutPanelExpanded && (
                   <div className="space-y-3">
-                    {/* 1. Single-Source-of-Truth Layout Mode Segmented Switch */}
                     <div
                       role="tablist"
-                      aria-label="Graph layout mode"
-                      className="grid grid-cols-2 gap-1 bg-[#121824]/90 p-1 rounded-xl border border-white/10 text-[10px] font-mono"
+                      aria-label="Graph arrangement mode"
+                      className="grid grid-cols-2 gap-1 bg-[#12151a] p-1 rounded-xl border border-[#b4c0d0]/16 text-[10.5px]"
                     >
                       <button
                         type="button"
@@ -3376,12 +3502,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                         onClick={() => setLayoutMode('standard')}
                         className={`py-1.5 px-2 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
                           layoutMode === 'standard'
-                            ? 'bg-slate-800 text-white border border-slate-600/80 font-semibold shadow-sm'
-                            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                            ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/35 font-medium'
+                            : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                         }`}
-                        title="Standard canonical force-directed topology layout"
+                        title={SCHOLARLY_TOOLTIPS.balancedMap}
                       >
-                        Standard Layout
+                        Balanced Map
                       </button>
                       <button
                         type="button"
@@ -3390,25 +3516,24 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                         onClick={() => setLayoutMode('clustered')}
                         className={`py-1.5 px-2 rounded-lg transition text-center whitespace-nowrap cursor-pointer ${
                           layoutMode === 'clustered'
-                            ? 'bg-cyan-950/90 text-cyan-200 border border-cyan-600/70 font-semibold shadow-sm'
-                            : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                            ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/35 font-medium'
+                            : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                         }`}
-                        title="Group nodes by epistemic metadata using smooth force-directed clustering"
+                        title={SCHOLARLY_TOOLTIPS.groupByTheme}
                       >
-                        Metadata Clustering
+                        Group by Theme
                       </button>
                     </div>
 
-                    {/* 2. Grouping Dimension Selector (Visible in Clustered Mode) */}
                     {layoutMode === 'clustered' && (
                       <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                          <span>Grouping Dimension</span>
-                          <span className="text-slate-500">
+                        <div className="flex items-center justify-between text-[10.5px] text-[#9aa6b8]">
+                          <span>Group Notes By</span>
+                          <span className="text-[#e6ecf5]">
                             {ALL_CLUSTER_DIMENSIONS.find((d) => d.id === clusterDimension)?.shortLabel}
                           </span>
                         </div>
-                        <div className="grid grid-cols-3 gap-1 bg-[#121824]/90 p-1 rounded-xl border border-white/10 text-[10px] font-mono">
+                        <div className="grid grid-cols-3 gap-1 bg-[#12151a] p-1 rounded-xl border border-[#b4c0d0]/16 text-[10px]">
                           {(corpusSourceMode === 'sqlite'
                             ? ALL_CLUSTER_DIMENSIONS
                             : ACTIVE_CLUSTER_DIMENSIONS
@@ -3424,8 +3549,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                                 }}
                                 className={`py-1 px-1 rounded-md transition text-center whitespace-nowrap truncate cursor-pointer ${
                                   isActive
-                                    ? 'bg-cyan-950 text-cyan-300 border border-cyan-700/70 font-semibold'
-                                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                                    ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/35 font-medium'
+                                    : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                                 }`}
                                 title={opt.description}
                               >
@@ -3437,15 +3562,13 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                       </div>
                     )}
 
-                    {/* 3. Physics & Display Controls */}
-                    <div className="bg-[#121824]/70 rounded-xl p-2.5 border border-white/10 space-y-2.5">
+                    <div className="bg-[#1b2029]/85 rounded-xl p-2.5 border border-[#b4c0d0]/14 space-y-2.5">
                       {layoutMode === 'clustered' && (
                         <>
-                          {/* Cluster Gravity Slider (15% - 95%, default 55%) */}
                           <div className="space-y-1">
-                            <div className="flex items-center justify-between text-[10px] font-mono">
-                              <span className="text-slate-400">Cluster Gravity</span>
-                              <span className="text-cyan-300 tabular-nums">
+                            <div className="flex items-center justify-between text-[10.5px]">
+                              <span className="text-[#9aa6b8]">Group Pull</span>
+                              <span className="text-[#e6ecf5] font-mono tabular-nums">
                                 {Math.round(clusterGravity * 100)}%
                               </span>
                             </div>
@@ -3456,16 +3579,15 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                               step={5}
                               value={Math.round(clusterGravity * 100)}
                               onChange={(e) => setClusterGravity(Number(e.target.value) / 100)}
-                              aria-label="Cluster gravity strength"
-                              className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                              aria-label="Group pull strength"
+                              className="w-full h-1.5 bg-[#12151a] rounded-lg appearance-none cursor-pointer accent-[#cbd5e1]"
                             />
                           </div>
 
-                          {/* Node Spacing Slider (4px - 24px, default 10px) */}
                           <div className="space-y-1">
-                            <div className="flex items-center justify-between text-[10px] font-mono">
-                              <span className="text-slate-400">Node Spacing</span>
-                              <span className="text-cyan-300 tabular-nums">{nodeSpacing}px</span>
+                            <div className="flex items-center justify-between text-[10.5px]">
+                              <span className="text-[#9aa6b8]">Note Spacing</span>
+                              <span className="text-[#e6ecf5] font-mono tabular-nums">{nodeSpacing}px</span>
                             </div>
                             <input
                               type="range"
@@ -3474,27 +3596,26 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                               step={1}
                               value={nodeSpacing}
                               onChange={(e) => setNodeSpacing(Number(e.target.value))}
-                              aria-label="Cluster node collision spacing"
-                              className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                              aria-label="Note spacing"
+                              className="w-full h-1.5 bg-[#12151a] rounded-lg appearance-none cursor-pointer accent-[#cbd5e1]"
                             />
                           </div>
                         </>
                       )}
 
-                      {/* Motion & Hull Visibility Toggles */}
-                      <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono">
+                      <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
                         <button
                           type="button"
                           onClick={() => setSmoothTransitions((prev) => !prev)}
                           aria-pressed={smoothTransitions}
                           className={`py-1 px-2 rounded-lg border transition cursor-pointer whitespace-nowrap text-center ${
                             smoothTransitions
-                              ? 'bg-cyan-950/60 border-cyan-700/60 text-cyan-300'
-                              : 'bg-slate-900 border-slate-700/70 text-slate-400 hover:text-slate-200'
+                              ? 'bg-[#2c3442] border-[#cbd5e1]/35 text-[#e6ecf5]'
+                              : 'bg-[#242b37] border-[#b4c0d0]/14 text-[#9aa6b8] hover:text-[#e6ecf5]'
                           }`}
-                          title="Animate layout changes smoothly via D3 force transitions (honors prefers-reduced-motion)"
+                          title={SCHOLARLY_TOOLTIPS.smoothMotion}
                         >
-                          Smooth: {smoothTransitions ? 'On' : 'Off'}
+                          Smooth Motion: {smoothTransitions ? 'On' : 'Off'}
                         </button>
 
                         {layoutMode === 'clustered' ? (
@@ -3504,35 +3625,34 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                             aria-pressed={showClusterHulls}
                             className={`py-1 px-2 rounded-lg border transition cursor-pointer whitespace-nowrap text-center ${
                               showClusterHulls
-                                ? 'bg-cyan-950/60 border-cyan-700/60 text-cyan-300'
-                                : 'bg-slate-900 border-slate-700/70 text-slate-400 hover:text-slate-200'
+                                ? 'bg-[#2c3442] border-[#cbd5e1]/35 text-[#e6ecf5]'
+                                : 'bg-[#242b37] border-[#b4c0d0]/14 text-[#9aa6b8] hover:text-[#e6ecf5]'
                             }`}
-                            title="Show or hide translucent convex cluster hulls"
+                            title="Show or hide soft boundary outlines around each theme group."
                           >
-                            Hulls: {showClusterHulls ? 'On' : 'Off'}
+                            Boundaries: {showClusterHulls ? 'On' : 'Off'}
                           </button>
                         ) : (
-                          <div className="py-1 px-2 text-right text-slate-500 whitespace-nowrap truncate">
-                            Canonical Space
+                          <div className="py-1 px-2 text-right text-[#6b778a] whitespace-nowrap truncate">
+                            Core Map
                           </div>
                         )}
                       </div>
 
-                      {/* 4. Clickable Category Legend (Focus & Pan to Centroid) */}
                       {layoutMode === 'clustered' && clusterLegendItems.length > 0 && (
-                        <div className="pt-2 border-t border-white/10 space-y-1.5">
-                          <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                            <span>Detected Categories</span>
+                        <div className="pt-2 border-t border-[#b4c0d0]/12 space-y-1.5">
+                          <div className="flex items-center justify-between text-[10.5px] text-[#9aa6b8]">
+                            <span>Detected Groups</span>
                             {focusedClusterId ? (
                               <button
                                 type="button"
                                 onClick={() => setFocusedClusterId(null)}
-                                className="text-cyan-300 hover:text-cyan-200 underline cursor-pointer whitespace-nowrap"
+                                className="text-[#e6ecf5] underline cursor-pointer whitespace-nowrap"
                               >
                                 Show all
                               </button>
                             ) : (
-                              <span className="text-slate-500">Click to focus</span>
+                              <span className="text-[#6b778a]">Click to focus</span>
                             )}
                           </div>
 
@@ -3555,12 +3675,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                                       handlePanToWorld(target.x, target.y);
                                     }
                                   }}
-                                  className={`w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-left text-[11px] font-mono transition cursor-pointer ${
+                                  className={`w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-left text-[11px] transition cursor-pointer ${
                                     isFocused
-                                      ? 'bg-slate-800/90 border-cyan-500/60 text-white'
-                                      : 'bg-[#0B0E14]/70 border-white/5 hover:border-white/15 text-slate-300 hover:text-white'
+                                      ? 'bg-[#2c3442] border-[#cbd5e1]/45 text-[#e6ecf5]'
+                                      : 'bg-[#12151a]/70 border-[#b4c0d0]/10 hover:border-[#b4c0d0]/25 text-[#cbd5e1] hover:text-[#e6ecf5]'
                                   }`}
-                                  title={`Focus and center on ${cluster.label} (${cluster.count} nodes)`}
+                                  title={`Focus and center on ${cluster.label} (${cluster.count} notes)`}
                                 >
                                   <span className="flex items-center gap-1.5 min-w-0">
                                     <span
@@ -3569,7 +3689,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                                     />
                                     <span className="truncate">{cluster.label}</span>
                                   </span>
-                                  <span className="text-[10px] text-slate-400 tabular-nums shrink-0">
+                                  <span className="text-[10px] font-mono text-[#9aa6b8] tabular-nums shrink-0">
                                     {cluster.count}
                                   </span>
                                 </button>
@@ -3584,34 +3704,27 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
               </div>
             </div>
 
-            {/* Section 2: Action Triggers */}
-            <div className="space-y-2.5 pt-2 border-t border-slate-800/80">
-              <h2 className="text-[11px] font-semibold tracking-wider uppercase text-slate-400 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-emerald-400" />
-                Action Triggers
+            {/* Section 2: Library & Import */}
+            <div className="space-y-2.5 pt-2 border-t border-[#b4c0d0]/14">
+              <h2 className="text-[11px] font-semibold tracking-wider uppercase text-[#9aa6b8] flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-[#cbd5e1]" />
+                Library & Import
               </h2>
 
               <div className="space-y-2">
-                {/* Add Concept Entity Button */}
                 <button
                   type="button"
                   onClick={() => setIsCreateNodeOpen(true)}
-                  className="w-full py-2 px-3 rounded-lg text-xs font-semibold text-indigo-200 border transition-all duration-200 hover:text-white flex items-center justify-between active:scale-[0.98] cursor-pointer group"
-                  style={{
-                    backgroundColor: 'rgba(49, 46, 129, 0.75)',
-                    borderColor: 'rgba(129, 140, 248, 0.8)',
-                    boxShadow: '0 0 12px rgba(99, 102, 241, 0.25)'
-                  }}
-                  title="Add conceptual entity node to topology (N / Alt+N)"
+                  className="w-full py-2 px-3 rounded-lg text-xs font-medium text-[#e6ecf5] bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/20 hover:border-[#cbd5e1]/40 transition-colors flex items-center justify-between active:scale-[0.98] cursor-pointer"
+                  title={SCHOLARLY_TOOLTIPS.newNote}
                 >
                   <span className="flex items-center gap-2">
-                    <PlusCircle className="w-4 h-4 text-indigo-400 group-hover:scale-110 transition-transform" />
-                    <span>Add Concept Node</span>
+                    <PlusCircle className="w-4 h-4 text-[#cbd5e1]" />
+                    <span>New Note</span>
                   </span>
-                  <span className="text-[10px] font-mono text-indigo-300/80 uppercase">N</span>
+                  <span className="text-[10px] font-mono text-[#9aa6b8]">N</span>
                 </button>
 
-                {/* Direct SQLite Markmap File Upload (Zero-JSON Bulk Upload) */}
                 <input
                   ref={quickFileInputRef}
                   type="file"
@@ -3623,178 +3736,174 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                 <button
                   type="button"
                   onClick={() => quickFileInputRef.current?.click()}
-                  className="w-full py-2 px-3 rounded-lg text-xs font-semibold text-emerald-200 border border-emerald-500/60 bg-emerald-950/60 hover:bg-emerald-900/70 transition-colors flex items-center justify-between cursor-pointer"
-                  title="Upload one or more Markdown or Markmap files directly into SQLite with span verification"
+                  className="w-full py-2 px-3 rounded-lg text-xs font-medium text-[#e6ecf5] border border-[#6d9b85]/45 bg-[#242b37] hover:bg-[#2c3442] transition-colors flex items-center justify-between cursor-pointer"
+                  title={SCHOLARLY_TOOLTIPS.importNotes}
                 >
                   <span className="flex items-center gap-2">
-                    <Upload className="w-4 h-4 text-emerald-400" />
-                    <span>Ingest Markmap (.md)</span>
+                    <Upload className="w-4 h-4 text-[#6d9b85]" />
+                    <span>Import Notes (.md)</span>
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-300/90">SQLite</span>
                 </button>
                 {quickUploadStatus && (
-                  <p className="text-[10px] font-mono text-emerald-300 px-1">{quickUploadStatus}</p>
+                  <p className="text-[10.5px] text-[#6d9b85] px-1">{quickUploadStatus}</p>
                 )}
 
-                {/* Legacy Multi-Format Document Ingestion Modal */}
                 <button
                   type="button"
                   onClick={() => setIsIngestionOpen(true)}
-                  className="w-full py-1.5 px-3 rounded-lg text-xs font-medium text-slate-200 border border-white/10 bg-[#121824]/90 hover:border-emerald-500/50 transition-colors flex items-center justify-between cursor-pointer"
-                  title="Open legacy PDF / CSV / JSON document ingestion workbench"
+                  className="w-full py-2 px-3 rounded-lg text-xs font-medium text-[#cbd5e1] hover:text-[#e6ecf5] border border-[#b4c0d0]/16 bg-[#1b2029] hover:bg-[#242b37] transition-colors flex items-center justify-between cursor-pointer"
+                  title={SCHOLARLY_TOOLTIPS.importPdfCsv}
                 >
                   <span className="flex items-center gap-2">
-                    <FileText className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Legacy Import Modal</span>
+                    <FileText className="w-3.5 h-3.5 text-[#9aa6b8]" />
+                    <span>Import PDF / CSV</span>
                   </span>
-                  <span className="text-[10px] font-mono text-slate-400">PDF/CSV</span>
                 </button>
 
-                {/* Google Workspace & Drive Button */}
                 <button
                   type="button"
                   onClick={() => setIsWorkspaceOpen(true)}
-                  className="w-full py-2 px-3 rounded-lg text-xs font-semibold text-blue-200 border transition-all duration-200 hover:text-white flex items-center justify-between active:scale-[0.98] cursor-pointer group"
-                  style={{
-                    backgroundColor: 'rgba(30, 58, 138, 0.75)',
-                    borderColor: 'rgba(96, 165, 250, 0.8)',
-                    boxShadow: '0 0 12px rgba(59, 130, 246, 0.25)'
-                  }}
-                  title="Google Drive & Google Docs Hub"
+                  className="w-full py-2 px-3 rounded-lg text-xs font-medium text-[#e6ecf5] bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/20 hover:border-[#7e97b0]/55 transition-colors flex items-center justify-between active:scale-[0.98] cursor-pointer"
+                  title={SCHOLARLY_TOOLTIPS.googleDrive}
                 >
                   <span className="flex items-center gap-2">
-                    <HardDrive className="w-4 h-4 text-blue-400 group-hover:scale-110 transition-transform" />
-                    <span>Drive & Docs Hub</span>
+                    <HardDrive className="w-4 h-4 text-[#7e97b0]" />
+                    <span>Google Drive & Docs</span>
                   </span>
                   {googleUser ? (
-                    <span className="flex items-center gap-1 text-[10px] font-mono text-emerald-300">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                    <span className="flex items-center gap-1 text-[10px] text-[#6d9b85]">
+                      <span className="w-2 h-2 rounded-full bg-[#6d9b85]" />
                       Synced
                     </span>
                   ) : (
-                    <span className="text-[10px] font-mono text-blue-300/80">Connect</span>
+                    <span className="text-[10px] text-[#9aa6b8]">Connect</span>
                   )}
                 </button>
 
-                {/* Export Topology JSON Trigger */}
-                <button
-                  type="button"
-                  onClick={() => setIsExportModalOpen(true)}
-                  className="w-full py-2 px-3 rounded-lg text-xs font-semibold text-cyan-200 border transition-all duration-200 hover:text-white flex items-center justify-between active:scale-[0.98] cursor-pointer group"
-                  style={{
-                    backgroundColor: 'rgba(8, 51, 68, 0.75)',
-                    borderColor: 'rgba(34, 211, 238, 0.8)',
-                    boxShadow: '0 0 12px rgba(6, 182, 212, 0.25)'
-                  }}
-                  title="Export serialized topology from IndexedDB into a JSON file (Ctrl+E)"
-                >
-                  <span className="flex items-center gap-2">
-                    <Download className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
-                    <span>Export Topology JSON</span>
-                  </span>
-                  <span className="text-[10px] font-mono text-cyan-300/80 uppercase">JSON</span>
-                </button>
-                {/* Architect Workbench Cross-Navigation */}
-                {onOpenArchitect && (
-                  <button
-                    type="button"
-                    onClick={onOpenArchitect}
-                    className="w-full py-2 px-3 rounded-lg text-xs font-semibold text-amber-200 border transition-all duration-200 hover:text-white flex items-center justify-between active:scale-[0.98] cursor-pointer group"
-                    style={{
-                      backgroundColor: 'rgba(120, 53, 15, 0.75)',
-                      borderColor: 'rgba(251, 191, 36, 0.8)',
-                      boxShadow: '0 0 12px rgba(245, 158, 11, 0.25)'
-                    }}
-                    title="Open the Architect Workbench: corpus, claims, objections, revisions, audit and research console"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Compass className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
-                      <span>Architect Workbench</span>
-                    </span>
-                    <span className="text-[10px] font-mono text-amber-300/80 uppercase">Console</span>
-                  </button>
-                )}
-
-                {/* Cluster Expansion & Collapse */}
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     type="button"
                     onClick={handleExpandAll}
-                    className="py-1.5 px-2.5 rounded-lg text-xs font-medium text-cyan-200 border transition active:scale-95 bg-slate-900/80 border-cyan-800/60 hover:bg-slate-800 flex items-center justify-center gap-1 cursor-pointer"
-                    title="Expand all baseline nodes and document clusters"
+                    className="py-1.5 px-2.5 rounded-lg text-xs font-medium text-[#e6ecf5] border transition active:scale-95 bg-[#242b37] border-[#b4c0d0]/18 hover:bg-[#2c3442] flex items-center justify-center gap-1 cursor-pointer"
+                    title="Expand all collapsed branches and groups"
                   >
-                    <ChevronRight className="w-3.5 h-3.5 text-cyan-400 rotate-90" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[#cbd5e1] rotate-90" />
                     <span>Expand All</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleCollapseAll}
-                    className="py-1.5 px-2.5 rounded-lg text-xs font-medium text-purple-200 border transition active:scale-95 bg-slate-900/80 border-purple-800/60 hover:bg-slate-800 flex items-center justify-center gap-1 cursor-pointer"
-                    title="Fold document clusters into supernodes"
+                    className="py-1.5 px-2.5 rounded-lg text-xs font-medium text-[#e6ecf5] border transition active:scale-95 bg-[#242b37] border-[#b4c0d0]/18 hover:bg-[#2c3442] flex items-center justify-center gap-1 cursor-pointer"
+                    title="Collapse outer branches to simplify the map"
                   >
-                    <ChevronRight className="w-3.5 h-3.5 text-purple-400" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[#9aa6b8]" />
                     <span>Collapse All</span>
                   </button>
                 </div>
 
-                {/* Reset Ingested Graph */}
                 {ingestedGraph.nodes.length > 0 && (
                   <button
                     type="button"
                     onClick={handleClearIngested}
-                    className="w-full py-1.5 px-3 rounded-lg text-xs font-medium text-rose-300 border border-rose-500/40 bg-rose-950/40 hover:bg-rose-900/60 transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer mt-1"
-                    title="Clear Ingested Graph"
+                    className="w-full py-1.5 px-3 rounded-lg text-xs font-medium text-[#e8b4b4] border border-[#b85c5c]/40 bg-[#b85c5c]/12 hover:bg-[#b85c5c]/22 transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer mt-1"
+                    title="Clear custom imported notes from Sample workspace"
                   >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-                    <span>Reset Ingested Corpus</span>
+                    <Trash2 className="w-3.5 h-3.5 text-[#b85c5c]" />
+                    <span>Clear Imported Sample</span>
                   </button>
                 )}
+
+                {/* Collapsed System Tools Accordion */}
+                <div className="pt-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSystemToolsOpen((prev) => !prev)}
+                    aria-expanded={systemToolsOpen}
+                    title={SCHOLARLY_TOOLTIPS.systemTools}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#1b2029] hover:bg-[#242b37] border border-[#b4c0d0]/14 text-[11px] font-medium text-[#9aa6b8] hover:text-[#e6ecf5] transition cursor-pointer"
+                  >
+                    <span>System Tools</span>
+                    <ChevronRight
+                      className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                        systemToolsOpen ? 'rotate-90' : ''
+                      }`}
+                    />
+                  </button>
+                  {systemToolsOpen && (
+                    <div className="mt-1.5 space-y-1.5 pl-1">
+                      <button
+                        type="button"
+                        onClick={() => setIsExportModalOpen(true)}
+                        className="w-full py-1.5 px-2.5 rounded-lg text-xs font-medium text-[#e6ecf5] bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/18 transition flex items-center justify-between cursor-pointer"
+                        title={SCHOLARLY_TOOLTIPS.exportGraph}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Download className="w-3.5 h-3.5 text-[#cbd5e1]" />
+                          <span>Export Graph Data</span>
+                        </span>
+                      </button>
+                      {onOpenArchitect && (
+                        <button
+                          type="button"
+                          onClick={onOpenArchitect}
+                          className="w-full py-1.5 px-2.5 rounded-lg text-xs font-medium text-[#e6c88f] bg-[#242b37] hover:bg-[#2c3442] border border-[#c89b54]/35 transition flex items-center justify-between cursor-pointer"
+                          title={SCHOLARLY_TOOLTIPS.systemConsole}
+                        >
+                          <span className="flex items-center gap-2">
+                            <Compass className="w-3.5 h-3.5 text-[#c89b54]" />
+                            <span>System Console</span>
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Section 3: Epistemic Taxonomy Legend */}
-            <div className="space-y-2 pt-2 border-t border-white/10">
-              <h2 className="text-[11px] font-semibold tracking-wider uppercase text-slate-400 flex items-center gap-1.5">
-                <Compass className="w-3.5 h-3.5 text-purple-400" />
-                Epistemic Legend
+            {/* Section 3: Map Key */}
+            <div className="space-y-2 pt-2 border-t border-[#b4c0d0]/14">
+              <h2 className="text-[11px] font-semibold tracking-wider uppercase text-[#9aa6b8] flex items-center gap-1.5">
+                <Compass className="w-3.5 h-3.5 text-[#cbd5e1]" />
+                Map Key
               </h2>
-              <div className="bg-[#121824]/70 rounded-xl p-2.5 border border-white/10 space-y-1.5 text-[11px] font-mono">
+              <div className="bg-[#1b2029]/85 rounded-xl p-2.5 border border-[#b4c0d0]/14 space-y-1.5 text-[11.5px]">
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" />
-                  <span className="text-slate-300">Baseline Ontology</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#a3adb8]" />
+                  <span className="text-[#cbd5e1]">Core Concepts</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
-                  <span className="text-slate-300">Document Supernodes</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#7e97b0]" />
+                  <span className="text-[#cbd5e1]">Source Texts</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-indigo-400 shadow-[0_0_6px_#818cf8]" />
-                  <span className="text-slate-300">Section & Concept Hubs</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#cbd5e1]" />
+                  <span className="text-[#cbd5e1]">Thinkers & Themes</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_6px_#f43f5e]" />
-                  <span className="text-slate-300">Dialectical Tensions</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#b85c5c]" />
+                  <span className="text-[#cbd5e1]">Tensions</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_6px_#fbbf24]" />
-                  <span className="text-slate-300">Unresolved References</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#c89b54]" />
+                  <span className="text-[#cbd5e1]">Open Questions</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Sidebar Footer Controls */}
-          <div className="p-3 border-t border-white/10 bg-[#121824]/90 flex items-center justify-between text-xs font-mono text-slate-400 flex-shrink-0">
-            <span className="text-cyan-400/90">Zoom: {Math.round(viewport.scale * 100)}%</span>
+          <div className="p-3 border-t border-[#b4c0d0]/14 bg-[#1b2029]/95 flex items-center justify-between text-xs text-[#9aa6b8] flex-shrink-0">
+            <span className="font-mono text-[#cbd5e1]">Zoom: {Math.round(viewport.scale * 100)}%</span>
             <button
               type="button"
               onClick={handleResetView}
-              className="px-2 py-1 rounded-lg bg-[#0B0E14] hover:bg-slate-800 border border-white/10 text-cyan-300 hover:text-white transition flex items-center gap-1 active:scale-95 cursor-pointer"
-              title="Reset Viewport Center"
+              className="px-2 py-1 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/18 text-[#e6ecf5] transition flex items-center gap-1 active:scale-95 cursor-pointer"
+              title={SCHOLARLY_TOOLTIPS.fitAll}
             >
               <Maximize2 className="w-3 h-3" />
-              <span>Center</span>
+              <span>Fit All</span>
             </button>
           </div>
         </div>
@@ -3804,7 +3913,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       <button
         type="button"
         onClick={() => setSidebarOpen((prev) => !prev)}
-        className="absolute top-4 z-40 w-8 h-8 rounded-full bg-[#0B0E14]/95 hover:bg-[#121824] border border-cyan-500/50 text-cyan-300 hover:text-white flex items-center justify-center shadow-[0_0_12px_rgba(0,240,255,0.3)] backdrop-blur-md transition-all duration-200 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+        className="absolute top-4 z-40 w-8 h-8 rounded-full bg-[#181c24]/95 hover:bg-[#242b37] border border-[#b4c0d0]/28 text-[#e6ecf5] flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-200 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#cbd5e1]/40"
         style={{
           left: isMobile
             ? (sidebarOpen ? 'calc(320px - 14px)' : '14px')
@@ -3823,7 +3932,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       <main
         ref={canvasContainerRef}
         style={{ contain: 'strict' }}
-        className="relative w-full h-full overflow-hidden bg-[#0B0E14]"
+        className="relative w-full h-full overflow-hidden bg-[#12151a]"
       >
         {/* Full-Viewport Cosmic Canvas */}
         <canvas
@@ -3836,7 +3945,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           onDoubleClick={handleCanvasDoubleClick}
           data-node-count={layoutTree.length}
           tabIndex={0}
-          aria-label="Interactive topology graph. Enter inspects the root, arrow keys pan, plus and minus zoom, Home resets, Escape closes the inspector, Space pans canvas."
+          aria-label="Interactive philosophical knowledge map. Enter inspects the root, arrow keys pan, plus and minus zoom, Home resets, Escape closes the inspector, Space pans canvas."
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               if (selectedNode) {
@@ -3873,31 +3982,31 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             }
           }}
           style={{ willChange: 'transform', touchAction: 'none' }}
-          className="w-full h-full cursor-grab active:cursor-grabbing block focus-visible:outline focus-visible:outline-cyan-400"
+          className="w-full h-full cursor-grab active:cursor-grabbing block focus-visible:outline focus-visible:outline-[#cbd5e1]/60"
         />
 
         {/* Declared Cap & Active Mode Banner (Top-Center, Never Hidden Truncation) */}
         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-auto max-w-[90%]">
           {corpusSourceMode === 'sqlite' && kgLoading && !kgPayload && (
-            <div className="px-3 py-1 rounded-md bg-[#0F141F]/95 border border-cyan-500/50 text-[11px] font-mono text-cyan-200 whitespace-nowrap">
-              Loading live SQLite knowledge graph corpus…
+            <div className="px-3 py-1.5 rounded-lg bg-[#181c24]/92 backdrop-blur-md border border-[#b4c0d0]/24 text-[11px] font-sans text-[#e6ecf5] whitespace-nowrap shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+              Loading philosophical library…
             </div>
           )}
           {corpusSourceMode === 'demo' && (
-            <div className="px-3 py-1 rounded-md bg-amber-950/90 border border-amber-500/50 text-[11px] font-mono text-amber-200 whitespace-nowrap">
-              Demo Baseline Mode (50-node sample fixture) · Switch to SQLite Corpus in sidebar
+            <div className="px-3 py-1.5 rounded-lg bg-[#242019]/92 backdrop-blur-md border border-[#c89b54]/40 text-[11px] font-sans text-[#e8cf9d] whitespace-nowrap shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
+              Sample Mode (50-note fixture) · Switch to Library in sidebar
             </div>
           )}
           {corpusSourceMode === 'sqlite' && adaptedKgGraph?.isAggregatedOverBudget && (
-            <div className="px-3 py-1.5 rounded-md bg-[#0F141F]/95 border border-cyan-500/50 text-[11px] font-mono text-cyan-200 flex items-center gap-2">
+            <div className="px-3 py-1.5 rounded-lg bg-[#181c24]/92 backdrop-blur-md border border-[#b4c0d0]/24 text-[11px] font-sans text-[#e6ecf5] flex items-center gap-2 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
               <span>
-                Canvas budget cap ({CLUSTER_NODE_BUDGET.toLocaleString()} nodes): {adaptedKgGraph.totalBeforeCap.toLocaleString()} active nodes aggregated into clickable community super-nodes.
+                Showing up to {CLUSTER_NODE_BUDGET.toLocaleString()} notes: {adaptedKgGraph.totalBeforeCap.toLocaleString()} active notes grouped into expandable theme clusters.
               </span>
               {expandedCommunityIds.size > 0 && (
                 <button
                   type="button"
                   onClick={() => setExpandedCommunityIds(new Set())}
-                  className="text-amber-300 underline cursor-pointer whitespace-nowrap"
+                  className="text-[#c89b54] hover:text-[#e8cf9d] underline cursor-pointer whitespace-nowrap"
                 >
                   Fold all
                 </button>
@@ -3906,15 +4015,15 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           )}
         </div>
 
-        {/* Open-by-Default Colorblind-Safe Epistemic Legend & Node Size Selector (Bottom-Left, Clear of Top-Right HUD) */}
+        {/* Open-by-Default Map Key & Sizing Overlay (Bottom-Left) */}
         {corpusSourceMode === 'sqlite' && (
-          <div className="absolute bottom-14 left-4 z-20 w-[244px] bg-[#0B0E14]/95 border border-slate-800 rounded-lg text-[11px] text-slate-200">
-            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-800">
-              <span className="font-medium text-slate-100">Legend & Sizing</span>
+          <div className="absolute bottom-14 left-4 z-20 w-[252px] bg-[#181c24]/90 backdrop-blur-md border border-[#b4c0d0]/20 rounded-xl text-[11px] text-[#e6ecf5] shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-[#b4c0d0]/14">
+              <span className="font-semibold text-[#e6ecf5]">Map Key & Sizing</span>
               <button
                 type="button"
                 onClick={() => setLegendOpen((o) => !o)}
-                className="text-[10px] font-mono text-slate-400 hover:text-white cursor-pointer"
+                className="text-[11px] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer transition-colors"
               >
                 {legendOpen ? 'Hide' : 'Show'}
               </button>
@@ -3922,62 +4031,64 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             {legendOpen && (
               <div className="p-3 space-y-3">
                 {/* Node Size Metric Switch */}
-                <div className="space-y-1">
-                  <div className="text-[10px] font-mono text-slate-400">Node Radius Metric</div>
-                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-md bg-[#0F141F] border border-slate-800 font-mono text-[10px]">
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-medium text-[#9aa6b8]">Size Notes By</div>
+                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[#1b2029] border border-[#b4c0d0]/16 text-[11px]">
                     <button
                       type="button"
                       onClick={() => setNodeSizeMetric('degree')}
-                      className={`py-1 rounded cursor-pointer transition-colors ${
+                      title={SCHOLARLY_TOOLTIPS.connectionsMetric}
+                      className={`py-1 rounded-md cursor-pointer transition-colors ${
                         nodeSizeMetric === 'degree'
-                          ? 'bg-slate-800 text-cyan-300 font-semibold'
-                          : 'text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#2c3442] text-[#e6ecf5] font-semibold'
+                          : 'text-[#9aa6b8] hover:text-[#e6ecf5]'
                       }`}
                     >
-                      Degree
+                      Connections
                     </button>
                     <button
                       type="button"
                       onClick={() => setNodeSizeMetric('betweenness')}
-                      className={`py-1 rounded cursor-pointer transition-colors ${
+                      title={SCHOLARLY_TOOLTIPS.bridgeRoleMetric}
+                      className={`py-1 rounded-md cursor-pointer transition-colors ${
                         nodeSizeMetric === 'betweenness'
-                          ? 'bg-slate-800 text-cyan-300 font-semibold'
-                          : 'text-slate-400 hover:text-slate-200'
+                          ? 'bg-[#2c3442] text-[#e6ecf5] font-semibold'
+                          : 'text-[#9aa6b8] hover:text-[#e6ecf5]'
                       }`}
                     >
-                      Betweenness
+                      Bridge Role
                     </button>
                   </div>
                 </div>
 
                 {/* Non-Hue-Only Edge Status Key */}
-                <div className="space-y-1 pt-2 border-t border-slate-800 font-mono text-[10px]">
-                  <div className="text-slate-400 mb-1">Edge Styles (click edge to inspect)</div>
+                <div className="space-y-1 pt-2 border-t border-[#b4c0d0]/14 text-[11px]">
+                  <div className="text-[#9aa6b8] font-medium mb-1">Line Styles (click line to inspect)</div>
                   <div className="flex items-center justify-between">
-                    <span className="text-emerald-300">━━━━ Solid</span>
-                    <span className="text-slate-400">Textual (span)</span>
+                    <span className="font-mono text-[#6d9b85]">━━━━ Solid</span>
+                    <span className="text-[#9aa6b8]">Textual Link</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-sky-300">╌╌╌ Dashed</span>
-                    <span className="text-slate-400">Inferential</span>
+                    <span className="font-mono text-[#7e97b0]">╌╌╌ Dashed</span>
+                    <span className="text-[#9aa6b8]">Philosophical Inference</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-amber-300">•••• Dotted</span>
-                    <span className="text-slate-400">Editorial</span>
+                    <span className="font-mono text-[#c89b54]">•••• Dotted</span>
+                    <span className="text-[#9aa6b8]">Editorial Note</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-rose-300">════ Double</span>
-                    <span className="text-slate-400">Disputed</span>
+                    <span className="font-mono text-[#b85c5c]">════ Double</span>
+                    <span className="text-[#9aa6b8]">Contested Tension</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-purple-300">⌒⌒ Curve</span>
-                    <span className="text-slate-400">Layer B Co-occur</span>
+                    <span className="font-mono text-[#a3adb8]">⌒⌒ Curved</span>
+                    <span className="text-[#9aa6b8]">Co-Occurrence</span>
                   </div>
                 </div>
 
-                {/* Colorblind-Safe Okabe-Ito Node Swatches */}
-                <div className="space-y-1 pt-2 border-t border-slate-800 text-[10px]">
-                  <div className="font-mono text-slate-400 mb-1">Node Types (Okabe-Ito)</div>
+                {/* Mineral Palette Note Types */}
+                <div className="space-y-1 pt-2 border-t border-[#b4c0d0]/14 text-[11px]">
+                  <div className="text-[#9aa6b8] font-medium mb-1">Note Types</div>
                   <div className="grid grid-cols-2 gap-x-2 gap-y-1">
                     {(['thinker', 'text', 'concept', 'position', 'aporia', 'tradition', 'distinction', 'quote'] as const).map(
                       (k) => {
@@ -3987,7 +4098,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                             <span style={{ color: sw.hex }} className="shrink-0">
                               {sw.shape}
                             </span>
-                            <span className="text-slate-300 truncate">{sw.label.split(' ')[0]}</span>
+                            <span className="text-[#c5d0df] truncate">{sw.label}</span>
                           </div>
                         );
                       }
@@ -3995,16 +4106,16 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                   </div>
                 </div>
 
-                {/* Quote Leaf Toggle */}
-                <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[10px] font-mono">
-                  <span className="text-slate-400">Quote Leaves</span>
+                {/* Source Quotations Toggle */}
+                <div className="pt-2 border-t border-[#b4c0d0]/14 flex items-center justify-between text-[11px]">
+                  <span className="text-[#9aa6b8]">Source Quotations</span>
                   <button
                     type="button"
                     onClick={() => setIncludeQuotes((v) => !v)}
-                    className={`px-2 py-0.5 rounded border cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-md border cursor-pointer transition-colors ${
                       includeQuotes
-                        ? 'border-cyan-500/60 bg-cyan-950/60 text-cyan-200'
-                        : 'border-slate-700 text-slate-400 hover:text-slate-200'
+                        ? 'border-[#b4c0d0]/35 bg-[#2c3442] text-[#e6ecf5]'
+                        : 'border-[#b4c0d0]/16 bg-[#1b2029] text-[#9aa6b8] hover:text-[#e6ecf5]'
                     }`}
                   >
                     {includeQuotes ? 'Shown' : 'Hidden'}
@@ -4018,14 +4129,14 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         {/* Top-Center Interactive Ancestry Breadcrumb & Focus Mode Bar */}
         {(breadcrumbItems.length > 0 || focusBranchNodeId) && (
           <nav
-            aria-label="Hierarchy Breadcrumb Trail"
-            className="absolute top-4 left-1/2 -translate-x-1/2 z-30 max-w-[min(560px,calc(100vw-380px))] px-3 py-1.5 rounded-xl bg-[#0a1019]/88 backdrop-blur-md border border-cyan-400/40 shadow-[0_10px_30px_rgba(0,0,0,0.65),0_0_16px_rgba(0,240,255,0.1)] flex items-center gap-1.5 text-xs font-sans overflow-x-auto pointer-events-auto"
+            aria-label="Note Path Trail"
+            className="absolute top-4 left-1/2 -translate-x-1/2 z-30 max-w-[min(560px,calc(100vw-380px))] px-3 py-1.5 rounded-xl bg-[#181c24]/92 backdrop-blur-md border border-[#b4c0d0]/24 shadow-[0_10px_28px_rgba(0,0,0,0.5)] flex items-center gap-1.5 text-xs font-sans overflow-x-auto pointer-events-auto"
           >
             {breadcrumbItems.map((crumb, idx) => {
               const isLast = idx === breadcrumbItems.length - 1;
               return (
                 <React.Fragment key={crumb.id}>
-                  {idx > 0 && <ChevronRight className="w-3 h-3 text-cyan-500/60 shrink-0" />}
+                  {idx > 0 && <ChevronRight className="w-3 h-3 text-[#6b778a] shrink-0" />}
                   <button
                     type="button"
                     onClick={() => {
@@ -4035,10 +4146,10 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                         handlePanToWorld(target.x, target.y);
                       }
                     }}
-                    className={`truncate max-w-[140px] px-1.5 py-0.5 rounded transition cursor-pointer ${
+                    className={`truncate max-w-[150px] px-2 py-0.5 rounded-md transition cursor-pointer ${
                       isLast
-                        ? 'text-cyan-200 font-semibold bg-cyan-950/55 border border-cyan-400/35'
-                        : 'text-slate-300 hover:text-cyan-200 hover:bg-slate-800/70'
+                        ? 'text-[#e6ecf5] font-semibold bg-[#2c3442] border border-[#b4c0d0]/28'
+                        : 'text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37]'
                     }`}
                     title={crumb.label}
                   >
@@ -4052,10 +4163,10 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
               <button
                 type="button"
                 onClick={() => setFocusBranchNodeId(selectedNode.id)}
-                className="ml-1 px-2 py-0.5 rounded-lg bg-cyan-950/75 hover:bg-cyan-900/80 border border-cyan-400/50 text-[10px] font-mono text-cyan-200 shrink-0 cursor-pointer transition"
+                className="ml-1 px-2.5 py-0.5 rounded-md bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/28 text-[11px] font-medium text-[#e6ecf5] shrink-0 cursor-pointer transition"
                 title="Isolate and focus this branch (Enter)"
               >
-                Focus Branch
+                Isolate Branch
               </button>
             )}
 
@@ -4063,23 +4174,23 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
               <button
                 type="button"
                 onClick={() => setFocusBranchNodeId(null)}
-                className="ml-1 px-2 py-0.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-cyan-400/60 text-[10px] font-mono text-cyan-100 shrink-0 flex items-center gap-1 cursor-pointer transition"
-                title="Exit Focus Mode (Esc)"
+                className="ml-1 px-2.5 py-0.5 rounded-md bg-[#2c3442] hover:bg-[#364052] border border-[#b4c0d0]/32 text-[11px] font-medium text-[#e6ecf5] shrink-0 flex items-center gap-1 cursor-pointer transition"
+                title="Exit Branch Isolation (Esc)"
               >
-                <X className="w-3 h-3 text-cyan-300" />
-                Exit Focus
+                <X className="w-3 h-3 text-[#cbd5e1]" />
+                Show Full Map
               </button>
             )}
           </nav>
         )}
 
-        {/* Translucent Dark Gunmetal Glassmorphic Hover Quote Card (1px Glowing Cyan Border) */}
+        {/* Smoky Gunmetal Glass Hover Preview Card */}
         {(() => {
           if (!hoveredNodeId || !hoverScreenPos) return null;
           const hovered = layoutTree.find((n) => n.id === hoveredNodeId);
           if (!hovered) return null;
-          const cardW = 300;
-          const cardH = 148;
+          const cardW = 304;
+          const cardH = 152;
           const left = Math.min(
             Math.max(16, hoverScreenPos.x + 22),
             Math.max(16, canvasDimensions.width - cardW - 20)
@@ -4088,11 +4199,12 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             Math.max(64, hoverScreenPos.y - 24),
             Math.max(64, canvasDimensions.height - cardH - 24)
           );
-          const cleanTitle = cleanScholarlyLabel(formatCanvasDisplayLabel(hovered.title, hovered.nodeKind, 48));
+          const cleanTitle = formatCanvasDisplayLabel(hovered.title, hovered.nodeKind, 48);
+          const cleanedDesc = cleanFragmentHeading(cleanTitle, hovered.description);
           const quoteExcerpt =
             hovered.quoteText ||
             hovered.citations?.[0]?.quoteSnippet ||
-            (hovered.description && hovered.description !== hovered.title ? cleanScholarlyLabel(hovered.description) : '');
+            (!cleanedDesc.isRedundantEcho ? cleanScholarlyLabel(cleanedDesc.text) : '');
           const attribution = hovered.quoteAuthor || hovered.citations?.[0]?.sourceTitle;
           const isOrphan = (hovered.degree ?? 1) === 0;
 
@@ -4100,36 +4212,36 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             <div
               role="tooltip"
               style={{ left, top, width: cardW }}
-              className="absolute z-30 pointer-events-none rounded-xl bg-[#0a1019]/92 backdrop-blur-md border border-cyan-400/55 shadow-[0_14px_38px_rgba(0,0,0,0.82),0_0_22px_rgba(0,240,255,0.16)] p-3.5 transition-opacity duration-150"
+              className="absolute z-30 pointer-events-none rounded-xl bg-[#181c24]/92 backdrop-blur-md border border-[#b4c0d0]/24 shadow-[0_14px_38px_rgba(0,0,0,0.58)] p-3.5 transition-opacity duration-150"
             >
               <div className="flex items-start justify-between gap-2 mb-1.5">
-                <h4 className="text-xs font-semibold text-slate-100 leading-snug">
+                <h4 className="text-xs font-semibold text-[#e6ecf5] leading-snug">
                   {cleanTitle}
                 </h4>
                 {hovered.isFolded && (hovered.hiddenCount || 0) > 0 && (
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-400/50 text-cyan-200 shrink-0">
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#242b37] border border-[#b4c0d0]/24 text-[#cbd5e1] shrink-0">
                     +{hovered.hiddenCount}
                   </span>
                 )}
                 {isOrphan && (
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800/90 border border-cyan-500/40 text-cyan-300 shrink-0">
-                    Isolated
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#242b37] border border-[#b4c0d0]/24 text-[#cbd5e1] shrink-0">
+                    Unlinked
                   </span>
                 )}
               </div>
 
               {quoteExcerpt && (
-                <blockquote className="text-[11px] leading-relaxed text-slate-200/95 italic border-l-2 border-cyan-400/60 pl-2.5 my-1.5 line-clamp-3">
+                <blockquote className="text-[11px] leading-relaxed text-[#c5d0df] italic border-l-2 border-[#7e97b0]/60 pl-2.5 my-1.5 line-clamp-3">
                   “{quoteExcerpt.slice(0, 190)}{quoteExcerpt.length > 190 ? '…' : ''}”
                 </blockquote>
               )}
 
-              <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 pt-1 border-t border-slate-700/50">
-                <span className="text-cyan-300 truncate max-w-[180px]">
-                  {attribution ? `— ${cleanScholarlyLabel(attribution)}` : hovered.thematicGroup || 'Concept'}
+              <div className="flex items-center justify-between text-[11px] text-[#9aa6b8] pt-1.5 border-t border-[#b4c0d0]/14">
+                <span className="text-[#cbd5e1] truncate max-w-[180px]">
+                  {attribution ? `— ${cleanScholarlyLabel(attribution)}` : formatNodeRole(hovered.nodeKind || hovered.thematicGroup)}
                 </span>
-                <span>
-                  {hovered.childCount ? `${hovered.childCount} children` : `deg ${hovered.degree ?? 0}`}
+                <span className="tabular-nums">
+                  {hovered.childCount ? `${hovered.childCount} notes` : `${hovered.degree ?? 0} links`}
                 </span>
               </div>
             </div>
@@ -4153,7 +4265,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           isSyncing={isMarkdownSyncing}
         />
 
-        {/* Cosmic Glassmorphic Floating HUD */}
+        {/* Map Controls Floating HUD */}
         <CosmicFloatingHUD
           nodes={layoutTree}
           viewport={viewport}
@@ -4221,7 +4333,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             onClick={() =>
               setViewport((v) => ({ ...v, scale: Math.min(4.0, (Number.isFinite(v.scale) ? v.scale : 0.85) * 1.2) }))
             }
-            className="p-2.5 rounded-xl bg-[#0a1019]/88 text-cyan-300 border border-cyan-400/30 hover:border-cyan-400/70 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#181c24]/90 text-[#cbd5e1] border border-[#b4c0d0]/22 hover:border-[#b4c0d0]/45 hover:bg-[#242b37] hover:text-[#e6ecf5] backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
             title="Zoom In (+)"
             aria-label="Zoom in"
           >
@@ -4233,7 +4345,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             onClick={() =>
               setViewport((v) => ({ ...v, scale: Math.max(0.1, (Number.isFinite(v.scale) ? v.scale : 0.85) * 0.8) }))
             }
-            className="p-2.5 rounded-xl bg-[#0a1019]/88 text-cyan-300 border border-cyan-400/30 hover:border-cyan-400/70 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#181c24]/90 text-[#cbd5e1] border border-[#b4c0d0]/22 hover:border-[#b4c0d0]/45 hover:bg-[#242b37] hover:text-[#e6ecf5] backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
             title="Zoom Out (-)"
             aria-label="Zoom out"
           >
@@ -4243,9 +4355,9 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           <button
             type="button"
             onClick={handleResetView}
-            className="p-2.5 rounded-xl bg-[#0a1019]/88 text-cyan-300 border border-cyan-400/30 hover:border-cyan-400/70 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
-            title="Fit Map (Home)"
-            aria-label="Fit Map"
+            className="p-2.5 rounded-xl bg-[#181c24]/90 text-[#cbd5e1] border border-[#b4c0d0]/22 hover:border-[#b4c0d0]/45 hover:bg-[#242b37] hover:text-[#e6ecf5] backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            title="Fit All (Home)"
+            aria-label="Fit All"
           >
             <Maximize2 className="w-4 h-4" />
           </button>
@@ -4253,7 +4365,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           <button
             type="button"
             onClick={handleToggleFullscreen}
-            className="p-2.5 rounded-xl bg-[#0a1019]/88 text-cyan-300 border border-cyan-400/30 hover:border-cyan-400/70 backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#181c24]/90 text-[#cbd5e1] border border-[#b4c0d0]/22 hover:border-[#b4c0d0]/45 hover:bg-[#242b37] hover:text-[#e6ecf5] backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
             title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
             aria-label="Toggle Fullscreen"
           >
@@ -4262,16 +4374,16 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         </div>
 
         {/* Canvas Navigation Hints & Zoom Scale (Bottom-Left) */}
-        <footer className="absolute bottom-4 left-4 z-20 flex flex-wrap items-center gap-2 text-[9px] sm:text-[11px] font-mono text-cyan-300/80 pointer-events-none">
-          <span className="hidden sm:inline px-2.5 py-1 rounded-lg bg-[#0a1019]/88 backdrop-blur-md border border-cyan-500/25 shadow-sm">
-            Arrows: Navigate · Enter: Focus · Space: Collapse/Pan
+        <footer className="absolute bottom-4 left-4 z-20 flex flex-wrap items-center gap-2 text-[10px] sm:text-[11px] font-sans text-[#9aa6b8] pointer-events-none">
+          <span className="hidden sm:inline px-2.5 py-1 rounded-lg bg-[#181c24]/88 backdrop-blur-md border border-[#b4c0d0]/18 shadow-sm">
+            Arrows: Move · Enter: Focus · Space: Collapse / Pan
           </span>
-          <span className="hidden md:inline px-2.5 py-1 rounded-lg bg-[#0a1019]/88 backdrop-blur-md border border-cyan-500/25 shadow-sm">
-            /: Search · +/-: Zoom ({Math.round(viewport.scale * 100)}%) · Home: Fit
+          <span className="hidden md:inline px-2.5 py-1 rounded-lg bg-[#181c24]/88 backdrop-blur-md border border-[#b4c0d0]/18 shadow-sm tabular-nums">
+            /: Search · +/-: Zoom ({Math.round(viewport.scale * 100)}%) · Home: Fit All
           </span>
         </footer>
 
-        {/* Accessible High-Performance Side-Panel Drawer */}
+        {/* Accessible Reading-First Note Inspector Drawer */}
         <NodeInspectorDrawer
           node={selectedNode}
           isOpen={drawerOpen}
@@ -4291,6 +4403,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           onToggleClusterExpansion={handleToggleClusterExpansion}
           onDeleteNode={handleDeleteNode}
           onRenameNode={handleRenameNode}
+          dataMode={corpusSourceMode}
+          onIsolateBranch={(id) => setFocusBranchNodeId(id)}
         />
 
         {/* Create Concept Node Modal */}
@@ -4366,6 +4480,13 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           onFocusNode={(nodeId) => {
             void handleFocusNodeFromChat(nodeId);
           }}
+          onAskCompanion={(payload: AskCompanionPayload) => {
+            setPendingCompanionPrompt({
+              id: `evidence_ask_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              prompt: payload.prompt,
+              targetTitle: payload.targetTitle,
+            });
+          }}
           onFocusCommunity={(communityId) => {
             setLayoutMode('clustered');
             setClusterDimension('community');
@@ -4409,6 +4530,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           onFocusNode={(nodeId) => {
             void handleFocusNodeFromChat(nodeId);
           }}
+          incomingCompanionPrompt={pendingCompanionPrompt}
+          onConsumeCompanionPrompt={() => setPendingCompanionPrompt(null)}
         />
       </main>
     </div>

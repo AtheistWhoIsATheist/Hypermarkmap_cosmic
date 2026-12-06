@@ -195,9 +195,9 @@ function createOrphanHaloForce(haloRadius: number) {
 
 const LOD_CYCLE: AtlasLoDMode[] = ['smart', 'architecture', 'full'];
 const LOD_LABEL: Record<AtlasLoDMode, string> = {
-  smart: 'Smart LoD',
-  architecture: 'Arch',
-  full: 'Full',
+  smart: 'Key Hubs',
+  architecture: 'Structure',
+  full: 'All Notes',
 };
 
 export const CosmicForceAtlas: React.FC = () => {
@@ -1087,11 +1087,11 @@ export const CosmicForceAtlas: React.FC = () => {
           <button
             type="button"
             onClick={handleCycleLoD}
-            title="Cycle Label & Level-of-Detail Density (Smart LoD / Arch / Full)"
+            title="Cycle Detail Level (Key Hubs / Structure / All Notes)"
             className="atlas-control-chip hidden lg:inline-flex"
           >
-            <Layers className="w-3.5 h-3.5 text-sky-300/85" />
-            <span className="font-mono text-[11px]">{LOD_LABEL[lodMode]}</span>
+            <Layers className="w-3.5 h-3.5 text-[#cbd5e1]" />
+            <span className="font-sans text-[11px]">{LOD_LABEL[lodMode]}</span>
           </button>
 
           {/* Drift Toggle */}
@@ -1291,9 +1291,9 @@ export const CosmicForceAtlas: React.FC = () => {
 
       {/* ATMOSPHERIC LOADING VEIL */}
       {(engine3d === 'idle' || engine3d === 'loading' || !dataLoaded) && engine3d !== 'failed' && (
-        <div className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#040609]/92 pointer-events-auto">
+        <div className="fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#12151a]/92 pointer-events-auto">
           <div className="relative w-14 h-14 mb-5 flex items-center justify-center">
-            <div className="atlas-spinner-ring absolute inset-0 rounded-full border border-slate-500/20 border-t-[#00e5ff] border-r-[#d8a657]/60" />
+            <div className="atlas-spinner-ring absolute inset-0 rounded-full border border-[#b4c0d0]/20 border-t-[#cbd5e1] border-r-[#c89b54]/60" />
             <span className="atlas-serif text-lg font-semibold" style={{ color: PALETTE.strata.concept.base }}>
               Ω³
             </span>

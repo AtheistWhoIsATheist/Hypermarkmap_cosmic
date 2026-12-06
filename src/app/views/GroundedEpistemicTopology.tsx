@@ -170,13 +170,13 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
     const height = 2400;
 
     const starColors = [
-      '#ffffff',
-      '#e0f2fe',
-      '#38bdf8',
-      '#00f0ff',
-      '#c084fc',
-      '#818cf8',
-      '#f472b6'
+      '#e6ecf5',
+      '#cbd5e1',
+      '#7e97b0',
+      '#a3adb8',
+      '#b59a72',
+      '#6d9b85',
+      '#dde4ee'
     ];
 
     for (let i = 0; i < 450; i++) {
@@ -193,12 +193,12 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
     starsRef.current = stars;
 
     nebulaCloudsRef.current = [
-      { x: -300, y: -150, radius: 450, color: 'rgba(0, 240, 255, 0.07)', opacity: 0.8 },
-      { x: 450, y: 50, radius: 600, color: 'rgba(139, 92, 246, 0.09)', opacity: 0.9 },
-      { x: 100, y: -250, radius: 380, color: 'rgba(56, 189, 248, 0.06)', opacity: 0.75 },
-      { x: 650, y: -200, radius: 420, color: 'rgba(217, 70, 239, 0.07)', opacity: 0.8 },
-      { x: -150, y: 350, radius: 520, color: 'rgba(30, 58, 138, 0.14)', opacity: 0.85 },
-      { x: 900, y: 250, radius: 380, color: 'rgba(14, 165, 233, 0.06)', opacity: 0.7 }
+      { x: -300, y: -150, radius: 450, color: 'rgba(126, 151, 176, 0.06)', opacity: 0.8 },
+      { x: 450, y: 50, radius: 600, color: 'rgba(181, 154, 114, 0.06)', opacity: 0.9 },
+      { x: 100, y: -250, radius: 380, color: 'rgba(203, 213, 225, 0.05)', opacity: 0.75 },
+      { x: 650, y: -200, radius: 420, color: 'rgba(109, 155, 133, 0.06)', opacity: 0.8 },
+      { x: -150, y: 350, radius: 520, color: 'rgba(52, 62, 79, 0.14)', opacity: 0.85 },
+      { x: 900, y: 250, radius: 380, color: 'rgba(163, 173, 184, 0.05)', opacity: 0.7 }
     ];
   }, []);
 
@@ -224,8 +224,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           type: lvl === 0 ? 'root' : lvl === 1 ? 'major_hub' : lvl === 2 ? 'category' : 'concept',
           radius: lvl === 0 ? 20 : lvl === 1 ? 18 : lvl === 2 ? 13 : 8,
           particleCount: lvl <= 1 ? 32 : lvl === 2 ? 18 : 10,
-          color: node.node_type === 'paradox' ? '#f43f5e' : node.node_type === 'objection' ? '#f97316' : '#00f0ff',
-          glowColor: node.node_type === 'paradox' ? '#fda4af' : '#38bdf8',
+          color: node.node_type === 'paradox' ? '#b85c5c' : node.node_type === 'objection' ? '#c89b54' : '#cbd5e1',
+          glowColor: node.node_type === 'paradox' ? '#d48787' : '#7e97b0',
           warrant: node.warrant_category as any,
           epistemicStatus: node.epistemic_status,
           quoteText: node.payload_text,
@@ -276,8 +276,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'major_hub',
         radius: 22,
         particleCount: 38,
-        color: '#00f0ff',
-        glowColor: '#38bdf8',
+        color: '#cbd5e1',
+        glowColor: '#7e97b0',
         x: -360,
         y: -190,
         parent: rootPos,
@@ -292,8 +292,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'category',
         radius: 15,
         particleCount: 22,
-        color: '#38bdf8',
-        glowColor: '#0284c7',
+        color: '#7e97b0',
+        glowColor: '#5c748c',
         x: -270,
         y: -140,
         parent: nKnowledge,
@@ -308,8 +308,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'category',
         radius: 14,
         particleCount: 18,
-        color: '#38bdf8',
-        glowColor: '#0284c7',
+        color: '#7e97b0',
+        glowColor: '#5c748c',
         x: -220,
         y: -80,
         parent: nAbsorbs,
@@ -325,8 +325,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'concept',
         radius: 13,
         particleCount: 16,
-        color: '#00f0ff',
-        glowColor: '#38bdf8',
+        color: '#cbd5e1',
+        glowColor: '#7e97b0',
         x: -160,
         y: -30,
         parent: nOrigStruct,
@@ -347,7 +347,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           type: 'leaf',
           radius: 8,
           particleCount: 10,
-          color: '#7dd3fc',
+          color: '#a3adb8',
           x: -140,
           y: tl.y,
           parent: nTheme,
@@ -363,8 +363,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'concept',
         radius: 14,
         particleCount: 18,
-        color: '#818cf8',
-        glowColor: '#6366f1',
+        color: '#b59a72',
+        glowColor: '#c89b54',
         x: -180,
         y: 135,
         parent: nOrigStruct,
@@ -386,7 +386,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           type: 'leaf',
           radius: 8,
           particleCount: 10,
-          color: '#a5b4fc',
+          color: '#d4be98',
           x: -160,
           y: fl.y,
           parent: nFigure,
@@ -499,7 +499,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'concept',
         radius: 13,
         particleCount: 16,
-        color: '#00f0ff',
+        color: '#cbd5e1',
         x: -540,
         y: 110,
         parent: nExistWest,
@@ -516,7 +516,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'concept',
         radius: 12,
         particleCount: 14,
-        color: '#c084fc',
+        color: '#c89b54',
         x: -510,
         y: 215,
         parent: nNihilWest,
@@ -533,7 +533,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'leaf',
         radius: 14,
         particleCount: 22,
-        color: '#00f0ff',
+        color: '#cbd5e1',
         x: -420,
         y: 390,
         parent: nAbsurdWest,
@@ -551,8 +551,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'major_hub',
         radius: 28,
         particleCount: 56,
-        color: '#00f0ff',
-        glowColor: '#a855f7',
+        color: '#dde4ee',
+        glowColor: '#7e97b0',
         x: 210,
         y: 115,
         parent: rootPos,
@@ -570,8 +570,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'category',
         radius: 17,
         particleCount: 26,
-        color: '#38bdf8',
-        glowColor: '#6366f1',
+        color: '#7e97b0',
+        glowColor: '#b59a72',
         x: 390,
         y: -95,
         parent: nExistThemes,
@@ -580,15 +580,15 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
       positioned.push(nThinkersGroup);
 
       const thinkersLeaves = [
-        { id: 'mm_tk_0', title: 'Phussios', x: 330, y: -190, r: 8, col: '#7dd3fc' },
-        { id: 'mm_tk_1', title: 'Anxiety', x: 540, y: -230, r: 10, col: '#38bdf8', quote: 'Anxiety is the dizziness of freedom.', auth: 'Søren Kierkegaard' },
-        { id: 'mm_tk_2', title: 'Autism', x: 530, y: -160, r: 8, col: '#7dd3fc' },
-        { id: 'mm_tk_3', title: 'Paillismsstiilsm', x: 670, y: -100, r: 8, col: '#7dd3fc' },
-        { id: 'mm_tk_4', title: 'Interconnectness', x: 690, y: -40, r: 8, col: '#7dd3fc' },
-        { id: 'mm_tk_5', title: 'Fear ism', x: 570, y: 10, r: 8, col: '#7dd3fc' },
-        { id: 'mm_tk_6', title: 'Faxtolism', x: 670, y: 70, r: 8, col: '#7dd3fc' },
-        { id: 'mm_tk_7', title: 'Empatism', x: 720, y: 120, r: 8, col: '#7dd3fc' },
-        { id: 'mm_tk_8', title: 'Nihilism', x: 730, y: 170, r: 10, col: '#c084fc', quote: 'God is dead. God remains dead. And we have killed him.', auth: 'Friedrich Nietzsche' }
+        { id: 'mm_tk_0', title: 'Phussios', x: 330, y: -190, r: 8, col: '#a3adb8' },
+        { id: 'mm_tk_1', title: 'Anxiety', x: 540, y: -230, r: 10, col: '#7e97b0', quote: 'Anxiety is the dizziness of freedom.', auth: 'Søren Kierkegaard' },
+        { id: 'mm_tk_2', title: 'Autism', x: 530, y: -160, r: 8, col: '#a3adb8' },
+        { id: 'mm_tk_3', title: 'Paillismsstiilsm', x: 670, y: -100, r: 8, col: '#a3adb8' },
+        { id: 'mm_tk_4', title: 'Interconnectness', x: 690, y: -40, r: 8, col: '#a3adb8' },
+        { id: 'mm_tk_5', title: 'Fear ism', x: 570, y: 10, r: 8, col: '#a3adb8' },
+        { id: 'mm_tk_6', title: 'Faxtolism', x: 670, y: 70, r: 8, col: '#a3adb8' },
+        { id: 'mm_tk_7', title: 'Empatism', x: 720, y: 120, r: 8, col: '#a3adb8' },
+        { id: 'mm_tk_8', title: 'Nihilism', x: 730, y: 170, r: 10, col: '#c89b54', quote: 'God is dead. God remains dead. And we have killed him.', auth: 'Friedrich Nietzsche' }
       ];
 
       thinkersLeaves.forEach((tk) => {
@@ -617,8 +617,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'category',
         radius: 15,
         particleCount: 20,
-        color: '#00f0ff',
-        glowColor: '#38bdf8',
+        color: '#cbd5e1',
+        glowColor: '#7e97b0',
         x: 430,
         y: 60,
         parent: nExistThemes,
@@ -634,8 +634,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'category',
         radius: 14,
         particleCount: 18,
-        color: '#38bdf8',
-        glowColor: '#0284c7',
+        color: '#7e97b0',
+        glowColor: '#5c748c',
         x: 410,
         y: 125,
         parent: nExistThemes,
@@ -653,8 +653,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'category',
         radius: 13,
         particleCount: 16,
-        color: '#38bdf8',
-        glowColor: '#0284c7',
+        color: '#7e97b0',
+        glowColor: '#5c748c',
         x: 440,
         y: 175,
         parent: nExistThemes,
@@ -670,8 +670,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'quote',
         radius: 13,
         particleCount: 16,
-        color: '#38bdf8',
-        glowColor: '#00f0ff',
+        color: '#7e97b0',
+        glowColor: '#cbd5e1',
         x: 520,
         y: 220,
         parent: nExistThemes,
@@ -686,7 +686,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'quote',
         radius: 11,
         particleCount: 14,
-        color: '#818cf8',
+        color: '#b59a72',
         x: 670,
         y: 290,
         parent: nQuoteEast,
@@ -701,7 +701,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'leaf',
         radius: 8,
         particleCount: 10,
-        color: '#7dd3fc',
+        color: '#a3adb8',
         x: 690,
         y: 360,
         parent: nQuoteEastSub,
@@ -717,8 +717,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'concept',
         radius: 18,
         particleCount: 28,
-        color: '#c084fc',
-        glowColor: '#a855f7',
+        color: '#c89b54',
+        glowColor: '#b59a72',
         x: 270,
         y: 400,
         parent: nExistThemes,
@@ -733,8 +733,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         type: 'quote',
         radius: 14,
         particleCount: 18,
-        color: '#818cf8',
-        glowColor: '#6366f1',
+        color: '#6d9b85',
+        glowColor: '#567c6a',
         x: 350,
         y: 330,
         parent: nExistThemes,
@@ -743,13 +743,13 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
       positioned.push(nQuoteCentralSouth);
 
       const recurrenceSouthLeaves = [
-        { id: 'mm_rc_sig', title: 'Recurrence-signal', x: 140, y: 520, col: '#818cf8' },
-        { id: 'mm_rc_th', title: 'Thought', x: 215, y: 580, col: '#e879f9' },
-        { id: 'mm_rc_nih', title: 'Nihilism', x: 290, y: 585, col: '#e879f9' },
-        { id: 'mm_rc_barr', title: 'Barnotantsation', x: 380, y: 540, col: '#a5b4fc' },
-        { id: 'mm_rc_st', title: 'Statements', x: 490, y: 510, col: '#a5b4fc' },
-        { id: 'mm_rc_nih2', title: 'Nihilism', x: 420, y: 570, col: '#a5b4fc' },
-        { id: 'mm_rc_jrea', title: 'Jreaultser', x: 505, y: 565, col: '#818cf8' }
+        { id: 'mm_rc_sig', title: 'Recurrence-signal', x: 140, y: 520, col: '#7e97b0' },
+        { id: 'mm_rc_th', title: 'Thought', x: 215, y: 580, col: '#b59a72' },
+        { id: 'mm_rc_nih', title: 'Nihilism', x: 290, y: 585, col: '#c89b54' },
+        { id: 'mm_rc_barr', title: 'Barnotantsation', x: 380, y: 540, col: '#a3adb8' },
+        { id: 'mm_rc_st', title: 'Statements', x: 490, y: 510, col: '#a3adb8' },
+        { id: 'mm_rc_nih2', title: 'Nihilism', x: 420, y: 570, col: '#cbd5e1' },
+        { id: 'mm_rc_jrea', title: 'Jreaultser', x: 505, y: 565, col: '#6d9b85' }
       ];
 
       recurrenceSouthLeaves.forEach((rsl) => {
@@ -998,7 +998,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // 1. Deep Cosmic Void Background
+      // 1. Smoky Gunmetal Void Background
       const bgGrad = ctx.createRadialGradient(
         width / 2,
         height / 2,
@@ -1007,9 +1007,9 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         height / 2,
         Math.max(width, height, 100) * 0.85
       );
-      bgGrad.addColorStop(0, '#040714');
-      bgGrad.addColorStop(0.5, '#02040b');
-      bgGrad.addColorStop(1, '#010206');
+      bgGrad.addColorStop(0, '#181c24');
+      bgGrad.addColorStop(0.5, '#141820');
+      bgGrad.addColorStop(1, '#12151a');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
@@ -1018,7 +1018,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
       const vx = Number.isFinite(rawVx) ? rawVx : 180;
       const vy = Number.isFinite(rawVy) ? rawVy : 360;
 
-      // 2. Swirling Nebula Clouds
+      // 2. Subtle Mineral Atmospheric Clouds
       ctx.save();
       ctx.translate(vx, vy);
       ctx.scale(s, s);
@@ -1034,7 +1034,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           neb.radius * pulse
         );
         grad.addColorStop(0, neb.color);
-        grad.addColorStop(0.6, neb.color.replace(/[\d\.]+\)$/, '0.03)'));
+        grad.addColorStop(0.6, neb.color.replace(/[\d\.]+\)$/, '0.025)'));
         grad.addColorStop(1, 'transparent');
         ctx.fillStyle = grad;
         ctx.beginPath();
@@ -1054,7 +1054,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         const uSteps = 16;
         const vSteps = 24;
 
-        ctx.strokeStyle = `rgba(56, 189, 248, ${0.09 * activeTorusOpacity})`;
+        ctx.strokeStyle = `rgba(126, 151, 176, ${0.09 * activeTorusOpacity})`;
 
         for (let i = 0; i < uSteps; i++) {
           const u = (i / uSteps) * Math.PI * 2;
@@ -1081,7 +1081,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           ctx.stroke();
         }
 
-        ctx.strokeStyle = `rgba(168, 85, 247, ${0.07 * activeTorusOpacity})`;
+        ctx.strokeStyle = `rgba(181, 154, 114, ${0.07 * activeTorusOpacity})`;
         for (let j = 0; j < vSteps; j += 2) {
           const v = (j / vSteps) * Math.PI * 2;
           ctx.beginPath();
@@ -1194,9 +1194,9 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
               3 * (1 - u) * Math.pow(u, 2) * cy2 +
               Math.pow(u, 3) * y2;
 
-            ctx.shadowColor = '#00f0ff';
-            ctx.shadowBlur = 14;
-            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = '#cbd5e1';
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = '#e6ecf5';
             ctx.beginPath();
             ctx.arc(px, py, 2.5, 0, Math.PI * 2);
             ctx.fill();
@@ -1213,16 +1213,16 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         };
 
         if (themeNode && existThemesNode) {
-          drawSweepingRiver(themeNode.x, themeNode.y, existThemesNode.x, existThemesNode.y, '#00f0ff', '#a855f7', 0.28, 4);
+          drawSweepingRiver(themeNode.x, themeNode.y, existThemesNode.x, existThemesNode.y, '#cbd5e1', '#b59a72', 0.28, 4);
         }
         if (figureNode && existThemesNode) {
-          drawSweepingRiver(figureNode.x, figureNode.y, existThemesNode.x, existThemesNode.y, '#818cf8', '#00f0ff', -0.16, 3);
+          drawSweepingRiver(figureNode.x, figureNode.y, existThemesNode.x, existThemesNode.y, '#7e97b0', '#cbd5e1', -0.16, 3);
         }
         if (origStructNode && thinkersNode) {
-          drawSweepingRiver(origStructNode.x, origStructNode.y, thinkersNode.x, thinkersNode.y, '#38bdf8', '#818cf8', 0.35, 3);
+          drawSweepingRiver(origStructNode.x, origStructNode.y, thinkersNode.x, thinkersNode.y, '#7e97b0', '#6d9b85', 0.35, 3);
         }
         if (westNihilNode && existThemesNode) {
-          drawSweepingRiver(westNihilNode.x, westNihilNode.y, existThemesNode.x, existThemesNode.y, '#38bdf8', '#c084fc', -0.22, 3);
+          drawSweepingRiver(westNihilNode.x, westNihilNode.y, existThemesNode.x, existThemesNode.y, '#a3adb8', '#c89b54', -0.22, 3);
         }
       }
 
@@ -1246,21 +1246,21 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         ctx.moveTo(p.x, p.y);
         ctx.bezierCurveTo(cx1, cy1, cx2, cy2, node.x, node.y);
 
-        const glowColor = node.color || '#38bdf8';
+        const glowColor = node.color || '#7e97b0';
         ctx.shadowColor = glowColor;
-        ctx.shadowBlur = isSelectedBranch ? 18 : isMajorTrunk ? 12 : 6;
+        ctx.shadowBlur = isSelectedBranch ? 16 : isMajorTrunk ? 10 : 5;
 
         const lineGrad = ctx.createLinearGradient(p.x, p.y, node.x, node.y);
         if (node.level === 1) {
-          lineGrad.addColorStop(0, '#00f0ff');
-          lineGrad.addColorStop(0.5, '#3b82f6');
-          lineGrad.addColorStop(1, '#a855f7');
+          lineGrad.addColorStop(0, '#cbd5e1');
+          lineGrad.addColorStop(0.5, '#7e97b0');
+          lineGrad.addColorStop(1, '#b59a72');
         } else if (node.type === 'major_hub' || p.type === 'major_hub') {
-          lineGrad.addColorStop(0, '#00f0ff');
-          lineGrad.addColorStop(1, '#c084fc');
+          lineGrad.addColorStop(0, '#cbd5e1');
+          lineGrad.addColorStop(1, '#c89b54');
         } else {
-          lineGrad.addColorStop(0, p.color || '#38bdf8');
-          lineGrad.addColorStop(1, node.color || '#00f0ff');
+          lineGrad.addColorStop(0, p.color || '#7e97b0');
+          lineGrad.addColorStop(1, node.color || '#cbd5e1');
         }
 
         ctx.strokeStyle = lineGrad;
@@ -1284,9 +1284,9 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           Math.pow(u, 3) * node.y;
 
         ctx.save();
-        ctx.shadowColor = '#00f0ff';
+        ctx.shadowColor = '#cbd5e1';
         ctx.shadowBlur = 10;
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#e6ecf5';
         ctx.beginPath();
         ctx.arc(px, py, isMajorTrunk ? 2.5 : 1.8, 0, Math.PI * 2);
         ctx.fill();
@@ -1311,10 +1311,10 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           const pillX = -capsuleWidth / 2;
           const pillY = -capsuleHeight / 2;
 
-          ctx.shadowColor = '#00f0ff';
-          ctx.shadowBlur = 20;
-          ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
-          ctx.strokeStyle = 'rgba(0, 240, 255, 0.9)';
+          ctx.shadowColor = '#7e97b0';
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = 'rgba(24, 28, 36, 0.92)';
+          ctx.strokeStyle = 'rgba(203, 213, 225, 0.75)';
           ctx.lineWidth = 1.5;
 
           ctx.beginPath();
@@ -1323,15 +1323,15 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           ctx.stroke();
 
           // Left minus icon [-]
-          ctx.strokeStyle = '#38bdf8';
-          ctx.fillStyle = 'rgba(14, 165, 233, 0.2)';
+          ctx.strokeStyle = '#7e97b0';
+          ctx.fillStyle = 'rgba(126, 151, 176, 0.2)';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.arc(pillX + 20, 0, 7.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
-          ctx.strokeStyle = '#ffffff';
+          ctx.strokeStyle = '#e6ecf5';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
           ctx.moveTo(pillX + 16, 0);
@@ -1339,12 +1339,12 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           ctx.stroke();
 
           // Capsule text
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = '#e6ecf5';
           ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.shadowBlur = 10;
-          ctx.shadowColor = '#00f0ff';
+          ctx.shadowBlur = 6;
+          ctx.shadowColor = '#7e97b0';
           ctx.fillText('JOURNAL314 Ω — Nihiltheistic Hypermarkmap', pillX + 36, 1);
 
           ctx.restore();
@@ -1366,7 +1366,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           const ppy = Math.sin(pAngle) * pDist;
           const pAlpha = 0.3 + 0.5 * Math.sin(t * 1.8 + i);
 
-          ctx.fillStyle = i % 4 === 0 ? '#ffffff' : i % 3 === 0 ? '#c084fc' : node.color || '#00f0ff';
+          ctx.fillStyle = i % 4 === 0 ? '#e6ecf5' : i % 3 === 0 ? '#b59a72' : node.color || '#cbd5e1';
           ctx.globalAlpha = isSelected ? pAlpha * 1.3 : pAlpha;
           ctx.beginPath();
           ctx.arc(ppx, ppy, i % 5 === 0 ? 1.8 : i % 2 === 0 ? 1.2 : 0.8, 0, Math.PI * 2);
@@ -1384,7 +1384,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
 
           const flareGradH = ctx.createLinearGradient(-spikeLen, 0, spikeLen, 0);
           flareGradH.addColorStop(0, 'transparent');
-          flareGradH.addColorStop(0.5, '#ffffff');
+          flareGradH.addColorStop(0.5, '#e6ecf5');
           flareGradH.addColorStop(1, 'transparent');
           ctx.strokeStyle = flareGradH;
           ctx.beginPath();
@@ -1394,7 +1394,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
 
           const flareGradV = ctx.createLinearGradient(0, -spikeLen, 0, spikeLen);
           flareGradV.addColorStop(0, 'transparent');
-          flareGradV.addColorStop(0.5, '#ffffff');
+          flareGradV.addColorStop(0.5, '#e6ecf5');
           flareGradV.addColorStop(1, 'transparent');
           ctx.strokeStyle = flareGradV;
           ctx.beginPath();
@@ -1406,29 +1406,29 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
         }
 
         const haloGrad = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.2);
-        haloGrad.addColorStop(0, node.color || '#00f0ff');
-        haloGrad.addColorStop(0.4, node.glowColor || 'rgba(56, 189, 248, 0.4)');
+        haloGrad.addColorStop(0, node.color || '#cbd5e1');
+        haloGrad.addColorStop(0.4, node.glowColor || 'rgba(126, 151, 176, 0.35)');
         haloGrad.addColorStop(1, 'transparent');
         ctx.fillStyle = haloGrad;
         ctx.beginPath();
         ctx.arc(0, 0, r * 2.2, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.shadowColor = node.color || '#00f0ff';
-        ctx.shadowBlur = isSelected ? 24 : isMajorHub ? 18 : 10;
-        ctx.fillStyle = isSelected ? '#ffffff' : node.color || '#00f0ff';
+        ctx.shadowColor = node.color || '#cbd5e1';
+        ctx.shadowBlur = isSelected ? 22 : isMajorHub ? 16 : 8;
+        ctx.fillStyle = isSelected ? '#e6ecf5' : node.color || '#cbd5e1';
         ctx.beginPath();
         ctx.arc(0, 0, isSelected ? r * 1.25 : r, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#e6ecf5';
         ctx.beginPath();
         ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2);
         ctx.fill();
 
         if (isMatch || isSelected) {
           const ringPulse = 1 + 0.25 * Math.sin(t * 4);
-          ctx.strokeStyle = isMatch ? '#fbbf24' : '#38bdf8';
+          ctx.strokeStyle = isMatch ? '#c89b54' : '#cbd5e1';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(0, 0, r * 2.4 * ringPulse, 0, Math.PI * 2);
@@ -1455,15 +1455,15 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           ctx.font = '400 10.5px system-ui, -apple-system, sans-serif';
         }
 
-        ctx.shadowColor = node.color || '#00f0ff';
-        ctx.shadowBlur = isSelected ? 12 : isMajorHub ? 8 : 4;
+        ctx.shadowColor = node.color || '#7e97b0';
+        ctx.shadowBlur = isSelected ? 10 : isMajorHub ? 6 : 3;
         ctx.fillStyle = isMatch
-          ? '#fef08a'
+          ? '#e8cfa3'
           : isSelected
-          ? '#ffffff'
+          ? '#e6ecf5'
           : isMajorHub
-          ? '#e0f2fe'
-          : '#f1f5f9';
+          ? '#dde4ee'
+          : '#cbd5e1';
 
         ctx.fillText(node.title, textX, textY);
         ctx.restore();
@@ -1479,15 +1479,15 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           const qx = targetNode.x + 24;
           const qy = targetNode.y + 24;
 
-          ctx.strokeStyle = 'rgba(168, 85, 247, 0.4)';
+          ctx.strokeStyle = 'rgba(181, 154, 114, 0.45)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(targetNode.x, targetNode.y);
           ctx.lineTo(qx, qy);
           ctx.stroke();
 
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
-          ctx.strokeStyle = 'rgba(139, 92, 246, 0.5)';
+          ctx.fillStyle = 'rgba(24, 28, 36, 0.88)';
+          ctx.strokeStyle = 'rgba(126, 151, 176, 0.5)';
           ctx.lineWidth = 1;
 
           const quoteWidth = 180;
@@ -1497,13 +1497,13 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = '#f8fafc';
+          ctx.fillStyle = '#e6ecf5';
           ctx.font = 'italic 9px Georgia, serif';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
           ctx.fillText(`“${pq.quote.slice(0, 32)}…”`, qx + 8, qy + 6);
 
-          ctx.fillStyle = '#38bdf8';
+          ctx.fillStyle = '#b59a72';
           ctx.font = 'bold 8px system-ui, sans-serif';
           ctx.fillText(`— ${pq.author}`, qx + 8, qy + 20);
         });
@@ -1528,8 +1528,8 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
     <div
       ref={containerRef}
       style={{ '--header-bottom': `${headerHeight + 32}px` } as React.CSSProperties}
-      className={`relative overflow-hidden select-none font-sans bg-black ${
-        isFullscreen ? 'fixed inset-0 z-50 w-screen h-screen' : 'w-full h-[760px] rounded-xl border border-zinc-800'
+      className={`relative overflow-hidden select-none font-sans bg-[#12151a] ${
+        isFullscreen ? 'fixed inset-0 z-50 w-screen h-screen' : 'w-full h-[760px] rounded-xl border border-[#2c3442]'
       }`}
     >
       {/* 1. Canvas Viewport */}
@@ -1561,76 +1561,55 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           }
         }}
         style={{ touchAction: 'none' }}
-        className="w-full h-full cursor-grab active:cursor-grabbing block focus-visible:outline focus-visible:outline-cyan-400"
+        className="w-full h-full cursor-grab active:cursor-grabbing block focus-visible:outline focus-visible:outline-[#cbd5e1]"
       />
 
-      {/* 2. Floating Holographic Header Panel */}
+      {/* 2. Floating Header Panel */}
       <header
         ref={headerRef}
-        className="absolute top-4 left-4 right-4 sm:right-auto sm:max-w-2xl z-30 p-4 rounded-xl border backdrop-blur-xl transition-all duration-300 pointer-events-auto"
-        style={{
-          backgroundColor: 'rgba(4, 8, 22, 0.72)',
-          borderColor: 'rgba(56, 189, 248, 0.75)',
-          boxShadow:
-            '0 0 25px rgba(0, 240, 255, 0.28), inset 0 0 16px rgba(139, 92, 246, 0.22)'
-        }}
+        className="absolute top-4 left-4 right-4 sm:right-auto sm:max-w-2xl z-30 p-4 rounded-xl border border-[#2c3442] bg-[#181c24]/90 backdrop-blur-xl transition-all duration-300 pointer-events-auto shadow-2xl"
       >
         <div className="flex flex-col space-y-2.5">
           <div>
-            <h1 className="text-lg sm:text-xl font-bold tracking-wide text-white drop-shadow-[0_0_12px_rgba(0,240,255,0.7)] flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-cyan-400 animate-pulse" />
-              <span>JOURNAL314 Ω — Nihiltheistic Hypermap Visual</span>
+            <h1 className="text-lg sm:text-xl font-bold tracking-wide text-[#e6ecf5] flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-[#c89b54]" />
+              <span>JOURNAL314 Ω — Nihiltheistic Concept Map</span>
             </h1>
-            <p className="text-xs font-mono text-cyan-300/90 tracking-wider mt-0.5">
-              {stats ? `2 root trees · ${stats.totalNodes.toLocaleString()} saved nodes` : 'Visual reference map · saved graph loading'}
+            <p className="text-xs font-mono text-[#9aa6b8] tracking-wider mt-0.5">
+              {stats ? `2 root trees · ${stats.totalNodes.toLocaleString()} saved notes` : 'Visual reference map · saved graph loading'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
               onClick={handleExpandAll}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium text-cyan-200 border transition-all duration-200 hover:text-white flex items-center gap-1.5 active:scale-95"
-              style={{
-                backgroundColor: 'rgba(8, 24, 48, 0.65)',
-                borderColor: 'rgba(56, 189, 248, 0.8)',
-                boxShadow: '0 0 10px rgba(56, 189, 248, 0.3)'
-              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#cbd5e1] bg-[#242b37] hover:bg-[#2c3442] border border-[#343e4f] transition-all duration-200 hover:text-white flex items-center gap-1.5 active:scale-95"
             >
-              <ChevronDown className="w-3.5 h-3.5 text-cyan-400" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#7e97b0]" />
               <span>Expand all</span>
             </button>
 
             <button
               onClick={handleCollapseAll}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium text-purple-200 border transition-all duration-200 hover:text-white flex items-center gap-1.5 active:scale-95"
-              style={{
-                backgroundColor: 'rgba(28, 12, 48, 0.65)',
-                borderColor: 'rgba(168, 85, 247, 0.8)',
-                boxShadow: '0 0 10px rgba(168, 85, 247, 0.3)'
-              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium text-[#cbd5e1] bg-[#242b37] hover:bg-[#2c3442] border border-[#343e4f] transition-all duration-200 hover:text-white flex items-center gap-1.5 active:scale-95"
             >
-              <ChevronRight className="w-3.5 h-3.5 text-purple-400" />
+              <ChevronRight className="w-3.5 h-3.5 text-[#b59a72]" />
               <span>Collapse all</span>
             </button>
 
             <div className="relative flex-1 min-w-[170px]">
-              <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-3 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-[#7e97b0] absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search the mindmap..."
-                className="w-full rounded-lg pl-8 pr-7 py-1.5 text-xs text-white placeholder-cyan-400/50 border transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-cyan-400"
-                style={{
-                  backgroundColor: 'rgba(3, 7, 18, 0.7)',
-                  borderColor: 'rgba(56, 189, 248, 0.7)',
-                  boxShadow: 'inset 0 0 8px rgba(56, 189, 248, 0.2)'
-                }}
+                className="w-full rounded-lg pl-8 pr-7 py-1.5 text-xs text-[#e6ecf5] placeholder-[#6b778a] bg-[#12151a]/90 border border-[#2c3442] transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-[#7e97b0]"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-2.5 text-cyan-400 hover:text-white"
+                  className="absolute right-2.5 top-2.5 text-[#9aa6b8] hover:text-white"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1651,7 +1630,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
               type: 'root' as const,
               radius: 20,
               particleCount: 32,
-              color: '#00f0ff',
+              color: '#cbd5e1',
               quoteText: canonicalTreeData.payload_text,
               warrant: canonicalTreeData.warrant_category as any,
               epistemicStatus: canonicalTreeData.epistemic_status
@@ -1664,15 +1643,10 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
             setDrawerOpen(true);
           }
         }}
-        className="absolute top-[var(--header-bottom)] left-6 max-w-[calc(100%-3rem)] z-20 px-3.5 py-1.5 rounded-full border backdrop-blur-md cursor-pointer transition-all duration-200 hover:scale-105 flex items-center gap-2 group"
-        style={{
-          backgroundColor: 'rgba(2, 6, 23, 0.8)',
-          borderColor: 'rgba(0, 240, 255, 0.85)',
-          boxShadow: '0 0 16px rgba(0, 240, 255, 0.4), inset 0 0 8px rgba(0, 240, 255, 0.2)'
-        }}
+        className="absolute top-[var(--header-bottom)] left-6 max-w-[calc(100%-3rem)] z-20 px-3.5 py-1.5 rounded-full border border-[#3a4557] bg-[#181c24]/90 backdrop-blur-md cursor-pointer transition-all duration-200 hover:border-[#cbd5e1] flex items-center gap-2 group shadow-lg"
       >
-        <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
-        <span className="truncate text-xs font-mono font-bold text-cyan-200 tracking-wide group-hover:text-white">
+        <span className="w-2 h-2 rounded-full bg-[#7e97b0]"></span>
+        <span className="truncate text-xs font-mono font-bold text-[#cbd5e1] tracking-wide group-hover:text-white">
           {viewSourceMode === 'canonical_cosmos' && canonicalTreeData
             ? `[-] ${canonicalTreeData.title}`
             : '[-] JOURNAL314 Ω — Nihiltheistic Hypermarkmap'}
@@ -1682,32 +1656,28 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
       {/* 4. Floating Viewport & Visual Auxiliary Controls */}
       <div className="absolute top-[calc(var(--header-bottom)+3rem)] xl:top-4 right-4 z-30 flex max-w-[calc(100%-2rem)] flex-wrap justify-end items-center gap-2 pointer-events-auto">
         <div
-          className="flex items-center rounded-lg border p-1 backdrop-blur-md text-xs"
-          style={{
-            backgroundColor: 'rgba(4, 8, 22, 0.75)',
-            borderColor: 'rgba(56, 189, 248, 0.5)'
-          }}
+          className="flex items-center rounded-lg border border-[#2c3442] bg-[#181c24]/90 p-1 backdrop-blur-md text-xs"
         >
           <button
             onClick={() => setViewSourceMode('markmap')}
             className={`px-2.5 py-1 rounded text-xs font-medium transition ${
               viewSourceMode === 'markmap'
-                ? 'bg-cyan-500 text-zinc-950 font-bold shadow-[0_0_8px_rgba(0,240,255,0.6)]'
-                : 'text-cyan-300 hover:text-white'
+                ? 'bg-[#cbd5e1] text-[#12151a] font-bold'
+                : 'text-[#9aa6b8] hover:text-[#e6ecf5]'
             }`}
           >
-            Markmap Topology
+            Markmap Overview
           </button>
           <button
             onClick={() => { setCanonicalExpanded(false); setAllCollapsed(false); setViewSourceMode('canonical_cosmos'); }}
             disabled={!canonicalTreeData}
             className={`px-2.5 py-1 rounded text-xs font-medium transition ${
               viewSourceMode === 'canonical_cosmos'
-                ? 'bg-purple-500 text-zinc-950 font-bold shadow-[0_0_8px_rgba(168,85,247,0.6)]'
-                : 'text-purple-300 hover:text-white'
+                ? 'bg-[#b59a72] text-[#12151a] font-bold'
+                : 'text-[#9aa6b8] hover:text-[#e6ecf5]'
             }`}
           >
-            Canonical 1,808 Matrix
+            Saved Corpus Tree
           </button>
         </div>
 
@@ -1715,10 +1685,10 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           onClick={() => setShowQuotes((prev) => !prev)}
           className={`p-2 rounded-lg border backdrop-blur-md transition ${
             showQuotes
-              ? 'bg-cyan-950/80 text-cyan-300 border-cyan-500/80 shadow-[0_0_8px_rgba(0,240,255,0.4)]'
-              : 'bg-zinc-900/80 text-zinc-400 border-zinc-700'
+              ? 'bg-[#242b37] text-[#e6ecf5] border-[#7e97b0]'
+              : 'bg-[#181c24]/90 text-[#9aa6b8] border-[#2c3442]'
           }`}
-          title="Toggle Floating Philosophical Quotes"
+          title="Toggle Floating Philosophical Quotations"
         >
           <Quote className="w-4 h-4" />
         </button>
@@ -1730,7 +1700,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
               scale: Math.min(prev.scale * 1.25, 3.2)
             }))
           }
-          className="p-2 rounded-lg bg-zinc-950/80 text-cyan-300 border border-cyan-500/50 hover:border-cyan-400 backdrop-blur-md"
+          className="p-2 rounded-lg bg-[#181c24]/90 text-[#cbd5e1] border border-[#2c3442] hover:border-[#7e97b0] backdrop-blur-md"
           title="Zoom In"
         >
           <ZoomIn className="w-4 h-4" />
@@ -1743,7 +1713,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
               scale: Math.max(prev.scale * 0.8, 0.25)
             }))
           }
-          className="p-2 rounded-lg bg-zinc-950/80 text-cyan-300 border border-cyan-500/50 hover:border-cyan-400 backdrop-blur-md"
+          className="p-2 rounded-lg bg-[#181c24]/90 text-[#cbd5e1] border border-[#2c3442] hover:border-[#7e97b0] backdrop-blur-md"
           title="Zoom Out"
         >
           <ZoomOut className="w-4 h-4" />
@@ -1751,7 +1721,7 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
 
         <button
           onClick={handleResetView}
-          className="p-2 rounded-lg bg-zinc-950/80 text-cyan-300 border border-cyan-500/50 hover:border-cyan-400 backdrop-blur-md"
+          className="p-2 rounded-lg bg-[#181c24]/90 text-[#cbd5e1] border border-[#2c3442] hover:border-[#7e97b0] backdrop-blur-md"
           title="Center & Reset View"
         >
           <Maximize2 className="w-4 h-4" />
@@ -1801,57 +1771,52 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
             }
             setIsFullscreen(true);
           }}
-          className="p-2 rounded-lg bg-zinc-950/80 text-purple-300 border border-purple-500/50 hover:border-purple-400 backdrop-blur-md"
-          title={isFullscreen ? 'Exit Fullscreen' : 'Immersive Cosmic Viewport'}
+          className="p-2 rounded-lg bg-[#181c24]/90 text-[#b59a72] border border-[#2c3442] hover:border-[#b59a72] backdrop-blur-md"
+          title={isFullscreen ? 'Exit Fullscreen' : 'Full-Screen Reading View'}
         >
           {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
         </button>
       </div>
 
       {/* 5. Ambient Navigation Hint */}
-      <footer className="absolute bottom-4 left-4 right-4 z-20 flex flex-wrap items-center gap-2 text-[9px] sm:text-[11px] font-mono text-cyan-300/70 pointer-events-none">
-        <span className="hidden sm:inline px-2 py-1 rounded bg-black/60 backdrop-blur-md border border-cyan-500/30">
+      <footer className="absolute bottom-4 left-4 right-4 z-20 flex flex-wrap items-center gap-2 text-[9px] sm:text-[11px] font-mono text-[#9aa6b8] pointer-events-none">
+        <span className="hidden sm:inline px-2 py-1 rounded bg-[#181c24]/85 backdrop-blur-md border border-[#2c3442]">
           • Pan: Drag canvas
         </span>
-        <span className="hidden sm:inline px-2 py-1 rounded bg-black/60 backdrop-blur-md border border-cyan-500/30">
+        <span className="hidden sm:inline px-2 py-1 rounded bg-[#181c24]/85 backdrop-blur-md border border-[#2c3442]">
           • Zoom: Mouse wheel
         </span>
-        <span className="px-2 py-1 rounded bg-black/60 backdrop-blur-md border border-cyan-500/30">
-          • Inspect: Click luminous node
+        <span className="px-2 py-1 rounded bg-[#181c24]/85 backdrop-blur-md border border-[#2c3442]">
+          • Inspect: Click any node
         </span>
       </footer>
 
-      {/* 6. Luminous Glassmorphic Node Inspector Drawer */}
+      {/* 6. Node Inspector Drawer */}
       {drawerOpen && selectedNode && (
         <aside
-          className="absolute top-0 right-0 bottom-0 w-full sm:w-[420px] z-40 p-5 flex flex-col backdrop-blur-2xl border-l transition-transform duration-300 shadow-2xl overflow-y-auto"
-          style={{
-            backgroundColor: 'rgba(2, 6, 20, 0.88)',
-            borderColor: 'rgba(0, 240, 255, 0.6)',
-            boxShadow: '-10px 0 35px rgba(0, 240, 255, 0.2)'
-          }}
+          className="absolute top-0 right-0 bottom-0 w-full sm:w-[420px] z-40 p-5 flex flex-col bg-[#181c24]/95 backdrop-blur-2xl border-l border-[#2c3442] transition-transform duration-300 shadow-2xl overflow-y-auto"
         >
-          <div className="flex items-start justify-between pb-4 border-b border-cyan-500/30">
+          <div className="flex items-start justify-between pb-4 border-b border-[#2c3442]">
             <div>
-              <div className="flex items-center gap-2 text-[10px] font-mono text-cyan-400 uppercase tracking-widest">
-                <span>{(selectedNode.type ?? 'node').toUpperCase()}</span>
+              <div className="flex items-center gap-2 text-[10px] font-mono text-[#7e97b0] uppercase tracking-widest">
+                <span>{(selectedNode.type ?? 'note').toUpperCase()}</span>
                 {selectedNode.warrant && (
-                  <span className="px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-500/60 text-cyan-300">
+                  <span className="px-1.5 py-0.5 rounded bg-[#242b37] border border-[#343e4f] text-[#cbd5e1]">
                     {selectedNode.warrant}
                   </span>
                 )}
                 {selectedNode.epistemicStatus && (
-                  <span className="text-zinc-400">• {selectedNode.epistemicStatus}</span>
+                  <span className="text-[#9aa6b8]">• {selectedNode.epistemicStatus}</span>
                 )}
               </div>
-              <h2 className="text-base font-bold text-white mt-1 leading-snug drop-shadow-[0_0_8px_rgba(0,240,255,0.5)]">
+              <h2 className="text-base font-bold text-[#e6ecf5] mt-1 leading-snug">
                 {selectedNode.title}
               </h2>
             </div>
             <button
               onClick={() => setDrawerOpen(false)}
               aria-label="Close inspector"
-              className="p-1 rounded-lg text-cyan-400 hover:text-white hover:bg-cyan-950/50 transition"
+              className="p-1 rounded-lg text-[#9aa6b8] hover:text-white hover:bg-[#242b37] transition"
             >
               <X className="w-5 h-5" />
             </button>
@@ -1860,67 +1825,63 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
           <div className="mt-4 space-y-4 text-xs">
             {selectedNode.quoteText && (
               <div
-                className="p-4 rounded-xl border space-y-1.5"
-                style={{
-                  backgroundColor: 'rgba(8, 16, 36, 0.75)',
-                  borderColor: 'rgba(56, 189, 248, 0.5)'
-                }}
+                className="p-4 rounded-xl bg-[#1b2029] border border-[#2c3442] space-y-1.5"
               >
-                <div className="text-[10px] font-mono text-cyan-400 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="text-[10px] font-mono text-[#b59a72] uppercase tracking-wider flex items-center gap-1.5">
                   <Quote className="w-3 h-3" />
-                  <span>Philosophical Fragment / Quote</span>
+                  <span>Philosophical Passage</span>
                 </div>
-                <p className="italic font-serif text-sm text-cyan-100 leading-relaxed">
+                <p className="italic font-serif text-sm text-[#e6ecf5] leading-relaxed">
                   “{selectedNode.quoteText}”
                 </p>
                 {selectedNode.author && (
-                  <p className="text-[11px] font-mono text-cyan-400 text-right">
+                  <p className="text-[11px] font-mono text-[#9aa6b8] text-right">
                     — {selectedNode.author}
                   </p>
                 )}
               </div>
             )}
 
-            <div className="p-3.5 rounded-xl bg-black/60 border border-zinc-800 space-y-2 font-mono text-xs">
-              <div className="text-[10px] text-zinc-400 uppercase tracking-wider">
-                Topological Properties
+            <div className="p-3.5 rounded-xl bg-[#1b2029] border border-[#2c3442] space-y-2 font-mono text-xs">
+              <div className="text-[10px] text-[#9aa6b8] uppercase tracking-wider">
+                Structural Details
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px]">
                 <div>
-                  <span className="text-zinc-500 block">Hierarchy Depth:</span>
-                  <span className="text-cyan-300 font-bold">Level {selectedNode.level}</span>
+                  <span className="text-[#6b778a] block">Outline Depth:</span>
+                  <span className="text-[#cbd5e1] font-bold">Level {selectedNode.level}</span>
                 </div>
                 <div>
-                  <span className="text-zinc-500 block">Radiance Core:</span>
-                  <span className="text-purple-300 font-bold">{selectedNode.radius || 10}px</span>
+                  <span className="text-[#6b778a] block">Marker Size:</span>
+                  <span className="text-[#b59a72] font-bold">{selectedNode.radius || 10}px</span>
                 </div>
                 <div>
-                  <span className="text-zinc-500 block">Particle Aura:</span>
-                  <span className="text-cyan-300 font-bold">
+                  <span className="text-[#6b778a] block">Visual Weight:</span>
+                  <span className="text-[#7e97b0] font-bold">
                     {selectedNode.particleCount || 12} points
                   </span>
                 </div>
                 <div>
-                  <span className="text-zinc-500 block">Corpus Integrity:</span>
-                  <span className="text-emerald-400 font-bold">{viewSourceMode === 'canonical_cosmos' ? 'Saved graph' : 'Visual reference'}</span>
+                  <span className="text-[#6b778a] block">Source Mode:</span>
+                  <span className="text-[#6d9b85] font-bold">{viewSourceMode === 'canonical_cosmos' ? 'Saved graph' : 'Visual reference'}</span>
                 </div>
               </div>
             </div>
 
             {selectedNode.children && selectedNode.children.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
-                  Connected Cognitive Threads ({selectedNode.children.length})
+                <div className="text-[10px] font-mono text-[#9aa6b8] uppercase tracking-wider">
+                  Connected Subtopics ({selectedNode.children.length})
                 </div>
                 <div className="space-y-1 max-h-48 overflow-y-auto pr-1">
                   {selectedNode.children.map((child) => (
                     <button
                       key={child.id}
                       onClick={() => setSelectedNode(child)}
-                      className="w-full text-left p-2 rounded-lg bg-zinc-950/70 border border-zinc-800/80 hover:border-cyan-500/60 hover:bg-cyan-950/30 text-zinc-300 hover:text-white transition flex items-center justify-between"
+                      className="w-full text-left p-2 rounded-lg bg-[#1b2029] border border-[#2c3442] hover:border-[#7e97b0] hover:bg-[#242b37] text-[#cbd5e1] hover:text-white transition flex items-center justify-between"
                     >
                       <span className="truncate">{child.title}</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-cyan-400 flex-shrink-0" />
+                      <ChevronRight className="w-3.5 h-3.5 text-[#7e97b0] flex-shrink-0" />
                     </button>
                   ))}
                 </div>
@@ -1929,27 +1890,24 @@ export const GroundedEpistemicTopology: React.FC<GroundedEpistemicTopologyProps>
 
             {viewSourceMode === 'canonical_cosmos' && onDensifyCanonicalNode && selectedNode.id !== 'root_cosmos' && (
               <div className="pt-2 space-y-2">
-                <button disabled={generating} className="w-full rounded-xl border border-cyan-500 bg-cyan-950 px-4 py-3 font-bold text-cyan-100 disabled:opacity-50" onClick={async () => {
+                <button disabled={generating} className="w-full rounded-xl border border-[#7e97b0] bg-[#242b37] hover:bg-[#2c3442] px-4 py-3 font-bold text-[#e6ecf5] disabled:opacity-50" onClick={async () => {
                   setGenerating(true); setGenerationError(null);
                   try { await onDensifyCanonicalNode(selectedNode.id); }
                   catch (error) { setGenerationError(error instanceof Error ? error.message : 'Generation failed. Please retry.'); }
                   finally { setGenerating(false); }
                 }}>{generating ? 'Generating proposals…' : aiConfigured ? 'Generate OpenRouter proposals' : 'Generate offline proposals'}</button>
-                <p className="text-zinc-400">Generated branches remain proposals awaiting review.</p>
-                {generationError && <p role="alert" className="text-rose-300">{generationError}</p>}
+                <p className="text-[#9aa6b8]">Generated branches remain proposals awaiting review.</p>
+                {generationError && <p role="alert" className="text-[#b85c5c]">{generationError}</p>}
               </div>
             )}
             {onTriggerResearchLoop && (
               <div className="pt-2">
                 <button
                   onClick={() => onTriggerResearchLoop(selectedNode.title)}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-black flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 transition-all duration-200 active:scale-95"
-                  style={{
-                    background: 'linear-gradient(135deg, #00f0ff 0%, #38bdf8 100%)'
-                  }}
+                  className="w-full py-2.5 px-4 rounded-xl text-xs font-bold text-[#12151a] bg-[#cbd5e1] hover:bg-[#e6ecf5] flex items-center justify-center gap-2 transition-all duration-200 active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>Initiate PEC-Ω Research Cycle on this Node</span>
+                  <span>Open Research Inquiry on this Note</span>
                 </button>
               </div>
             )}

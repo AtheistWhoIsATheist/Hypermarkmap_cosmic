@@ -138,9 +138,9 @@ export function ArchitectShell() {
               </span>
               <a
                 href="/"
-                className="rounded-md border border-zinc-700 px-2.5 py-1 text-zinc-400 transition-colors hover:border-cyan-400/40 hover:text-cyan-200"
+                className="rounded-md border border-[#b4c0d0]/22 bg-[#1b2029] px-2.5 py-1 text-[#cbd5e1] transition-colors hover:border-[#b4c0d0]/45 hover:bg-[#242b37] hover:text-[#e6ecf5]"
               >
-                Hypermarkmap
+                Knowledge Map
               </a>
             </div>
           </div>

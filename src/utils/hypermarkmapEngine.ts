@@ -905,24 +905,24 @@ export function layoutNormalizedTreeToCanvas(
 
   const getVisualStyle = (node: NormalizedTreeNode) => {
     if (node.type === 'root') {
-      return { radius: 22, color: '#e0f7ff', glowColor: 'rgba(0, 240, 255, 0.72)', thematicGroup: 'Root Architecture' };
+      return { radius: 22, color: '#dde4ee', glowColor: 'rgba(221, 228, 238, 0.45)', thematicGroup: 'Root Architecture' };
     }
     if (node.type === 'orphan') {
-      return { radius: 11, color: '#a78bfa', glowColor: 'rgba(167, 139, 250, 0.55)', thematicGroup: 'Isolated Aporias' };
+      return { radius: 11, color: '#c89b54', glowColor: 'rgba(200, 155, 84, 0.42)', thematicGroup: 'Unlinked Questions' };
     }
     if (node.type === 'blockquote') {
-      return { radius: 10, color: '#38bdf8', glowColor: 'rgba(56, 189, 248, 0.55)', thematicGroup: 'Verbatim Quotations' };
+      return { radius: 10, color: '#7e97b0', glowColor: 'rgba(126, 151, 176, 0.42)', thematicGroup: 'Source Quotations' };
     }
     if (node.type === 'code') {
-      return { radius: 9, color: '#22d3ee', glowColor: 'rgba(34, 211, 238, 0.45)', thematicGroup: 'Formal Notation' };
+      return { radius: 9, color: '#9aa6b8', glowColor: 'rgba(154, 166, 184, 0.38)', thematicGroup: 'Formal Notation' };
     }
     if (node.depth === 1) {
-      return { radius: 16, color: '#00f0ff', glowColor: 'rgba(0, 240, 255, 0.62)', thematicGroup: 'Primary Branches' };
+      return { radius: 16, color: '#cbd5e1', glowColor: 'rgba(203, 213, 225, 0.45)', thematicGroup: 'Primary Branches' };
     }
     if (node.depth === 2) {
-      return { radius: 12, color: '#818cf8', glowColor: 'rgba(129, 140, 248, 0.52)', thematicGroup: 'Secondary Inquiry' };
+      return { radius: 12, color: '#a3adb8', glowColor: 'rgba(163, 173, 184, 0.38)', thematicGroup: 'Secondary Inquiry' };
     }
-    return { radius: 8.5, color: '#c084fc', glowColor: 'rgba(192, 132, 252, 0.46)', thematicGroup: 'Conceptual Leaves' };
+    return { radius: 8.5, color: '#708096', glowColor: 'rgba(112, 128, 150, 0.34)', thematicGroup: 'Conceptual Notes' };
   };
 
   const toPositionedNode = (

@@ -380,6 +380,112 @@ export function initSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_kg_edges_layer_status ON kg_edges(layer, status);
     CREATE INDEX IF NOT EXISTS idx_kg_edges_endpoints ON kg_edges(from_id, to_id);
     CREATE INDEX IF NOT EXISTS idx_kg_discourse_layer ON kg_discourse_edges(layer);
+
+    -- =========================================================================
+    -- PHILOVOID EPISTEMIC GOVERNANCE & RUNTIME INTELLIGENCE TABLES (ADDITIVE)
+    -- =========================================================================
+
+    CREATE TABLE IF NOT EXISTS philovoid_claims (
+      id TEXT PRIMARY KEY,
+      claim_family_id TEXT NOT NULL,
+      revision_id INTEGER NOT NULL DEFAULT 1,
+      supersedes_id TEXT,
+      is_current INTEGER NOT NULL DEFAULT 1,
+      proposition TEXT NOT NULL,
+      register TEXT NOT NULL,
+      nothingness_sense TEXT,
+      universality_axis TEXT NOT NULL DEFAULT 'U1',
+      distributional_scope TEXT NOT NULL DEFAULT 'single_source',
+      epistemic_status TEXT NOT NULL DEFAULT 'editorial',
+      quarantine_gate TEXT,
+      evidence_polarity TEXT NOT NULL DEFAULT 'supporting',
+      disconfirmation_search TEXT NOT NULL DEFAULT '',
+      defeat_contour TEXT NOT NULL,
+      bridge_argument TEXT,
+      closure_conceptual INTEGER NOT NULL DEFAULT 0,
+      closure_explanatory INTEGER NOT NULL DEFAULT 0,
+      closure_ontological INTEGER NOT NULL DEFAULT 0,
+      confidence_vector_json TEXT NOT NULL,
+      source_ancestry_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS philovoid_aporias (
+      id TEXT PRIMARY KEY,
+      code TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      tension TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      related_registers_json TEXT NOT NULL DEFAULT '[]',
+      counter_witnesses_json TEXT NOT NULL DEFAULT '[]',
+      resolution_conditions TEXT NOT NULL DEFAULT '',
+      is_canonical INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS philovoid_counter_witnesses (
+      id TEXT PRIMARY KEY,
+      thinker TEXT NOT NULL,
+      tradition TEXT NOT NULL,
+      core_objection TEXT NOT NULL,
+      target_stage_or_claim TEXT NOT NULL,
+      non_fit_category TEXT NOT NULL DEFAULT 'tragic_immanence',
+      source_reference TEXT NOT NULL DEFAULT '',
+      strength_rating TEXT NOT NULL DEFAULT 'serious',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS philovoid_doctrine_mutations (
+      id TEXT PRIMARY KEY,
+      target_scope TEXT NOT NULL,
+      proposed_change TEXT NOT NULL,
+      rationale TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'PROPOSED_NONCANONICAL',
+      proposed_by TEXT NOT NULL DEFAULT 'philovoid_runtime',
+      authorized_by TEXT,
+      decision_notes TEXT,
+      created_at TEXT NOT NULL,
+      decided_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS philovoid_research_sessions (
+      id TEXT PRIMARY KEY,
+      topic TEXT NOT NULL,
+      intensity TEXT NOT NULL DEFAULT 'comprehensive',
+      frozen_scope_json TEXT NOT NULL DEFAULT '[]',
+      scope_version INTEGER NOT NULL DEFAULT 1,
+      current_cycle INTEGER NOT NULL DEFAULT 0,
+      max_cycles INTEGER NOT NULL DEFAULT 4,
+      null_cycle_streak INTEGER NOT NULL DEFAULT 0,
+      max_null_cycles INTEGER NOT NULL DEFAULT 2,
+      saturation_level TEXT NOT NULL DEFAULT 'SAT-1',
+      saturation_status TEXT NOT NULL DEFAULT 'UNASSESSED',
+      invalidation_reason TEXT,
+      checkpoint_phase TEXT NOT NULL DEFAULT 'Alpha_Target_Scoping',
+      deltas_json TEXT NOT NULL DEFAULT '[]',
+      completion_gates_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS philovoid_arch_records (
+      id TEXT PRIMARY KEY,
+      session_id TEXT,
+      adequacy_claim TEXT NOT NULL,
+      advance_falsification_condition TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'UNFALSIFIED',
+      counterexample TEXT,
+      invalidated_session_ids_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_pv_claims_family ON philovoid_claims(claim_family_id, revision_id);
+    CREATE INDEX IF NOT EXISTS idx_pv_aporias_code ON philovoid_aporias(code);
+    CREATE INDEX IF NOT EXISTS idx_pv_mutations_status ON philovoid_doctrine_mutations(status);
+    CREATE INDEX IF NOT EXISTS idx_pv_sessions_status ON philovoid_research_sessions(saturation_status);
+    CREATE INDEX IF NOT EXISTS idx_pv_arch_session ON philovoid_arch_records(session_id);
   `);
 
   // Auto-clean any abandoned running jobs on startup (Contract Acceptance Criterion A18)

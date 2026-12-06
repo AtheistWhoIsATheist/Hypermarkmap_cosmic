@@ -436,9 +436,9 @@ export const DialecticEngineView: React.FC = () => {
               </p>
             </div>
 
-            <div className="p-4 rounded-lg bg-purple-500/10 border border-purple-500/30 text-purple-300 space-y-1">
+            <div className="p-4 rounded-lg bg-[#222b36]/80 border border-[#7e97b0]/35 text-[#d5e1ee] space-y-1">
               <div className="font-bold flex items-center gap-2">
-                <span className="px-1.5 py-0.5 rounded bg-purple-500 text-zinc-950 text-[10px]">W2</span>
+                <span className="px-1.5 py-0.5 rounded bg-[#7e97b0] text-[#12151a] text-[10px]">W2</span>
                 <span>RESEMBLANCE / STRUCTURAL RESONANCE</span>
               </div>
               <p className="text-xs text-zinc-300 font-sans pl-6">
@@ -471,7 +471,7 @@ export const DialecticEngineView: React.FC = () => {
 
       {/* Propose Claim Modal */}
       {showAddClaim && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0d1015]/80 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateClaim}
             className="bg-zinc-950 border border-zinc-800 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl"

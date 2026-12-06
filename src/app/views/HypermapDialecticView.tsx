@@ -160,21 +160,21 @@ export const HypermapDialecticView: React.FC<HypermapDialecticViewProps> = ({
 
   // Node Color Mapper
   const getNodeColor = (type: string, warrant?: string) => {
-    if (type === 'cosmos') return '#f59e0b'; // amber-500
-    if (type === 'root') return '#d97706'; // amber-600
-    if (type === 'domain') return '#eab308'; // yellow-500
-    if (type === 'category') return '#8b5cf6'; // purple-500
-    if (type === 'paradox') return '#f43f5e'; // rose-500
-    if (type === 'objection') return '#f97316'; // orange-500
-    if (type === 'revision') return '#a855f7'; // violet-500
-    if (type === 'insight') return '#06b6d4'; // cyan-500
-    if (warrant === 'W0') return '#94a3b8'; // slate-400
-    if (warrant === 'W1') return '#38bdf8'; // sky-400
-    if (warrant === 'W2') return '#34d399'; // emerald-400
-    if (warrant === 'W3') return '#fbbf24'; // amber-400
-    if (warrant === 'W4') return '#f87171'; // red-400
-    if (warrant === 'W5') return '#e11d48'; // rose-600
-    return '#10b981'; // emerald-500
+    if (type === 'cosmos') return '#c89b54';
+    if (type === 'root') return '#b59a72';
+    if (type === 'domain') return '#cbd5e1';
+    if (type === 'category') return '#7e97b0';
+    if (type === 'paradox') return '#b85c5c';
+    if (type === 'objection') return '#c48358';
+    if (type === 'revision') return '#a3adb8';
+    if (type === 'insight') return '#6d9b85';
+    if (warrant === 'W0') return '#708096';
+    if (warrant === 'W1') return '#7e97b0';
+    if (warrant === 'W2') return '#6d9b85';
+    if (warrant === 'W3') return '#c89b54';
+    if (warrant === 'W4') return '#b85c5c';
+    if (warrant === 'W5') return '#9e4747';
+    return '#6d9b85';
   };
 
   // Node Type Label
@@ -651,15 +651,15 @@ export const HypermapDialecticView: React.FC<HypermapDialecticViewProps> = ({
           {/* Root Tree Switcher & Visual Engine Mode Toggle */}
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Visual Engine Mode Switcher */}
-            <div className="flex items-center rounded-xl p-1 bg-zinc-950 border border-cyan-500/40 shadow-[0_0_15px_rgba(0,240,255,0.15)]">
+            <div className="flex items-center rounded-xl p-1 bg-[#1b2029] border border-[#b4c0d0]/22">
               <button
                 onClick={() => setVisualEngine('grounded_topology')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 ${
                   visualEngine === 'grounded_topology'
-                    ? 'bg-cyan-500 text-zinc-950 shadow-[0_0_12px_rgba(0,240,255,0.6)] font-bold'
-                    : 'text-cyan-300 hover:text-white'
+                    ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#b4c0d0]/30 font-semibold'
+                    : 'text-[#9aa6b8] hover:text-[#e6ecf5]'
                 }`}
-                title="Luminous Cosmic Void Epistemic Topology with 3D Torus Vortex"
+                title="Interactive Knowledge Map View"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Grounded Topology</span>

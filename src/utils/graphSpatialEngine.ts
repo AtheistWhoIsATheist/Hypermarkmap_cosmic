@@ -114,10 +114,10 @@ export const LOD_THRESHOLDS = {
 } as const;
 
 export const LOD_TIER_LABELS: Record<LoDTier, { name: string; description: string }> = {
-  0: { name: 'Tier 0: Macro Constellation', description: 'Baseline Nodes + Document Supernodes + Bundled Meta-Edges' },
-  1: { name: 'Tier 1: Structural Meso', description: 'Section Hubs & Primary Concept Hubs' },
-  2: { name: 'Tier 2: Conceptual Micro', description: 'Granular Concepts & In-Frustum Propositions' },
-  3: { name: 'Tier 3: Deep Inspection', description: 'Full Headlines, Provenance Badges & Relation Predicates' }
+  0: { name: 'Overview Scale', description: 'Major themes, traditions, and core concepts across the library.' },
+  1: { name: 'Branch Scale', description: 'Section structure, key thinkers, and primary thematic branches.' },
+  2: { name: 'Passage Scale', description: 'Individual concepts, claims, and connected source notes in view.' },
+  3: { name: 'Passage Scale', description: 'Detailed headings, textual warrants, and named philosophical relations.' }
 };
 
 export function getLoDTier(scale: number | null | undefined): LoDTier {
@@ -513,8 +513,8 @@ export function projectViewGraph(params: {
           level: 2,
           type: 'section',
           radius: 14,
-          color: '#818cf8',
-          glowColor: 'rgba(129, 140, 248, 0.45)',
+          color: '#7e97b0',
+          glowColor: 'rgba(126, 151, 176, 0.35)',
           x: secX,
           y: secY,
           isMatch: secMatch,
@@ -590,13 +590,13 @@ export function projectViewGraph(params: {
             type: concept.nodeKind,
             radius: isUnresolved ? 8 : isProposition ? 7 : 11,
             color: isUnresolved
-              ? '#f59e0b'
+              ? '#c89b54'
               : concept.confidenceStatus === 'source-explicit'
-              ? '#10b981'
+              ? '#6d9b85'
               : isProposition
-              ? '#06b6d4'
-              : '#00f0ff',
-            glowColor: isUnresolved ? 'rgba(245, 158, 11, 0.4)' : 'rgba(0, 240, 255, 0.35)',
+              ? '#a3adb8'
+              : '#cbd5e1',
+            glowColor: isUnresolved ? 'rgba(200, 155, 84, 0.35)' : 'rgba(203, 213, 225, 0.28)',
             x: cPosRel.x,
             y: cPosRel.y,
             isMatch: cMatch,
@@ -654,8 +654,8 @@ export function projectViewGraph(params: {
             level: 3,
             type: orphan.nodeKind,
             radius: isUnresolved ? 8 : isProposition ? 7 : 10,
-            color: isUnresolved ? '#f59e0b' : '#00f0ff',
-            glowColor: isUnresolved ? 'rgba(245, 158, 11, 0.4)' : 'rgba(0, 240, 255, 0.4)',
+            color: isUnresolved ? '#c89b54' : '#cbd5e1',
+            glowColor: isUnresolved ? 'rgba(200, 155, 84, 0.35)' : 'rgba(203, 213, 225, 0.28)',
             x: oPosRel.x,
             y: oPosRel.y,
             isMatch: qLower
@@ -728,8 +728,8 @@ export function projectViewGraph(params: {
           level: sNode.level || 2,
           type: sNode.nodeKind || 'concept',
           radius: sNode.radius || 13,
-          color: sNode.color || '#818cf8',
-          glowColor: sNode.glowColor || 'rgba(129, 140, 248, 0.45)',
+          color: sNode.color || '#7e97b0',
+          glowColor: sNode.glowColor || 'rgba(126, 151, 176, 0.35)',
           x: posX,
           y: posY,
           isMatch,

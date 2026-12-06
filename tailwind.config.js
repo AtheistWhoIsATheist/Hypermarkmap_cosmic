@@ -7,7 +7,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        void: '#000000',
+        void: '#12151a',
       }
     },
   },

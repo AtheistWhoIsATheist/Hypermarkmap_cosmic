@@ -186,40 +186,40 @@ export interface ClusterTransitionSnapshot {
   tickCount: number;
 }
 
-// Restrained, high-contrast semantic palette tuned for #0B0E14 gunmetal/void surfaces
+// Restrained mineral palette tuned for #12151a smoky gunmetal surfaces
 const DEFAULT_CLUSTER_PALETTE: ReadonlyArray<ClusterPaletteSwatch> = [
-  { hex: '#22d3ee', fill: 'rgba(34, 211, 238, 0.07)', stroke: 'rgba(34, 211, 238, 0.40)' },
-  { hex: '#818cf8', fill: 'rgba(129, 140, 248, 0.075)', stroke: 'rgba(129, 140, 248, 0.42)' },
-  { hex: '#34d399', fill: 'rgba(52, 211, 153, 0.07)', stroke: 'rgba(52, 211, 153, 0.40)' },
-  { hex: '#f59e0b', fill: 'rgba(245, 158, 11, 0.07)', stroke: 'rgba(245, 158, 11, 0.40)' },
-  { hex: '#f472b6', fill: 'rgba(244, 114, 182, 0.07)', stroke: 'rgba(244, 114, 182, 0.40)' },
-  { hex: '#a78bfa', fill: 'rgba(167, 139, 250, 0.075)', stroke: 'rgba(167, 139, 250, 0.42)' },
-  { hex: '#fb7185', fill: 'rgba(251, 113, 133, 0.07)', stroke: 'rgba(251, 113, 133, 0.40)' },
-  { hex: '#38bdf8', fill: 'rgba(56, 189, 248, 0.07)', stroke: 'rgba(56, 189, 248, 0.40)' },
-  { hex: '#2dd4bf', fill: 'rgba(45, 212, 191, 0.07)', stroke: 'rgba(45, 212, 191, 0.40)' },
-  { hex: '#94a3b8', fill: 'rgba(148, 163, 184, 0.07)', stroke: 'rgba(148, 163, 184, 0.38)' }
+  { hex: '#cbd5e1', fill: 'rgba(203, 213, 225, 0.06)', stroke: 'rgba(203, 213, 225, 0.34)' },
+  { hex: '#7e97b0', fill: 'rgba(126, 151, 176, 0.065)', stroke: 'rgba(126, 151, 176, 0.36)' },
+  { hex: '#6d9b85', fill: 'rgba(109, 155, 133, 0.065)', stroke: 'rgba(109, 155, 133, 0.36)' },
+  { hex: '#b59a72', fill: 'rgba(181, 154, 114, 0.065)', stroke: 'rgba(181, 154, 114, 0.36)' },
+  { hex: '#c89b54', fill: 'rgba(200, 155, 84, 0.065)', stroke: 'rgba(200, 155, 84, 0.36)' },
+  { hex: '#b85c5c', fill: 'rgba(184, 92, 92, 0.065)', stroke: 'rgba(184, 92, 92, 0.36)' },
+  { hex: '#a3adb8', fill: 'rgba(163, 173, 184, 0.06)', stroke: 'rgba(163, 173, 184, 0.34)' },
+  { hex: '#8899aa', fill: 'rgba(136, 153, 170, 0.06)', stroke: 'rgba(136, 153, 170, 0.34)' },
+  { hex: '#94a3b8', fill: 'rgba(148, 163, 184, 0.06)', stroke: 'rgba(148, 163, 184, 0.34)' },
+  { hex: '#708096', fill: 'rgba(112, 128, 150, 0.06)', stroke: 'rgba(112, 128, 150, 0.34)' }
 ];
 
 const ORIGIN_TYPE_PALETTE: Record<string, ClusterPaletteSwatch> = {
   primary: {
-    hex: '#22d3ee',
-    fill: 'rgba(34, 211, 238, 0.075)',
-    stroke: 'rgba(34, 211, 238, 0.44)'
+    hex: '#cbd5e1',
+    fill: 'rgba(203, 213, 225, 0.065)',
+    stroke: 'rgba(203, 213, 225, 0.38)'
   },
   citation: {
-    hex: '#f59e0b',
-    fill: 'rgba(245, 158, 11, 0.075)',
-    stroke: 'rgba(245, 158, 11, 0.44)'
+    hex: '#c89b54',
+    fill: 'rgba(200, 155, 84, 0.065)',
+    stroke: 'rgba(200, 155, 84, 0.38)'
   },
   ingested: {
-    hex: '#34d399',
-    fill: 'rgba(52, 211, 153, 0.075)',
-    stroke: 'rgba(52, 211, 153, 0.44)'
+    hex: '#6d9b85',
+    fill: 'rgba(109, 155, 133, 0.065)',
+    stroke: 'rgba(109, 155, 133, 0.38)'
   },
   unclassified: {
     hex: '#94a3b8',
-    fill: 'rgba(148, 163, 184, 0.07)',
-    stroke: 'rgba(148, 163, 184, 0.38)'
+    fill: 'rgba(148, 163, 184, 0.06)',
+    stroke: 'rgba(148, 163, 184, 0.34)'
   }
 };
 

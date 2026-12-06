@@ -11,101 +11,101 @@
 import type { GraphNode, SemanticOperatorSymbol } from '../types/atlas';
 
 export const PALETTE = {
-  // Deep void & atmospheric HUD surfaces
-  voidBg: '#040609',
-  voidDeep: '#020408',
-  voidRadialInner: '#0d1522',
-  voidRadialMid: '#070b12',
-  surfaceGlass: 'rgba(11, 15, 22, 0.78)',
-  surfaceGlassHover: 'rgba(17, 23, 34, 0.88)',
-  surfaceGlassSolid: 'rgba(11, 15, 22, 0.94)',
-  surfaceWell: 'rgba(6, 10, 16, 0.88)',
-  borderHairline: 'rgba(148, 163, 184, 0.14)',
-  borderElevated: 'rgba(148, 163, 184, 0.24)',
-  borderActive: 'rgba(56, 189, 248, 0.45)',
-  borderGold: 'rgba(216, 166, 87, 0.42)',
+  // Smoky gunmetal & atmospheric HUD surfaces
+  voidBg: '#12151a',
+  voidDeep: '#0e1116',
+  voidRadialInner: '#1b2029',
+  voidRadialMid: '#161a21',
+  surfaceGlass: 'rgba(24, 28, 36, 0.84)',
+  surfaceGlassHover: 'rgba(36, 43, 55, 0.90)',
+  surfaceGlassSolid: 'rgba(24, 28, 36, 0.94)',
+  surfaceWell: 'rgba(18, 21, 26, 0.88)',
+  borderHairline: 'rgba(180, 192, 208, 0.16)',
+  borderElevated: 'rgba(180, 192, 208, 0.24)',
+  borderActive: 'rgba(180, 192, 208, 0.42)',
+  borderGold: 'rgba(200, 155, 84, 0.42)',
 
   // Typography
-  textPrimary: '#f1f5f9',
-  textBright: '#fff7e6',
-  textSecondary: '#94a3b8',
-  textMuted: '#64748b',
+  textPrimary: '#e6ecf5',
+  textBright: '#f4f7fb',
+  textSecondary: '#9aa6b8',
+  textMuted: '#6b778a',
 
   // Epistemic Strata
   strata: {
     vault: {
-      base: '#00e5ff',
-      core: '#eef8ff',
-      halo: '#38bdf8',
+      base: '#7e97b0',
+      core: '#e6ecf5',
+      halo: '#9fb4ca',
       label: 'VAULT',
     },
     secondBrain: {
-      base: '#b8c7d9',
-      core: '#f1f5f9',
-      halo: '#94a3b8',
+      base: '#a3adb8',
+      core: '#e6ecf5',
+      halo: '#7e8a99',
       label: 'SECOND BRAIN',
     },
     concept: {
-      base: '#d8a657',
-      core: '#fff7e6',
-      halo: '#e2b66d',
+      base: '#c89b54',
+      core: '#f5ebd6',
+      halo: '#d8b477',
       label: 'CONCEPTS',
     },
     root: {
-      base: '#f5d08a',
-      core: '#fffaf0',
-      halo: '#d8a657',
+      base: '#dde4ee',
+      core: '#f8fafc',
+      halo: '#cbd5e1',
       label: 'ROOT',
     },
   },
 
   // Depth gradient (depths 0..5+)
   depthColors: [
-    '#f5d08a', // depth 0 — incandescent celestial gold
-    '#00e5ff', // depth 1 — luminous ice-cyan
-    '#38bdf8', // depth 2 — crisp glacial cyan
-    '#2dd4bf', // depth 3 — electric ice-teal
-    '#b8c7d9', // depth 4 — cool slate-silver
-    '#d98a4a', // depth 5+ — burnished amber-copper
+    '#dde4ee', // depth 0 — warm brushed platinum
+    '#cbd5e1', // depth 1 — brushed slate
+    '#7e97b0', // depth 2 — muted steel blue
+    '#6d9b85', // depth 3 — muted mineral sage
+    '#a3adb8', // depth 4 — cool mineral silver
+    '#b59a72', // depth 5+ — parchment bronze
   ] as const,
 
-  // Semantic Operators (strictly non-warm-pink/cool-cyan-gold-amber-silver spectrum)
+  // Semantic Operators (strictly mineral gunmetal-steel-ochre-sage-silver spectrum)
   operators: {
     'Ø': {
       symbol: 'Ø' as SemanticOperatorSymbol,
       name: 'void',
       title: 'Void-operator',
       description: 'Marker of structural absence, abyssal groundlessness, and ungrounded pressure.',
-      color: '#38bdf8',
-      core: '#eef8ff',
-      halo: '#00e5ff',
+      color: '#7e97b0',
+      core: '#e6ecf5',
+      halo: '#9fb4ca',
     },
     '⛨': {
       symbol: '⛨' as SemanticOperatorSymbol,
       name: 'firewall',
       title: 'Epistemic Firewall',
       description: 'Anti-syncretism boundary preventing false identity across distinct traditions.',
-      color: '#d98a4a',
-      core: '#fff7e6',
-      halo: '#c2783e',
+      color: '#b85c5c',
+      core: '#f7e4e4',
+      halo: '#cc7a7a',
     },
     '☍': {
       symbol: '☍' as SemanticOperatorSymbol,
       name: 'hyperedge',
       title: 'Comparative Hyperedge',
       description: 'Cross-tradition resonance or dialectical bridge carrying explicit scope limits.',
-      color: '#2dd4bf',
-      core: '#ecfeff',
-      halo: '#14b8a6',
+      color: '#6d9b85',
+      core: '#e5f0eb',
+      halo: '#88b39e',
     },
     '△': {
       symbol: '△' as SemanticOperatorSymbol,
       name: 'residue',
       title: 'Phenomenological Residue',
       description: 'What endures after deconstructive negation and metaphysical subtraction.',
-      color: '#d8a657',
-      core: '#fff7e6',
-      halo: '#e2b66d',
+      color: '#c89b54',
+      core: '#f5ebd6',
+      halo: '#d8b477',
     },
     '◦': {
       symbol: '◦' as SemanticOperatorSymbol,
@@ -113,34 +113,34 @@ export const PALETTE = {
       title: 'Apophatic Horizon',
       description: 'Unsaying, via negativa, and disciplined refusal of premature predication.',
       color: '#cbd5e1',
-      core: '#ffffff',
-      halo: '#94a3b8',
+      core: '#f8fafc',
+      halo: '#9aa6b8',
     },
   },
 
   // Links & directional signal particles
   link: {
-    rest: 'rgba(148, 163, 184, 0.16)',
-    hoverHighlight: 'rgba(226, 240, 255, 0.58)',
-    selectedIncoming: 'rgba(224, 242, 254, 0.90)',
-    selectedOutgoing: 'rgba(226, 182, 109, 0.72)',
-    dimmed: 'rgba(100, 116, 139, 0.045)',
-    particleCool: '#7dd3fc',
-    particleWarm: '#e2b66d',
+    rest: 'rgba(180, 192, 208, 0.16)',
+    hoverHighlight: 'rgba(226, 234, 244, 0.54)',
+    selectedIncoming: 'rgba(203, 213, 225, 0.85)',
+    selectedOutgoing: 'rgba(200, 155, 84, 0.72)',
+    dimmed: 'rgba(107, 119, 138, 0.06)',
+    particleCool: '#9fb4ca',
+    particleWarm: '#d8b477',
   },
 
   // Atmospheric starfield & dust
   stars: {
-    coolSilver: '#c8d6e5',
-    iceCyan: '#7dd3fc',
-    softGold: '#e6c999',
-    dustSlate: '#64748b',
-    dustCyan: '#38bdf8',
+    coolSilver: '#a3adb8',
+    iceCyan: '#7e97b0',
+    softGold: '#c89b54',
+    dustSlate: '#6b778a',
+    dustCyan: '#708096',
   },
 
   // Selection & status accents
-  selectionRing: '#eef8ff',
-  errorAccent: '#d98a4a',
+  selectionRing: '#e6ecf5',
+  errorAccent: '#b85c5c',
 } as const;
 
 export const OPERATOR_LIST: ReadonlyArray<{

@@ -45,13 +45,13 @@ function getTransitionDuration(): number {
 }
 
 function resolveNodeAccentColor(node: EpistemicTopologyNode | null): string {
-  if (!node) return '#22d3ee';
+  if (!node) return '#7e97b0';
   if (node.color && /^#[0-9a-fA-F]{3,8}$/.test(node.color)) return node.color;
-  if (node.nodeKind === 'document-hub') return '#34d399';
-  if (node.nodeKind === 'unresolved-reference') return '#fbbf24';
-  if (node.nodeKind === 'section' || node.nodeKind === 'concept') return '#818cf8';
-  if (node.type === 'paradox') return '#f43f5e';
-  return '#22d3ee';
+  if (node.nodeKind === 'document-hub') return '#6d9b85';
+  if (node.nodeKind === 'unresolved-reference') return '#c89b54';
+  if (node.nodeKind === 'section' || node.nodeKind === 'concept') return '#cbd5e1';
+  if (node.type === 'paradox') return '#b85c5c';
+  return '#7e97b0';
 }
 
 function truncateText(text: string, maxChars: number): string {
@@ -858,21 +858,21 @@ export const NodeAnalyticsPanel: React.FC<NodeAnalyticsPanelProps> = ({
       data-testid="node-analytics-panel"
     >
       {/* Section Header */}
-      <div className="flex items-center justify-between gap-2 text-xs font-mono uppercase tracking-wider text-slate-400 border-b border-slate-800/60 pb-1.5">
+      <div className="flex items-center justify-between gap-2 text-xs font-medium text-[#9aa6b8] border-b border-[#b4c0d0]/14 pb-1.5">
         <span className="flex items-center gap-1.5 whitespace-nowrap">
-          <BarChart3 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-          Quantitative Analytics
+          <BarChart3 className="w-3.5 h-3.5 text-[#cbd5e1] shrink-0" />
+          Note Metrics
         </span>
-        <span className="text-[10px] text-slate-500 font-mono tabular-nums truncate">
-          {activeAdapter?.shortLabel ?? 'D3'}
+        <span className="text-[11px] text-[#6b778a] tabular-nums truncate">
+          {activeAdapter?.shortLabel ?? 'Summary'}
         </span>
       </div>
 
       {/* Pluggable Metric Adapter Switcher */}
       <div
         role="tablist"
-        aria-label="Epistemic metric views"
-        className="grid grid-cols-3 gap-1 bg-slate-900/80 p-1 rounded-lg border border-slate-800/80"
+        aria-label="Note metric views"
+        className="grid grid-cols-3 gap-1 bg-[#1b2029] p-1 rounded-lg border border-[#b4c0d0]/14"
       >
         {adapters.map((adapter) => {
           const isActive = adapter.id === activeAdapter?.id;
@@ -883,10 +883,10 @@ export const NodeAnalyticsPanel: React.FC<NodeAnalyticsPanelProps> = ({
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveMetricId(adapter.id)}
-              className={`px-2 py-1 rounded-md font-mono text-[10px] tracking-wide whitespace-nowrap transition cursor-pointer focus:outline-none focus:ring-1 focus:ring-cyan-500/60 ${
+              className={`px-2 py-1 rounded-md font-sans text-[11px] whitespace-nowrap transition cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#b4c0d0]/40 ${
                 isActive
-                  ? 'bg-cyan-950/60 text-cyan-300 border border-cyan-700/60'
-                  : 'text-slate-400 hover:text-slate-200 border border-transparent hover:bg-slate-800/60'
+                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#b4c0d0]/28 font-medium'
+                  : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent hover:bg-[#242b37]'
               }`}
               title={adapter.label}
             >
@@ -899,22 +899,22 @@ export const NodeAnalyticsPanel: React.FC<NodeAnalyticsPanelProps> = ({
       {/* Chart Surface */}
       <div
         ref={chartWrapRef}
-        className="relative w-full rounded-lg bg-[#0B0E14]/90 border border-slate-800/80 p-3 overflow-hidden"
+        className="relative w-full rounded-lg bg-[#181c24] border border-[#b4c0d0]/16 p-3 overflow-hidden"
       >
         {/* Contextual Sub-header & Legends */}
         {node && !evaluation.isEmpty && (
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-[10px] font-mono text-slate-400">
-            <span className="text-slate-300 truncate">{activeAdapter?.label}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11px] text-[#9aa6b8]">
+            <span className="text-[#cbd5e1] truncate">{activeAdapter?.label}</span>
 
             {weightData && (
-              <div className="flex items-center gap-2.5 text-[10px] text-slate-400 whitespace-nowrap">
+              <div className="flex items-center gap-2.5 text-[10px] text-[#9aa6b8] whitespace-nowrap">
                 <span className="inline-flex items-center gap-1">
-                  <span className="inline-block w-2 h-2 rounded-xs bg-cyan-400" />
-                  Node
+                  <span className="inline-block w-2 h-2 rounded-xs bg-[#7e97b0]" />
+                  Note
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="inline-block w-2 h-2 rotate-45 bg-amber-400" />
-                  Corpus Mean
+                  <span className="inline-block w-2 h-2 rotate-45 bg-[#c89b54]" />
+                  Library Mean
                 </span>
               </div>
             )}
@@ -926,10 +926,10 @@ export const NodeAnalyticsPanel: React.FC<NodeAnalyticsPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setTrendModeOverride('years')}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap transition cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap transition cursor-pointer ${
                         effectiveTrendMode === 'years'
-                          ? 'bg-slate-800 text-cyan-300 border border-cyan-800/70'
-                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                          ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#b4c0d0]/28'
+                          : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                       }`}
                     >
                       Years ({trendData.totalDatedCitations})
@@ -937,13 +937,13 @@ export const NodeAnalyticsPanel: React.FC<NodeAnalyticsPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => setTrendModeOverride('relations')}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap transition cursor-pointer ${
+                      className={`px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap transition cursor-pointer ${
                         effectiveTrendMode === 'relations'
-                          ? 'bg-slate-800 text-cyan-300 border border-cyan-800/70'
-                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                          ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#b4c0d0]/28'
+                          : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                       }`}
                     >
-                      Edges ({trendData.totalInEdges + trendData.totalOutEdges})
+                      Links ({trendData.totalInEdges + trendData.totalOutEdges})
                     </button>
                   </>
                 ) : (
@@ -994,27 +994,27 @@ export const NodeAnalyticsPanel: React.FC<NodeAnalyticsPanelProps> = ({
               <div className="mt-1.5 pt-1.5 border-t border-slate-800/70 flex items-center justify-between text-[10px] font-mono text-slate-400 tabular-nums">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex items-center gap-1">
-                    <span className="inline-block w-2 h-2 rounded-xs bg-emerald-400" />
+                    <span className="inline-block w-2 h-2 rounded-xs bg-[#6d9b85]" />
                     In ({trendData.totalInEdges})
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="inline-block w-2 h-2 rounded-xs bg-cyan-400" />
+                    <span className="inline-block w-2 h-2 rounded-xs bg-[#7e97b0]" />
                     Out ({trendData.totalOutEdges})
                   </span>
                 </div>
-                <span className="text-slate-500">
+                <span className="text-[#6b778a]">
                   {trendData.relationDegrees.length} relation type{trendData.relationDegrees.length === 1 ? '' : 's'}
                 </span>
               </div>
             )}
 
             {weightData && (
-              <div className="mt-1 pt-1.5 border-t border-slate-800/70 flex items-center justify-between text-[10px] font-mono text-slate-500 tabular-nums">
+              <div className="mt-1 pt-1.5 border-t border-[#b4c0d0]/14 flex items-center justify-between text-[10px] text-[#6b778a] tabular-nums">
                 <span>
-                  {weightData.scoredDimensions}/3 scored on node
+                  {weightData.scoredDimensions}/3 scored
                 </span>
                 <span>
-                  Corpus n={weightData.corpusSize}
+                  Library n={weightData.corpusSize}
                 </span>
               </div>
             )}
@@ -1025,13 +1025,13 @@ export const NodeAnalyticsPanel: React.FC<NodeAnalyticsPanelProps> = ({
         {tooltip.visible && (
           <div
             role="tooltip"
-            className="pointer-events-none absolute z-30 max-w-[210px] rounded-md bg-slate-950/95 border border-cyan-500/40 px-2.5 py-2 shadow-lg backdrop-blur-sm text-[11px]"
+            className="pointer-events-none absolute z-30 max-w-[210px] rounded-md bg-[#181c24]/95 border border-[#b4c0d0]/28 px-2.5 py-2 shadow-lg backdrop-blur-sm text-[11px]"
             style={{ left: tooltip.x, top: tooltip.y }}
           >
-            <div className="font-mono font-semibold text-slate-100 leading-tight">
+            <div className="font-medium text-[#e6ecf5] leading-tight">
               {tooltip.title}
             </div>
-            <div className="font-mono text-cyan-300 tabular-nums mt-0.5">
+            <div className="font-mono text-[#cbd5e1] tabular-nums mt-0.5">
               {tooltip.primaryValue}
             </div>
             {tooltip.subtitle && (

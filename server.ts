@@ -64,6 +64,30 @@ import {
   getPhilovoidConceptDetail,
   getPhilovoidDocDetail
 } from './server/philovoidAdapter.ts';
+import { getCanonicalInstructionManifest } from './server/masterPromptLoader.ts';
+import {
+  auditInferenceFirewall,
+  classifyPhilosophicalTask,
+  createArchRecord,
+  createAtomicClaim,
+  createResearchSession,
+  ensurePhilovoidGovernanceSeeded,
+  expandResearchSessionScope,
+  getPhilovoidIntelligenceOverview,
+  listAporias,
+  listArchRecords,
+  listCounterWitnesses,
+  listDoctrineMutations,
+  listPhilovoidClaims,
+  listResearchSessions,
+  proposeDoctrineMutation,
+  recordArchCounterexample,
+  recordCounterWitness,
+  reviewDoctrineMutation,
+  reviseClaimAtomically,
+  stepResearchSession,
+  upsertAporia,
+} from './server/philovoidIntelligence.ts';
 
 async function startServer() {
   const app = express();
@@ -172,6 +196,7 @@ async function startServer() {
   // Initialize DB, run initial Architect seed, and idempotently auto-ingest the bundled Markmap export
   const db = getDb();
   seedDatabase(db);
+  ensurePhilovoidGovernanceSeeded();
   try {
     ensureDefaultCorpusIngested();
   } catch (err) {
@@ -1012,6 +1037,194 @@ async function startServer() {
         includeWikiVault,
       });
       return res.json(payload);
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // PHILOVOID INTELLIGENCE & EPISTEMIC GOVERNANCE API (/api/philovoid/intelligence/*)
+  // -------------------------------------------------------------------------
+  app.get('/api/philovoid/intelligence/manifest', (_req: Request, res: Response) => {
+    try {
+      res.json(getCanonicalInstructionManifest());
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/philovoid/intelligence/overview', (_req: Request, res: Response) => {
+    try {
+      res.json(getPhilovoidIntelligenceOverview());
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/classify', (req: Request, res: Response) => {
+    try {
+      const { text, processingIntensity, steeringCommand, roleMode } = req.body || {};
+      if (typeof text !== 'string' || !text.trim()) {
+        return res.status(400).json({ error: 'text is required.' });
+      }
+      res.json(
+        classifyPhilosophicalTask(text, {
+          requestedIntensity: processingIntensity,
+          explicitCommand: steeringCommand,
+          roleMode,
+        })
+      );
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/audit-text', (req: Request, res: Response) => {
+    try {
+      const { text } = req.body || {};
+      if (typeof text !== 'string' || !text.trim()) {
+        return res.status(400).json({ error: 'text is required for firewall audit.' });
+      }
+      res.json(auditInferenceFirewall(text));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/philovoid/intelligence/claims', (req: Request, res: Response) => {
+    try {
+      const includeSuperseded = req.query.includeSuperseded === '1' || req.query.includeSuperseded === 'true';
+      res.json(listPhilovoidClaims(includeSuperseded));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/claims', (req: Request, res: Response) => {
+    try {
+      res.status(201).json(createAtomicClaim(req.body || {}));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/claims/:id/revise', (req: Request, res: Response) => {
+    try {
+      res.status(201).json(reviseClaimAtomically(String(req.params.id || ''), req.body || {}));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/philovoid/intelligence/aporias', (_req: Request, res: Response) => {
+    try {
+      res.json(listAporias());
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/aporias', (req: Request, res: Response) => {
+    try {
+      res.status(201).json(upsertAporia(req.body || {}));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/philovoid/intelligence/counter-witnesses', (_req: Request, res: Response) => {
+    try {
+      res.json(listCounterWitnesses());
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/counter-witnesses', (req: Request, res: Response) => {
+    try {
+      res.status(201).json(recordCounterWitness(req.body || {}));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/philovoid/intelligence/mutations', (_req: Request, res: Response) => {
+    try {
+      res.json(listDoctrineMutations());
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/mutations', (req: Request, res: Response) => {
+    try {
+      res.status(201).json(proposeDoctrineMutation(req.body || {}));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/mutations/:id/review', (req: Request, res: Response) => {
+    try {
+      res.json(reviewDoctrineMutation(String(req.params.id || ''), req.body || {}));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/philovoid/intelligence/sessions', (_req: Request, res: Response) => {
+    try {
+      res.json(listResearchSessions());
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/sessions', (req: Request, res: Response) => {
+    try {
+      res.status(201).json(createResearchSession(req.body || {}));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/sessions/:id/step', (req: Request, res: Response) => {
+    try {
+      res.json(stepResearchSession(String(req.params.id || ''), req.body || {}));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/sessions/:id/expand-scope', (req: Request, res: Response) => {
+    try {
+      const { addedScopeItems, reason } = req.body || {};
+      res.json(expandResearchSessionScope(String(req.params.id || ''), addedScopeItems, reason));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.get('/api/philovoid/intelligence/arch', (_req: Request, res: Response) => {
+    try {
+      res.json(listArchRecords());
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/arch', (req: Request, res: Response) => {
+    try {
+      res.status(201).json(createArchRecord(req.body || {}));
+    } catch (err: any) {
+      apiError(res, err);
+    }
+  });
+
+  app.post('/api/philovoid/intelligence/arch/:id/counterexample', (req: Request, res: Response) => {
+    try {
+      const { counterexample } = req.body || {};
+      res.json(recordArchCounterexample(String(req.params.id || ''), counterexample));
     } catch (err: any) {
       apiError(res, err);
     }

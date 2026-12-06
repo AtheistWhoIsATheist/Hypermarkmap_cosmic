@@ -16,20 +16,20 @@ import type {
 } from '../../shared/kgTypes';
 import type { GraphEdge, GraphNode, CanonicalSystemStage, CanonicalThematicGroup } from '../types/graph';
 
-// Okabe-Ito-inspired colorblind-safe high-contrast palette tuned for #0B0E14 obsidian
+// Unified mineral palette tuned for #12151a smoky gunmetal obsidian canvas
 export const KG_NODE_TYPE_PALETTE: Record<KgNodeType, { hex: string; label: string; shape: string }> = {
-  thinker: { hex: '#56B4E9', label: 'Thinker (53 Voices)', shape: '●' },
-  text: { hex: '#009E73', label: 'Primary Work', shape: '■' },
-  concept: { hex: '#CC79A7', label: 'Concept / Chamber', shape: '◆' },
-  position: { hex: '#0072B2', label: 'Position / Axiom', shape: '▲' },
-  aporia: { hex: '#E69F00', label: 'Aporia / Confrontation', shape: '✦' },
-  tradition: { hex: '#D55E00', label: 'Tradition Hub', shape: '⬢' },
-  distinction: { hex: '#F0E442', label: 'vΩ Distinction', shape: '◇' },
-  term: { hex: '#2DD4BF', label: 'Technical Term', shape: '○' },
-  quote: { hex: '#94A3B8', label: 'Verified Quote', shape: '❝' },
-  argument: { hex: '#818CF8', label: 'Argument', shape: '▸' },
-  edition: { hex: '#64748B', label: 'Edition', shape: '▪' },
-  source: { hex: '#F8FAFC', label: 'Registered Source', shape: '◉' }
+  thinker: { hex: '#cbd5e1', label: 'Thinker', shape: '●' },
+  text: { hex: '#7e97b0', label: 'Primary Text', shape: '■' },
+  concept: { hex: '#a3adb8', label: 'Concept', shape: '◆' },
+  position: { hex: '#b59a72', label: 'Position', shape: '▲' },
+  aporia: { hex: '#c89b54', label: 'Aporia / Paradox', shape: '✦' },
+  tradition: { hex: '#6d9b85', label: 'Tradition', shape: '⬢' },
+  distinction: { hex: '#dde4ee', label: 'Synthesis', shape: '◇' },
+  term: { hex: '#a3adb8', label: 'Key Term', shape: '○' },
+  quote: { hex: '#708096', label: 'Source Quotation', shape: '❝' },
+  argument: { hex: '#9aa6b8', label: 'Argument', shape: '▸' },
+  edition: { hex: '#7e97b0', label: 'Edition', shape: '▪' },
+  source: { hex: '#cbd5e1', label: 'Source Document', shape: '◉' }
 };
 
 export interface FetchKgGraphOptions {
@@ -298,8 +298,8 @@ export function adaptKgPayloadToCanvasGraph(
           createdAt: Date.now(),
           level: 1,
           type: 'major_hub',
-          color: '#009E73',
-          glowColor: '#009E73',
+          color: '#6d9b85',
+          glowColor: '#6d9b85',
           radius: Math.min(28, 14 + Math.log2(members.length + 1) * 2.5),
           isIngested: true,
           documentId: payload.sources[0]?.id

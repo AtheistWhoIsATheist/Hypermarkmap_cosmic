@@ -44,6 +44,7 @@ import type {
   VerifiedCitation,
   WorkspaceGraphMode,
 } from '../../shared/chatTypes';
+import type { ProcessingIntensity } from '../../shared/philovoidTypes';
 import {
   formatThreadAsMarkdown,
   generateQuickInquiryChips,
@@ -55,6 +56,16 @@ import {
   type InlineAstToken,
   type MessageBlockAst,
 } from '../services/chatContextService';
+import {
+  formatReasoningTier,
+  SCHOLARLY_TOOLTIPS,
+} from '../utils/scholarlyLabels';
+
+export interface IncomingCompanionPrompt {
+  id: string;
+  prompt: string;
+  targetTitle?: string;
+}
 
 export interface PhilosopherChatDrawerProps {
   selectedNode: EpistemicTopologyNode | PositionedVisualNode | null;
@@ -74,6 +85,8 @@ export interface PhilosopherChatDrawerProps {
   rightPanelOpen: boolean;
   reducedMotion?: boolean;
   onFocusNode: (nodeId: string) => void;
+  incomingCompanionPrompt?: IncomingCompanionPrompt | null;
+  onConsumeCompanionPrompt?: () => void;
 }
 
 const ROLE_OPTIONS: Array<{ id: ScholarlyRoleId; label: string; hint: string }> = [
@@ -85,20 +98,26 @@ const ROLE_OPTIONS: Array<{ id: ScholarlyRoleId; label: string; hint: string }> 
   {
     id: 'critic',
     label: 'Critic',
-    hint: 'Adversarial epistemic stress-testing, defeaters & warrant audits',
+    hint: 'Adversarial philosophical stress-testing, counter-arguments, and warrant review',
   },
   {
     id: 'cartographer',
     label: 'Cartographer',
-    hint: 'Topological navigation, bridges, isolated nodes & next steps',
+    hint: 'Map navigation, bridge concepts, unlinked notes, and next reading paths',
   },
 ];
 
-const MODEL_TIER_OPTIONS: Array<{ id: ModelTierId; label: string; modelHint: string }> = [
-  { id: 'fast', label: 'Fast', modelHint: 'gemini-3.1-flash-lite — Low-latency navigation' },
-  { id: 'general', label: 'General', modelHint: 'gemini-4-hydrogen — Default balanced inquiry' },
-  { id: 'pro', label: 'Pro', modelHint: 'gemini-4-neon — Interactive dialectical depth' },
-  { id: 'deep', label: 'Deep', modelHint: 'gemini-4-carbon — Deep philosophical reasoning' },
+const MODEL_TIER_OPTIONS: Array<{ id: ModelTierId; label: string; modelHint: string }> = (
+  ['fast', 'general', 'pro', 'deep'] as const
+).map((id) => {
+  const info = formatReasoningTier(id);
+  return { id, label: info.label, modelHint: info.description };
+});
+
+const INTENSITY_OPTIONS: Array<{ id: ProcessingIntensity; label: string; hint: string }> = [
+  { id: 'focused', label: 'Concise', hint: 'Focused grounded inquiry with minimal overhead' },
+  { id: 'comprehensive', label: 'Balanced', hint: 'Full dialectical synthesis with counter-witnesses' },
+  { id: 'max_depth', label: 'Deep', hint: 'Maximum depth: formalization, epistemic review, and counter-arguments' },
 ];
 
 interface ActiveErrorBanner {
@@ -114,17 +133,17 @@ function makeMessageId(prefix: string): string {
 function formatGroundingLabel(mode: ChatVerifiedPayload['groundingMode'] | undefined): string {
   switch (mode) {
     case 'selected_node_and_corpus':
-      return 'Selected Node + Corpus';
+      return 'Selected Note + Library';
     case 'selected_node_only':
-      return 'Selected Node';
+      return 'Selected Note';
     case 'corpus_search':
-      return 'SQLite Corpus';
+      return 'Library Search';
     case 'client_index':
       return 'Active Map Index';
     case 'backbone_fallback':
-      return 'Core Backbone';
+      return 'Core Library';
     default:
-      return 'Corpus Context';
+      return 'Library Context';
   }
 }
 
@@ -146,6 +165,8 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
   rightPanelOpen,
   reducedMotion = false,
   onFocusNode,
+  incomingCompanionPrompt = null,
+  onConsumeCompanionPrompt,
 }) => {
   const initialPersisted = useMemo(() => loadPersistedChatState(), []);
 
@@ -153,8 +174,14 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
   const [messages, setMessages] = useState<PersistedChatMessage[]>(initialPersisted.messages);
   const [roleMode, setRoleMode] = useState<ScholarlyRoleId>(initialPersisted.roleMode);
   const [modelTier, setModelTier] = useState<ModelTierId>(initialPersisted.modelTier);
+  const [processingIntensity, setProcessingIntensity] = useState<ProcessingIntensity>('comprehensive');
+  const [expandedGovernanceIds, setExpandedGovernanceIds] = useState<Record<string, boolean>>({});
   const [includeSelectedNode, setIncludeSelectedNode] = useState<boolean>(true);
   const [draft, setDraft] = useState<string>('');
+  const [pendingDraftConflict, setPendingDraftConflict] = useState<{
+    prompt: string;
+    targetTitle?: string;
+  } | null>(null);
 
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null);
@@ -168,6 +195,39 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
   const abortControllerRef = useRef<AbortController | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const draftRef = useRef<string>(draft);
+  draftRef.current = draft;
+  const lastPrefilledPromptRef = useRef<string>('');
+  const lastConsumedPromptIdRef = useRef<string | null>(null);
+
+  // Open Companion and load verified evidence prompt without silently overwriting unrelated user drafts
+  useEffect(() => {
+    if (!incomingCompanionPrompt) return;
+    if (incomingCompanionPrompt.id === lastConsumedPromptIdRef.current) return;
+    lastConsumedPromptIdRef.current = incomingCompanionPrompt.id;
+
+    setIsOpen(true);
+    const currentTrimmed = draftRef.current.trim();
+    const prevPrefillTrimmed = lastPrefilledPromptRef.current.trim();
+
+    if (!currentTrimmed || (prevPrefillTrimmed && currentTrimmed === prevPrefillTrimmed)) {
+      setDraft(incomingCompanionPrompt.prompt);
+      lastPrefilledPromptRef.current = incomingCompanionPrompt.prompt;
+      setPendingDraftConflict(null);
+    } else {
+      setPendingDraftConflict({
+        prompt: incomingCompanionPrompt.prompt,
+        targetTitle: incomingCompanionPrompt.targetTitle,
+      });
+    }
+
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        textareaRef.current?.focus();
+      });
+    }
+    onConsumeCompanionPrompt?.();
+  }, [incomingCompanionPrompt, onConsumeCompanionPrompt]);
 
   // Track viewport width for safe < 1320px spatial arbitration
   useEffect(() => {
@@ -298,7 +358,11 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       };
 
       setMessages([...nextHistory, placeholderAssistant]);
-      if (!options.isRetry) setDraft('');
+      if (!options.isRetry) {
+        setDraft('');
+        lastPrefilledPromptRef.current = '';
+        setPendingDraftConflict(null);
+      }
       setIsStreaming(true);
       setStreamingMessageId(assistantMsgId);
 
@@ -315,6 +379,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
         clientNodeIndex: activeMode === 'sqlite' ? undefined : serializedContext.clientNodeIndex,
         roleMode,
         modelTier,
+        processingIntensity,
         stream: true,
       };
 
@@ -415,6 +480,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
                 modelTier: payload.modelTier,
                 groundingMode: payload.groundingMode,
                 fallbackNotice: payload.fallbackNotice,
+                governanceReport: payload.governanceReport,
                 stopped: false,
               }));
             } else if (eventName === 'error') {
@@ -474,6 +540,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
             modelTier: payload.modelTier,
             groundingMode: payload.groundingMode,
             fallbackNotice: payload.fallbackNotice,
+            governanceReport: payload.governanceReport,
             stopped: false,
           }));
         }
@@ -523,6 +590,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       messages,
       roleMode,
       modelTier,
+      processingIntensity,
       activeMode,
       includeWikiVault,
       serializedContext.activeFilters,
@@ -595,13 +663,13 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       switch (tok.type) {
         case 'bold':
           return (
-            <strong key={key} className="font-semibold text-[#eef8ff]">
+            <strong key={key} className="font-semibold text-[#e6ecf5]">
               {tok.value}
             </strong>
           );
         case 'italic':
           return (
-            <em key={key} className="italic text-[#dce8f7]">
+            <em key={key} className="italic text-[#cbd5e1]">
               {tok.value}
             </em>
           );
@@ -609,7 +677,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
           return (
             <code
               key={key}
-              className="font-mono text-[11.5px] px-1 py-0.5 rounded bg-[#0c131d] text-[#38bdf8] border border-slate-500/20"
+              className="font-mono text-[11.5px] px-1 py-0.5 rounded bg-[#1b2029] text-[#cbd5e1] border border-[#b4c0d0]/18"
             >
               {tok.value}
             </code>
@@ -620,10 +688,10 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
               key={key}
               type="button"
               onClick={() => onFocusNode(tok.nodeId)}
-              title={`Focus & inspect corpus node: ${tok.label} (${tok.nodeId})`}
-              className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded bg-[#00e5ff]/10 hover:bg-[#00e5ff]/20 border border-[#00e5ff]/35 hover:border-[#00e5ff]/70 text-[#38bdf8] hover:text-[#eef8ff] text-[12px] font-medium align-baseline transition-colors cursor-pointer"
+              title={`Locate and inspect note: ${tok.label}`}
+              className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/28 hover:border-[#cbd5e1]/55 text-[#e6ecf5] text-[12px] font-medium align-baseline transition-colors cursor-pointer"
             >
-              <Compass className="w-3 h-3 text-[#d8a657] shrink-0" />
+              <Compass className="w-3 h-3 text-[#c89b54] shrink-0" />
               <span>{tok.label}</span>
             </button>
           );
@@ -631,7 +699,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
           return (
             <span
               key={key}
-              className="inline-flex items-center ml-1 px-1.5 py-0.5 rounded bg-[#d98a4a]/15 border border-[#d98a4a]/35 text-[#f5b971] text-[10px] font-mono uppercase tracking-wider"
+              className="inline-flex items-center ml-1 px-1.5 py-0.5 rounded bg-[#c89b54]/14 border border-[#c89b54]/35 text-[#e6c88f] text-[10px] font-mono uppercase tracking-wider"
             >
               {tok.value}
             </span>
@@ -640,7 +708,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
           return (
             <span
               key={key}
-              className="inline-flex items-center ml-1 px-1.5 py-0.5 rounded bg-slate-700/35 border border-slate-500/30 text-[#9fb2c7] text-[10px] font-mono"
+              className="inline-flex items-center ml-1 px-1.5 py-0.5 rounded bg-[#242b37] border border-[#b4c0d0]/20 text-[#9aa6b8] text-[10px] font-mono"
             >
               [unindexed]
             </span>
@@ -656,14 +724,14 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
     if (blocks.length === 0) return null;
 
     return (
-      <div className="space-y-2 text-[13px] leading-[1.6] text-[#d6e2ef]">
+      <div className="space-y-2 text-[13px] leading-[1.6] text-[#d6e0ec]">
         {blocks.map((block, bIdx) => {
           const bKey = `${msg.id}_b_${bIdx}`;
           if (block.type === 'heading') {
             return (
               <h4
                 key={bKey}
-                className="font-serif text-[13.5px] font-semibold text-[#eef8ff] tracking-wide pt-1"
+                className="font-serif text-[13.5px] font-semibold text-[#e6ecf5] tracking-wide pt-1"
               >
                 {renderInlineTokens(block.tokens, msg.id, bIdx)}
               </h4>
@@ -673,9 +741,9 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
             return (
               <blockquote
                 key={bKey}
-                className="pl-3 pr-2 py-1.5 rounded-md bg-[#0b111b]/80 font-serif italic text-[12.5px] text-[#dce8f7]"
+                className="pl-3 pr-2 py-1.5 rounded-md bg-[#1b2029]/90 border-l-2 border-[#c89b54]/55 font-serif italic text-[12.5px] text-[#e6ecf5]"
               >
-                <span className="text-[#d8a657] font-serif mr-1.5 not-italic">“</span>
+                <span className="text-[#c89b54] font-serif mr-1.5 not-italic">“</span>
                 {renderInlineTokens(block.tokens, msg.id, bIdx)}
               </blockquote>
             );
@@ -683,7 +751,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
           if (block.type === 'list_item') {
             return (
               <div key={bKey} className="flex items-start gap-2 pl-1">
-                <span className="text-[#d8a657] font-mono text-[11px] mt-[3px] shrink-0 select-none">
+                <span className="text-[#c89b54] font-mono text-[11px] mt-[3px] shrink-0 select-none">
                   {block.marker}
                 </span>
                 <p className="flex-1">{renderInlineTokens(block.tokens, msg.id, bIdx)}</p>
@@ -702,6 +770,8 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
 
   const shiftClass = shouldShiftLeft ? '-translate-x-[424px] z-30' : 'translate-x-0 z-40';
   const motionClass = reducedMotion ? '' : 'transition-transform duration-200 ease-out';
+  const modeDisplayLabel =
+    activeMode === 'sqlite' ? 'Library' : activeMode === 'markdown' ? 'Markdown' : 'Sample';
 
   // Collapsed Floating Launcher
   if (!isOpen) {
@@ -716,22 +786,28 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
             setIsOpen(true);
             window.setTimeout(() => textareaRef.current?.focus(), 60);
           }}
-          aria-label="Open Nihiltheistic Philosophical Companion"
-          className="group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#0b0f16]/90 hover:bg-[#101722]/95 text-[#eef8ff] border border-slate-400/25 hover:border-[#00e5ff]/55 backdrop-blur-[18px] shadow-[0_14px_38px_rgba(0,0,0,0.75)] transition-colors cursor-pointer"
+          aria-label="Open Philosophical Companion"
+          title={SCHOLARLY_TOOLTIPS.companionTrigger}
+          className="group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#181c24]/90 hover:bg-[#242b37]/95 text-[#e6ecf5] border border-[#b4c0d0]/22 hover:border-[#cbd5e1]/45 backdrop-blur-[18px] shadow-[0_14px_38px_rgba(0,0,0,0.58)] transition-colors cursor-pointer"
         >
-          <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#070a10] border border-[#d8a657]/45 font-serif text-[14px] font-semibold text-[#d8a657]">
+          <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#12151a] border border-[#c89b54]/45 font-serif text-[14px] font-semibold text-[#c89b54]">
             Ω
           </span>
           <div className="flex flex-col items-start text-left">
-            <span className="text-[12px] font-semibold tracking-wide text-[#eef8ff] leading-none">
-              Companion
+            <span className="text-[12px] font-semibold tracking-wide text-[#e6ecf5] leading-none">
+              Philosophical Companion
             </span>
-            <span className="text-[10px] font-mono text-[#94a8be] leading-tight mt-0.5 max-w-[148px] truncate">
-              {selectedNode ? selectedNode.title : `${activeMode.toUpperCase()} · ${totalNodeCount} nodes`}
+            <span className="text-[10px] font-sans text-[#9aa6b8] leading-tight mt-0.5 max-w-[168px] truncate">
+              {selectedNode
+                ? selectedNode.title
+                : `${modeDisplayLabel} · ${totalNodeCount.toLocaleString()} notes`}
             </span>
           </div>
           {messages.length > 0 && (
-            <span className="ml-0.5 px-1.5 py-0.5 rounded bg-[#00e5ff]/12 border border-[#00e5ff]/30 font-mono text-[10px] text-[#38bdf8]">
+            <span
+              title={SCHOLARLY_TOOLTIPS.companionBadge}
+              className="ml-0.5 px-1.5 py-0.5 rounded bg-[#242b37] border border-[#b4c0d0]/25 font-mono text-[10px] text-[#e6ecf5]"
+            >
               {messages.length}
             </span>
           )}
@@ -745,25 +821,25 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       data-chat-drawer="true"
       aria-label="JOURNAL314 Ω Philosophical Companion"
       onKeyDown={handleDrawerKeyDown}
-      className={`fixed bottom-[4.5rem] right-4 w-[min(410px,calc(100vw-2rem))] h-[min(540px,calc(100vh-11rem))] flex flex-col rounded-2xl bg-[#0b0f16]/92 backdrop-blur-[18px] border border-slate-400/20 ${
+      className={`fixed bottom-[4.5rem] right-4 w-[min(410px,calc(100vw-2rem))] h-[min(540px,calc(100vh-11rem))] flex flex-col rounded-2xl bg-[#181c24]/92 backdrop-blur-[18px] border border-[#b4c0d0]/20 ${
         rightPanelOpen && viewportWidth < 1320
-          ? 'shadow-[0_28px_84px_rgba(0,0,0,0.94)]'
-          : 'shadow-[0_24px_64px_-12px_rgba(0,0,0,0.85)]'
-      } text-[#eef8ff] overflow-hidden ${shiftClass} ${motionClass}`}
+          ? 'shadow-[0_28px_84px_rgba(0,0,0,0.82)]'
+          : 'shadow-[0_24px_64px_-12px_rgba(0,0,0,0.72)]'
+      } text-[#e6ecf5] overflow-hidden ${shiftClass} ${motionClass}`}
     >
       {/* Top Header */}
-      <header className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-400/15 bg-[#090d14]/80 shrink-0">
+      <header className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#b4c0d0]/14 bg-[#1b2029]/95 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#070a10] border border-[#d8a657]/45 font-serif text-[14px] font-semibold text-[#d8a657] shrink-0">
+          <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#12151a] border border-[#c89b54]/45 font-serif text-[14px] font-semibold text-[#c89b54] shrink-0">
             Ω
           </span>
           <div className="min-w-0">
-            <h2 className="font-serif text-[13.5px] font-semibold tracking-wide text-[#eef8ff] truncate leading-tight">
-              Philosophical Companion
+            <h2 className="font-serif text-[13.5px] font-semibold tracking-wide text-[#e6ecf5] truncate leading-tight">
+              Ω Philosophical Companion
             </h2>
-            <p className="font-mono text-[10px] text-[#8fa4bb] truncate leading-tight">
-              JOURNAL314 · {activeMode === 'sqlite' ? 'SQLite KG' : activeMode === 'markdown' ? 'Live Map' : 'Demo'}
-              {activeMode === 'sqlite' && includeWikiVault ? ' + Wiki' : ''}
+            <p className="font-sans text-[10.5px] text-[#9aa6b8] truncate leading-tight">
+              JOURNAL314 · {modeDisplayLabel}
+              {activeMode === 'sqlite' && includeWikiVault ? ' + Wiki Vault' : ''}
             </p>
           </div>
         </div>
@@ -775,10 +851,10 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
             disabled={messages.length === 0}
             title="Copy conversation as Markdown"
             aria-label="Copy conversation as Markdown"
-            className="p-1.5 rounded-lg text-[#9eb2c7] hover:text-[#eef8ff] hover:bg-slate-400/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             {copiedMarkdown ? (
-              <Check className="w-3.5 h-3.5 text-[#38bdf8]" />
+              <Check className="w-3.5 h-3.5 text-[#6d9b85]" />
             ) : (
               <Copy className="w-3.5 h-3.5" />
             )}
@@ -789,7 +865,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
             disabled={messages.length === 0}
             title="Export conversation (.md)"
             aria-label="Export conversation as Markdown file"
-            className="p-1.5 rounded-lg text-[#9eb2c7] hover:text-[#eef8ff] hover:bg-slate-400/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
           </button>
@@ -799,7 +875,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
             disabled={messages.length === 0 && !errorBanner}
             title="Clear dialogue"
             aria-label="Clear dialogue"
-            className="p-1.5 rounded-lg text-[#9eb2c7] hover:text-[#f5b971] hover:bg-slate-400/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#c89b54] hover:bg-[#242b37] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -808,7 +884,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
             onClick={() => setIsOpen(false)}
             title="Collapse Companion (Esc)"
             aria-label="Collapse Companion"
-            className="p-1.5 rounded-lg text-[#9eb2c7] hover:text-[#eef8ff] hover:bg-slate-400/10 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition-colors cursor-pointer"
           >
             <ChevronDown className="w-4 h-4" />
           </button>
@@ -816,11 +892,11 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       </header>
 
       {/* Role & Model Tier Bar */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-slate-400/12 bg-[#0a0f17]/75 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#b4c0d0]/12 bg-[#181c24]/95 shrink-0">
         <div
           role="group"
           aria-label="Scholarly Role"
-          className="flex items-center rounded-lg bg-[#070a10] p-0.5 border border-slate-400/15"
+          className="flex items-center rounded-lg bg-[#12151a] p-0.5 border border-[#b4c0d0]/14"
         >
           {ROLE_OPTIONS.map((role) => {
             const active = roleMode === role.id;
@@ -832,8 +908,8 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
                 onClick={() => setRoleMode(role.id)}
                 className={`px-2 py-1 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#121c2a] text-[#e8c486] border border-[#d8a657]/40'
-                    : 'text-[#8ea2b8] hover:text-[#eef8ff] border border-transparent'
+                    ? 'bg-[#2c3442] text-[#e6c88f] border border-[#c89b54]/40'
+                    : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                 }`}
               >
                 {role.label}
@@ -844,8 +920,8 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
 
         <div
           role="group"
-          aria-label="Gemini Reasoning Tier"
-          className="flex items-center rounded-lg bg-[#070a10] p-0.5 border border-slate-400/15"
+          aria-label="Reasoning Depth"
+          className="flex items-center rounded-lg bg-[#12151a] p-0.5 border border-[#b4c0d0]/14"
         >
           {MODEL_TIER_OPTIONS.map((tier) => {
             const active = modelTier === tier.id;
@@ -855,10 +931,10 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
                 type="button"
                 title={tier.modelHint}
                 onClick={() => setModelTier(tier.id)}
-                className={`px-1.5 py-1 rounded-md font-mono text-[10px] transition-colors cursor-pointer ${
+                className={`px-1.5 py-1 rounded-md font-sans text-[10px] font-medium transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#00e5ff]/15 text-[#38bdf8] border border-[#00e5ff]/40'
-                    : 'text-[#8ea2b8] hover:text-[#eef8ff] border border-transparent'
+                    ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/40'
+                    : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                 }`}
               >
                 {tier.label}
@@ -869,62 +945,92 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       </div>
 
       {/* Live Grounding Context Strip */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-1.5 border-b border-slate-400/12 bg-[#080c13]/90 text-[11px] shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-1.5 border-b border-[#b4c0d0]/12 bg-[#1b2029]/90 text-[11px] shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <BookOpen className="w-3.5 h-3.5 text-[#38bdf8] shrink-0" />
+          <BookOpen className="w-3.5 h-3.5 text-[#cbd5e1] shrink-0" />
           {liveRetrieval ? (
-            <span className="font-mono text-[10.5px] text-[#38bdf8] truncate">
-              Grounded: {liveRetrieval.retrievedCount} nodes · {liveRetrieval.quoteCount} quotes
+            <span className="font-sans text-[11px] text-[#e6ecf5] truncate">
+              Grounded: {liveRetrieval.retrievedCount} notes · {liveRetrieval.quoteCount} quotes
             </span>
           ) : effectiveSelectedContext ? (
-            <span className="text-[#dce8f7] truncate" title={effectiveSelectedContext.label}>
-              <span className="text-[#8fa4bb] font-mono text-[10px] mr-1">FOCUS:</span>
+            <span className="text-[#e6ecf5] truncate" title={effectiveSelectedContext.label}>
+              <span className="text-[#9aa6b8] text-[10px] mr-1">Focus:</span>
               {effectiveSelectedContext.label}
               {effectiveSelectedContext.degree === 0 ? (
-                <span className="ml-1 font-mono text-[9.5px] text-[#d8a657]">(isolated)</span>
+                <span className="ml-1 text-[10px] text-[#c89b54]">(unlinked)</span>
               ) : null}
             </span>
           ) : (
-            <span className="text-[#9eb2c7] truncate font-mono text-[10.5px]">
-              Constellation · {graphNodes.length}/{totalNodeCount} visible
+            <span className="text-[#9aa6b8] truncate text-[11px]">
+              Visible map · {graphNodes.length.toLocaleString()} of {totalNodeCount.toLocaleString()} notes
             </span>
           )}
         </div>
 
-        {serializedContext.selectedNodeContext && (
-          <label className="flex items-center gap-1.5 text-[10px] font-mono text-[#9eb2c7] shrink-0 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={includeSelectedNode}
-              onChange={(e) => setIncludeSelectedNode(e.target.checked)}
-              className="accent-[#00e5ff] w-3 h-3 rounded cursor-pointer"
-            />
-            <span>Focus</span>
-          </label>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            role="group"
+            aria-label="Response Depth"
+            className="flex items-center rounded bg-[#12151a] p-0.5 border border-[#b4c0d0]/14"
+          >
+            {INTENSITY_OPTIONS.map((opt) => {
+              const active = processingIntensity === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  title={opt.hint}
+                  onClick={() => setProcessingIntensity(opt.id)}
+                  className={`px-1.5 py-0.5 rounded text-[9.5px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#2c3442] text-[#e6c88f] border border-[#c89b54]/35'
+                      : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {serializedContext.selectedNodeContext && (
+            <label
+              className="flex items-center gap-1 text-[10.5px] text-[#9aa6b8] shrink-0 cursor-pointer select-none"
+              title="Anchor answers to the currently selected note"
+            >
+              <input
+                type="checkbox"
+                checked={includeSelectedNode}
+                onChange={(e) => setIncludeSelectedNode(e.target.checked)}
+                className="accent-[#cbd5e1] w-3 h-3 rounded cursor-pointer"
+              />
+              <span>Focus</span>
+            </label>
+          )}
+        </div>
       </div>
 
-      {/* Recessed Obsidian Reading Well */}
+      {/* Recessed Smoky Reading Well */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3 bg-[#070a10]/95"
+        className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3 bg-[#12151a]/95"
       >
         {messages.length === 0 ? (
           <div className="h-full flex flex-col justify-between py-2">
             <div className="space-y-2">
-              <p className="font-serif text-[14px] text-[#eef8ff] leading-snug">
+              <p className="font-serif text-[14px] text-[#e6ecf5] leading-snug">
                 {effectiveSelectedContext
-                  ? `Interrogating “${effectiveSelectedContext.label}”`
-                  : 'Nihiltheistic Corpus Inquiry'}
+                  ? `Exploring “${effectiveSelectedContext.label}”`
+                  : 'Philosophical Library Inquiry'}
               </p>
-              <p className="text-[12px] leading-relaxed text-[#9eb2c7]">
-                Ask for constructive dialectical synthesis, epistemic defeaters from the 53-thinker Journal314 canon, or verified textual passages. Click any cited node chip to pan and inspect it directly on the Canvas.
+              <p className="text-[12px] leading-relaxed text-[#9aa6b8]">
+                Ask for philosophical synthesis, counter-arguments from the 53-thinker Journal314 canon, or verified textual passages. Click any cited note to locate and inspect it directly on the map.
               </p>
             </div>
 
             <div className="space-y-1.5 pt-3">
-              <div className="font-mono text-[9.5px] uppercase tracking-widest text-[#7d8fa4]">
-                Quick Inquiries
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6b778a]">
+                Suggested Questions
               </div>
               <div className="grid grid-cols-1 gap-1.5">
                 {quickChips.map((chip) => (
@@ -933,7 +1039,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
                     type="button"
                     disabled={isStreaming}
                     onClick={() => void submitPrompt(chip.prompt)}
-                    className="text-left px-2.5 py-2 rounded-lg bg-[#0d131d]/90 hover:bg-[#121b29] border border-slate-400/15 hover:border-[#00e5ff]/40 text-[11.5px] text-[#d6e2ef] hover:text-[#eef8ff] transition-colors cursor-pointer"
+                    className="text-left px-2.5 py-2 rounded-lg bg-[#1b2029] hover:bg-[#242b37] border border-[#b4c0d0]/14 hover:border-[#cbd5e1]/35 text-[11.5px] text-[#d6e0ec] hover:text-[#e6ecf5] transition-colors cursor-pointer"
                   >
                     {chip.label}
                   </button>
@@ -948,11 +1054,11 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
               return (
                 <div key={msg.id} className="flex flex-col items-end space-y-1">
                   {msg.focusedNodeLabel && (
-                    <span className="font-mono text-[9.5px] text-[#8fa4bb] max-w-[85%] truncate">
+                    <span className="text-[10px] text-[#9aa6b8] max-w-[85%] truncate">
                       Focused: {msg.focusedNodeLabel}
                     </span>
                   )}
-                  <div className="max-w-[88%] px-3 py-2 rounded-xl bg-[#101926] border border-[#00e5ff]/25 text-[12.5px] leading-relaxed text-[#eef8ff] whitespace-pre-wrap break-words">
+                  <div className="max-w-[88%] px-3 py-2 rounded-xl bg-[#242b37] border border-[#b4c0d0]/22 text-[12.5px] leading-relaxed text-[#e6ecf5] whitespace-pre-wrap break-words">
                     {msg.content}
                   </div>
                 </div>
@@ -966,23 +1072,23 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
                 key={msg.id}
                 className="space-y-2 pb-3 border-b border-slate-400/10 last:border-b-0"
               >
-                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#7d8fa4]">
-                  <span className="text-[#d8a657] uppercase tracking-wider">
+                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#6b778a]">
+                  <span className="text-[#c89b54] uppercase tracking-wider">
                     Ω · {msg.roleMode || roleMode}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {msg.stopped && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#d98a4a]/15 border border-[#d98a4a]/35 text-[#f5b971] text-[9.5px]">
+                      <span className="px-1.5 py-0.5 rounded bg-[#c89b54]/15 border border-[#c89b54]/35 text-[#e6c88f] text-[9.5px]">
                         [Stopped]
                       </span>
                     )}
                     {typeof msg.retrievedCount === 'number' && (
                       <span>
-                        {msg.retrievedCount}n · {msg.quoteCount ?? 0}q
+                        {msg.retrievedCount} notes · {msg.quoteCount ?? 0} quotes
                       </span>
                     )}
                     {msg.modelUsed && (
-                      <span className="text-[#94a8be]">{msg.modelUsed}</span>
+                      <span className="text-[#9aa6b8]">{msg.modelUsed}</span>
                     )}
                   </div>
                 </div>
@@ -990,63 +1096,130 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
                 {msg.content ? (
                   renderMessageBlocks(msg)
                 ) : isActiveStreamMsg ? (
-                  <div className="flex items-center gap-2 py-1 text-[12px] text-[#9eb2c7]">
-                    <Loader2 className="w-3.5 h-3.5 text-[#38bdf8] animate-spin shrink-0" />
+                  <div className="flex items-center gap-2 py-1 text-[12px] text-[#9aa6b8]">
+                    <Loader2 className="w-3.5 h-3.5 text-[#cbd5e1] animate-spin shrink-0" />
                     <span>
                       {liveRetrieval
-                        ? `Synthesizing across ${liveRetrieval.retrievedCount} retrieved nodes…`
-                        : 'Retrieving corpus context & verified passages…'}
+                        ? `Synthesizing across ${liveRetrieval.retrievedCount} retrieved notes…`
+                        : 'Retrieving library context & verified passages…'}
                     </span>
                   </div>
                 ) : null}
 
                 {isActiveStreamMsg && msg.content && (
-                  <div className="flex items-center gap-1.5 text-[10.5px] font-mono text-[#38bdf8]">
+                  <div className="flex items-center gap-1.5 text-[10.5px] text-[#9aa6b8]">
                     <Loader2 className="w-3 h-3 animate-spin" />
-                    <span>Streaming…</span>
+                    <span>Writing…</span>
                   </div>
                 )}
 
                 {msg.fallbackNotice && (
-                  <div className="flex items-start gap-1.5 px-2 py-1.5 rounded-lg bg-[#d98a4a]/10 border border-[#d98a4a]/30 text-[11px] text-[#f5b971]">
+                  <div className="flex items-start gap-1.5 px-2 py-1.5 rounded-lg bg-[#c89b54]/10 border border-[#c89b54]/30 text-[11px] text-[#e6c88f]">
                     <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                     <span>{msg.fallbackNotice}</span>
                   </div>
                 )}
 
                 {msg.quoteAudit && msg.quoteAudit.unverifiedCount > 0 && (
-                  <div className="flex items-start gap-1.5 px-2 py-1 rounded-lg bg-[#d98a4a]/10 border border-[#d98a4a]/25 text-[10.5px] text-[#f5b971]">
+                  <div className="flex items-start gap-1.5 px-2 py-1 rounded-lg bg-[#c89b54]/10 border border-[#c89b54]/25 text-[10.5px] text-[#e6c88f]">
                     <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                     <span>
-                      {msg.quoteAudit.unverifiedCount} long quoted span
-                      {msg.quoteAudit.unverifiedCount === 1 ? '' : 's'} not matched verbatim in retrieved corpus.
+                      {msg.quoteAudit.unverifiedCount} quoted span
+                      {msg.quoteAudit.unverifiedCount === 1 ? '' : 's'} not matched verbatim in retrieved library.
                     </span>
                   </div>
                 )}
 
                 {citations.length > 0 && (
                   <div className="pt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#7d8fa4] mr-0.5">
-                      Nodes:
+                    <span className="text-[10px] font-medium text-[#6b778a] mr-0.5">
+                      Cited Notes:
                     </span>
                     {citations.map((cit) => (
                       <button
                         key={`${msg.id}_cit_${cit.id}`}
                         type="button"
                         onClick={() => onFocusNode(cit.id)}
-                        title={`Focus ${cit.label} (${cit.id})`}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#0d1520] hover:bg-[#132234] border border-[#00e5ff]/30 hover:border-[#00e5ff]/65 text-[11px] text-[#38bdf8] hover:text-[#eef8ff] transition-colors cursor-pointer"
+                        title={`Locate ${cit.label}`}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1b2029] hover:bg-[#242b37] border border-[#b4c0d0]/22 hover:border-[#cbd5e1]/45 text-[11px] text-[#e6ecf5] transition-colors cursor-pointer"
                       >
-                        <Compass className="w-3 h-3 text-[#d8a657] shrink-0" />
+                        <Compass className="w-3 h-3 text-[#c89b54] shrink-0" />
                         <span className="max-w-[160px] truncate">{cit.label}</span>
                       </button>
                     ))}
                   </div>
                 )}
 
-                {!isActiveStreamMsg && msg.groundingMode && (
-                  <div className="font-mono text-[9.5px] text-[#6d7f94]">
-                    Grounding: {formatGroundingLabel(msg.groundingMode)}
+                {!isActiveStreamMsg && msg.governanceReport && !msg.governanceReport.firewallAudit.passed && (
+                  <div className="flex items-start gap-1.5 px-2 py-1.5 rounded-lg bg-[#c89b54]/12 border border-[#c89b54]/35 text-[10.5px] text-[#e6c88f]">
+                    <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                    <span>{msg.governanceReport.firewallAudit.summary}</span>
+                  </div>
+                )}
+
+                {!isActiveStreamMsg && (msg.groundingMode || msg.governanceReport) && (
+                  <div className="space-y-1.5 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-[#6b778a]">
+                      <span>
+                        Grounded in: {formatGroundingLabel(msg.groundingMode)}
+                        {msg.governanceReport
+                          ? ` · ${msg.governanceReport.counterEvidenceCount} counter-witnesses`
+                          : ''}
+                      </span>
+                      {msg.governanceReport && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedGovernanceIds((prev) => ({
+                              ...prev,
+                              [msg.id]: !prev[msg.id],
+                            }))
+                          }
+                          className="text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+                        >
+                          {expandedGovernanceIds[msg.id] ? 'Hide Checks' : 'Method Checks'}
+                        </button>
+                      )}
+                    </div>
+
+                    {msg.governanceReport && expandedGovernanceIds[msg.id] && (
+                      <div className="p-2 rounded-lg bg-[#1b2029] border border-[#b4c0d0]/16 space-y-1.5 text-[10px] font-mono text-[#9aa6b8]">
+                        <div className="flex items-center justify-between text-[#e6ecf5]">
+                          <span>{msg.governanceReport.primaryMethod}</span>
+                          <span className="text-[#c89b54]">{msg.governanceReport.processingIntensity}</span>
+                        </div>
+                        <div className="text-[#6b778a]">
+                          Active modules: {msg.governanceReport.activatedModules.join(', ')}
+                        </div>
+                        {msg.governanceReport.firewallAudit.violations.length > 0 && (
+                          <div className="space-y-1 pt-1 border-t border-[#b4c0d0]/12 text-[#e6c88f]">
+                            {msg.governanceReport.firewallAudit.violations.map((v, idx) => (
+                              <div key={idx}>
+                                [{v.axiomRef}] {v.code}: {v.remediation}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="pt-1 border-t border-[#b4c0d0]/12 grid grid-cols-2 gap-1">
+                          {msg.governanceReport.completionGates.gates.map((g) => (
+                            <div key={g.id} className="flex items-center justify-between gap-1 truncate">
+                              <span className="truncate text-[#9aa6b8]">{g.id.split('_')[0]}</span>
+                              <span
+                                className={
+                                  g.status === 'SATISFIED'
+                                    ? 'text-[#6d9b85]'
+                                    : g.status === 'UNSATISFIED'
+                                    ? 'text-[#c89b54]'
+                                    : 'text-[#6b778a]'
+                                }
+                              >
+                                {g.status === 'NOT_APPLICABLE' ? 'N/A' : g.status}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </article>
@@ -1054,18 +1227,18 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
           })
         )}
 
-        {/* Structured Burnished-Amber Error Banner with Retry (zero API key input UI) */}
+        {/* Structured Error Banner with Retry */}
         {errorBanner && (
           <div
             role="alert"
-            className="p-2.5 rounded-xl bg-[#d98a4a]/12 border border-[#d98a4a]/40 space-y-1.5"
+            className="p-2.5 rounded-xl bg-[#b85c5c]/14 border border-[#b85c5c]/40 space-y-1.5"
           >
-            <div className="flex items-start gap-2 text-[12px] text-[#f5b971]">
+            <div className="flex items-start gap-2 text-[12px] text-[#e8b4b4]">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="space-y-1 min-w-0 flex-1">
                 <p className="leading-snug">{errorBanner.message}</p>
                 {errorBanner.setupHint && (
-                  <p className="text-[11px] text-[#dce8f7]/85">{errorBanner.setupHint}</p>
+                  <p className="text-[11px] text-[#e6ecf5]/85">{errorBanner.setupHint}</p>
                 )}
               </div>
             </div>
@@ -1073,14 +1246,14 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => setErrorBanner(null)}
-                className="px-2 py-1 rounded-md text-[10.5px] text-[#9eb2c7] hover:text-[#eef8ff] cursor-pointer"
+                className="px-2 py-1 rounded-md text-[10.5px] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
               >
                 Dismiss
               </button>
               <button
                 type="button"
                 onClick={() => void submitPrompt(errorBanner.retryPrompt, { isRetry: true })}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#d98a4a]/20 hover:bg-[#d98a4a]/30 border border-[#d98a4a]/45 text-[11px] font-medium text-[#eef8ff] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/25 text-[11px] font-medium text-[#e6ecf5] cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Retry</span>
@@ -1091,8 +1264,60 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       </div>
 
       {/* Sticky Composer */}
-      <footer className="p-2.5 border-t border-slate-400/15 bg-[#090d14]/92 shrink-0">
-        <div className="flex items-end gap-2 rounded-xl bg-[#070a10] border border-slate-400/20 focus-within:border-[#00e5ff]/55 px-2.5 py-1.5 transition-colors">
+      <footer className="p-2.5 border-t border-[#b4c0d0]/14 bg-[#1b2029]/95 shrink-0 space-y-2">
+        {pendingDraftConflict && (
+          <div
+            role="status"
+            className="rounded-lg bg-[#242b37] border border-[#c89b54]/45 px-2.5 py-2 space-y-1.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[10.5px] font-semibold text-[#e6ecf5]">
+                  Passage prompt ready
+                  {pendingDraftConflict.targetTitle ? ` — ${pendingDraftConflict.targetTitle}` : ''}
+                </div>
+                <p className="text-[10px] text-[#9aa6b8] leading-snug mt-0.5">
+                  Your current draft was preserved. Replace it or append the verified passage prompt.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPendingDraftConflict(null)}
+                className="px-2 py-1 rounded text-[10px] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextPrompt = pendingDraftConflict.prompt;
+                  setDraft((prev) => `${prev.trimEnd()}\n\n${nextPrompt}`);
+                  setPendingDraftConflict(null);
+                  textareaRef.current?.focus();
+                }}
+                className="px-2 py-1 rounded bg-[#1b2029] hover:bg-[#2c3442] border border-[#b4c0d0]/22 text-[10px] font-medium text-[#e6ecf5] cursor-pointer"
+              >
+                Append
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextPrompt = pendingDraftConflict.prompt;
+                  setDraft(nextPrompt);
+                  lastPrefilledPromptRef.current = nextPrompt;
+                  setPendingDraftConflict(null);
+                  textareaRef.current?.focus();
+                }}
+                className="px-2 py-1 rounded bg-[#c89b54]/20 hover:bg-[#c89b54]/30 border border-[#c89b54]/50 text-[10px] font-medium text-[#f3dfb8] cursor-pointer"
+              >
+                Replace Draft
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="flex items-end gap-2 rounded-xl bg-[#12151a] border border-[#b4c0d0]/20 focus-within:border-[#cbd5e1]/55 px-2.5 py-1.5 transition-colors">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -1102,11 +1327,11 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
             onKeyDown={handleComposerKeyDown}
             placeholder={
               effectiveSelectedContext
-                ? `Inquire about “${effectiveSelectedContext.label.slice(0, 32)}”…`
-                : 'Ask about Nihiltheism, Journal314 thinkers, or aporias…'
+                ? `Ask about “${effectiveSelectedContext.label.slice(0, 32)}”, compare thinkers, or test a warrant…`
+                : 'Ask a philosophical question, compare thinkers, or test a warrant…'
             }
             aria-label="Message the Philosophical Companion"
-            className="flex-1 resize-none bg-transparent text-[12.5px] leading-snug text-[#eef8ff] placeholder-[#7d8fa4] focus:outline-none py-1 max-h-[112px]"
+            className="flex-1 resize-none bg-transparent text-[12.5px] leading-snug text-[#e6ecf5] placeholder-[#6b778a] focus:outline-none py-1 max-h-[112px]"
           />
 
           {isStreaming ? (
@@ -1115,7 +1340,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
               onClick={handleStopStreaming}
               title="Stop streaming (keeps partial reply)"
               aria-label="Stop streaming"
-              className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#d98a4a]/20 hover:bg-[#d98a4a]/35 border border-[#d98a4a]/50 text-[#f5b971] shrink-0 transition-colors cursor-pointer"
+              className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#c89b54]/20 hover:bg-[#c89b54]/32 border border-[#c89b54]/45 text-[#e6c88f] shrink-0 transition-colors cursor-pointer"
             >
               <Square className="w-3.5 h-3.5 fill-current" />
             </button>
@@ -1126,15 +1351,15 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
               disabled={!draft.trim()}
               title="Send message (Enter)"
               aria-label="Send message"
-              className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#00e5ff]/18 hover:bg-[#00e5ff]/30 disabled:opacity-35 disabled:cursor-not-allowed border border-[#00e5ff]/45 text-[#eef8ff] shrink-0 transition-colors cursor-pointer"
+              className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#242b37] hover:bg-[#2c3442] disabled:opacity-35 disabled:cursor-not-allowed border border-[#cbd5e1]/35 text-[#e6ecf5] shrink-0 transition-colors cursor-pointer"
             >
               <ArrowUp className="w-4 h-4" />
             </button>
           )}
         </div>
-        <div className="flex items-center justify-between px-1 pt-1 text-[9.5px] font-mono text-[#6f8297]">
+        <div className="flex items-center justify-between px-1 pt-1 text-[9.5px] text-[#6b778a]">
           <span>Enter: Send · Shift+Enter: Newline · Esc: Collapse</span>
-          <span>Zero fabricated quotes</span>
+          <span>Source-verified citations</span>
         </div>
       </footer>
     </section>

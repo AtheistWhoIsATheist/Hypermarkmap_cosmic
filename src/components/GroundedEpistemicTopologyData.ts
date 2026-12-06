@@ -43,8 +43,8 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
   type: 'root',
   radius: 18,
   particleCount: 36,
-  color: '#00f0ff',
-  glowColor: '#00f0ff',
+  color: '#dde4ee',
+  glowColor: '#cbd5e1',
   warrant: 'W4',
   epistemicStatus: 'directly_attested',
   children: [
@@ -69,8 +69,8 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
       type: 'major_hub',
       radius: 22,
       particleCount: 42,
-      color: '#00f0ff',
-      glowColor: '#38bdf8',
+      color: '#cbd5e1',
+      glowColor: '#7e97b0',
       warrant: 'W3',
       epistemicStatus: 'strongly_supported',
       children: [
@@ -105,12 +105,12 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
                   type: 'concept',
                   radius: 12,
                   particleCount: 14,
-                  color: '#00f0ff',
-                  glowColor: '#0284c7',
+                  color: '#cbd5e1',
+                  glowColor: '#7e97b0',
                   children: [
-                    { id: 'mm_th_1', title: 'Key concepts', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#7dd3fc' },
-                    { id: 'mm_th_2', title: 'Major topics', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#7dd3fc' },
-                    { id: 'mm_th_3', title: 'Relevant issues', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#7dd3fc' }
+                    { id: 'mm_th_1', title: 'Key concepts', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+                    { id: 'mm_th_2', title: 'Major topics', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+                    { id: 'mm_th_3', title: 'Relevant issues', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' }
                   ]
                 },
                 {
@@ -120,13 +120,13 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
                   type: 'concept',
                   radius: 13,
                   particleCount: 16,
-                  color: '#818cf8',
-                  glowColor: '#6366f1',
+                  color: '#7e97b0',
+                  glowColor: '#708096',
                   children: [
-                    { id: 'mm_fig_1', title: 'Notable figures', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#a5b4fc' },
-                    { id: 'mm_fig_2', title: 'Philosophers', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#a5b4fc' },
-                    { id: 'mm_fig_3', title: 'Authors', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#a5b4fc' },
-                    { id: 'mm_fig_4', title: 'Thinkers', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#a5b4fc' }
+                    { id: 'mm_fig_1', title: 'Notable figures', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#9aa6b8' },
+                    { id: 'mm_fig_2', title: 'Philosophers', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#9aa6b8' },
+                    { id: 'mm_fig_3', title: 'Authors', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#9aa6b8' },
+                    { id: 'mm_fig_4', title: 'Thinkers', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#9aa6b8' }
                   ]
                 },
                 {
@@ -185,7 +185,7 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
               type: 'concept',
               radius: 11,
               particleCount: 14,
-              color: '#00f0ff',
+              color: '#cbd5e1',
               quoteText: 'Nihilism stands at the door: whence comes this uncanniest of all guests?',
               author: 'Friedrich Nietzsche',
               children: [
@@ -196,11 +196,11 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
                   type: 'concept',
                   radius: 10,
                   particleCount: 12,
-                  color: '#c084fc',
+                  color: '#c89b54',
                   quoteText: 'The absurd is born of this confrontation between the human call and the unreasonable silence of the world.',
                   author: 'Albert Camus',
                   children: [
-                    { id: 'mm_nihilism_deep1', title: 'Nihilism', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#38bdf8' }
+                    { id: 'mm_nihilism_deep1', title: 'Nihilism', level: 5, type: 'leaf', radius: 8, particleCount: 10, color: '#7e97b0' }
                   ]
                 }
               ]
@@ -216,8 +216,8 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
       type: 'major_hub',
       radius: 28,
       particleCount: 54,
-      color: '#00f0ff',
-      glowColor: '#a855f7',
+      color: '#cbd5e1',
+      glowColor: '#7e97b0',
       warrant: 'W4',
       epistemicStatus: 'supported',
       quoteText: 'The encounter with the Null-Horizon is not despair, but the unconditioned aperture where being is stripped of habitual idolatry.',
@@ -230,18 +230,18 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
           type: 'category',
           radius: 16,
           particleCount: 24,
-          color: '#38bdf8',
-          glowColor: '#6366f1',
+          color: '#7e97b0',
+          glowColor: '#708096',
           children: [
-            { id: 'mm_tk_1', title: 'Phussios', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#38bdf8' },
-            { id: 'mm_tk_2', title: 'Anxiety', level: 3, type: 'leaf', radius: 9, particleCount: 12, color: '#38bdf8', quoteText: 'Anxiety is the dizziness of freedom.', author: 'Søren Kierkegaard' },
-            { id: 'mm_tk_3', title: 'Autism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#38bdf8' },
-            { id: 'mm_tk_4', title: 'Paillismsstiilsm', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#38bdf8' },
-            { id: 'mm_tk_5', title: 'Interconnectness', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#38bdf8' },
-            { id: 'mm_tk_6', title: 'Fear ism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#38bdf8' },
-            { id: 'mm_tk_7', title: 'Faxtolism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#38bdf8' },
-            { id: 'mm_tk_8', title: 'Empatism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#38bdf8' },
-            { id: 'mm_tk_9', title: 'Nihilism', level: 3, type: 'leaf', radius: 9, particleCount: 12, color: '#c084fc', quoteText: 'God is dead. God remains dead. And we have killed him.', author: 'Friedrich Nietzsche' }
+            { id: 'mm_tk_1', title: 'Phussios', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+            { id: 'mm_tk_2', title: 'Anxiety', level: 3, type: 'leaf', radius: 9, particleCount: 12, color: '#7e97b0', quoteText: 'Anxiety is the dizziness of freedom.', author: 'Søren Kierkegaard' },
+            { id: 'mm_tk_3', title: 'Autism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+            { id: 'mm_tk_4', title: 'Paillismsstiilsm', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+            { id: 'mm_tk_5', title: 'Interconnectness', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+            { id: 'mm_tk_6', title: 'Fear ism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+            { id: 'mm_tk_7', title: 'Faxtolism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+            { id: 'mm_tk_8', title: 'Empatism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+            { id: 'mm_tk_9', title: 'Nihilism', level: 3, type: 'leaf', radius: 9, particleCount: 12, color: '#c89b54', quoteText: 'God is dead. God remains dead. And we have killed him.', author: 'Friedrich Nietzsche' }
           ]
         },
         {
@@ -251,10 +251,10 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
           type: 'category',
           radius: 15,
           particleCount: 20,
-          color: '#00f0ff',
-          glowColor: '#38bdf8',
+          color: '#cbd5e1',
+          glowColor: '#7e97b0',
           children: [
-            { id: 'mm_nih_leaf1', title: 'Existentialism', level: 3, type: 'leaf', radius: 9, particleCount: 12, color: '#38bdf8' }
+            { id: 'mm_nih_leaf1', title: 'Existentialism', level: 3, type: 'leaf', radius: 9, particleCount: 12, color: '#7e97b0' }
           ]
         },
         {
@@ -264,8 +264,8 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
           type: 'category',
           radius: 14,
           particleCount: 18,
-          color: '#38bdf8',
-          glowColor: '#0284c7',
+          color: '#7e97b0',
+          glowColor: '#708096',
           quoteText: 'The only way to deal with an unfree world is to become so absolutely free that your very existence is an act of rebellion.',
           author: 'Albert Camus'
         },
@@ -276,12 +276,12 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
           type: 'quote',
           radius: 14,
           particleCount: 18,
-          color: '#818cf8',
-          glowColor: '#6366f1',
+          color: '#b59a72',
+          glowColor: '#a38963',
           children: [
-            { id: 'mm_qfc_1', title: 'Statements', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a5b4fc' },
-            { id: 'mm_qfc_2', title: 'Barrotantsation', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a5b4fc' },
-            { id: 'mm_qfc_3', title: 'Nihilism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a5b4fc' }
+            { id: 'mm_qfc_1', title: 'Statements', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#b59a72' },
+            { id: 'mm_qfc_2', title: 'Barrotantsation', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#b59a72' },
+            { id: 'mm_qfc_3', title: 'Nihilism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#b59a72' }
           ]
         },
         {
@@ -291,11 +291,11 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
           type: 'concept',
           radius: 14,
           particleCount: 18,
-          color: '#c084fc',
-          glowColor: '#a855f7',
+          color: '#6d9b85',
+          glowColor: '#5a826f',
           children: [
-            { id: 'mm_rc_1', title: 'Thought', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#e879f9' },
-            { id: 'mm_rc_2', title: 'Nihilism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#e879f9' }
+            { id: 'mm_rc_1', title: 'Thought', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' },
+            { id: 'mm_rc_2', title: 'Nihilism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' }
           ]
         },
         {
@@ -305,10 +305,10 @@ export const MARKMAP_EPITEMIC_TOPOLOGY: EpistemicTopologyNode = {
           type: 'quote',
           radius: 13,
           particleCount: 16,
-          color: '#38bdf8',
-          glowColor: '#00f0ff',
+          color: '#b59a72',
+          glowColor: '#cbd5e1',
           children: [
-            { id: 'mm_qfe_1', title: 'Nihilism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#7dd3fc' }
+            { id: 'mm_qfe_1', title: 'Nihilism', level: 3, type: 'leaf', radius: 8, particleCount: 10, color: '#a3adb8' }
           ]
         }
       ]

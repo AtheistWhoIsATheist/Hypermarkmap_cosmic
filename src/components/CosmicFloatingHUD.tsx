@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { CosmicMinimap } from './CosmicMinimap';
 import type { PositionedVisualNode, ViewportCamera, LayoutPhysicsOptions } from '../utils/graphSpatialEngine';
+import { SCHOLARLY_TOOLTIPS } from '../utils/scholarlyLabels';
 
 interface CosmicFloatingHUDProps {
   nodes: PositionedVisualNode[];
@@ -130,15 +131,18 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
 
   return (
     <div className="absolute top-4 right-4 z-30 flex flex-col items-end gap-2.5 max-w-[calc(100vw-32px)] sm:max-w-md pointer-events-auto">
-      {/* Main Translucent Dark Gunmetal Glassmorphic HUD Card */}
-      <div className="w-full bg-[#0a1019]/88 backdrop-blur-md border border-cyan-400/35 rounded-2xl shadow-[0_14px_40px_rgba(0,0,0,0.72),0_0_20px_rgba(0,240,255,0.08)] overflow-hidden transition-all duration-300">
+      {/* Smoky Gunmetal Glassmorphic Map Controls */}
+      <div className="w-full bg-[#181c24]/88 backdrop-blur-md border border-[#b4c0d0]/20 rounded-2xl shadow-[0_14px_38px_rgba(0,0,0,0.58)] overflow-hidden transition-all duration-300">
         {/* Top Bar */}
-        <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#0f1724]/90 border-b border-cyan-500/20">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f0ff]" />
-            <span className="font-sans font-semibold text-xs tracking-wide text-slate-100 flex items-center gap-1.5">
-              Navigation HUD
-              <span className="text-[10px] font-mono text-cyan-300/90 px-1.5 py-0.5 rounded bg-slate-900/90 border border-cyan-400/30">
+        <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#1b2029]/95 border-b border-[#b4c0d0]/14">
+          <div className="flex items-center gap-2" title={SCHOLARLY_TOOLTIPS.mapControls}>
+            <span className="w-2 h-2 rounded-full bg-[#cbd5e1]" />
+            <span className="font-sans font-semibold text-xs tracking-wide text-[#e6ecf5] flex items-center gap-1.5">
+              Map Controls
+              <span
+                className="text-[10px] font-mono text-[#9aa6b8] px-1.5 py-0.5 rounded bg-[#12151a] border border-[#b4c0d0]/18"
+                title="Current map zoom level"
+              >
                 {Math.round((Number.isFinite(viewport.scale) && viewport.scale > 0 ? viewport.scale : 0.85) * 100)}%
               </span>
             </span>
@@ -151,14 +155,14 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                 onClick={onToggleLiveMarkdown}
                 className={`px-2 py-1 rounded-lg border text-xs font-medium transition cursor-pointer flex items-center gap-1 active:scale-95 ${
                   isLiveMarkdownOpen
-                    ? 'bg-cyan-950/80 border-cyan-400/70 text-cyan-100 shadow-[0_0_12px_rgba(0,240,255,0.22)]'
-                    : 'bg-[#0b121e] border-slate-700/70 text-slate-300 hover:border-cyan-400/45 hover:text-cyan-200'
+                    ? 'bg-[#2c3442] border-[#cbd5e1]/45 text-[#e6ecf5]'
+                    : 'bg-[#242b37] border-[#b4c0d0]/16 text-[#9aa6b8] hover:border-[#b4c0d0]/35 hover:text-[#e6ecf5]'
                 }`}
-                title="Toggle Live Markdown Source Sync"
-                aria-label="Toggle Live Markdown Source Sync"
+                title="Open or close the live Markdown outline editor."
+                aria-label="Toggle Markdown View"
               >
-                <FileCode2 className="w-3.5 h-3.5 text-cyan-400" />
-                <span className="hidden sm:inline text-[11px]">Markdown</span>
+                <FileCode2 className="w-3.5 h-3.5 text-[#cbd5e1]" />
+                <span className="hidden sm:inline text-[11px]">Markdown View</span>
               </button>
             )}
 
@@ -166,12 +170,12 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
               <button
                 type="button"
                 onClick={onOpenCreateNode}
-                className="px-2 py-1 rounded-lg border border-cyan-500/35 bg-[#0b121e] hover:bg-slate-800/90 text-slate-200 hover:text-cyan-200 text-xs font-medium transition cursor-pointer flex items-center gap-1 active:scale-95"
-                title="Add Concept Node"
-                aria-label="Add Concept Node"
+                className="px-2 py-1 rounded-lg border border-[#b4c0d0]/18 bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] text-xs font-medium transition cursor-pointer flex items-center gap-1 active:scale-95"
+                title={SCHOLARLY_TOOLTIPS.newNote}
+                aria-label="New Note"
               >
-                <PlusCircle className="w-3.5 h-3.5 text-cyan-400" />
-                <span className="hidden sm:inline text-[11px]">Add</span>
+                <PlusCircle className="w-3.5 h-3.5 text-[#cbd5e1]" />
+                <span className="hidden sm:inline text-[11px]">New Note</span>
               </button>
             )}
 
@@ -179,11 +183,11 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
               <button
                 type="button"
                 onClick={onOpenExport}
-                className="px-2 py-1 rounded-lg border border-cyan-400/45 bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-100 text-xs font-medium transition cursor-pointer flex items-center gap-1 active:scale-95"
-                title="Export SVG / PNG / Markdown / JSON"
-                aria-label="Export Hypermap"
+                className="px-2 py-1 rounded-lg border border-[#b4c0d0]/22 bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] text-xs font-medium transition cursor-pointer flex items-center gap-1 active:scale-95"
+                title="Export the visible map as SVG, PNG, Markdown, or JSON."
+                aria-label="Export Map"
               >
-                <Download className="w-3.5 h-3.5 text-cyan-300" />
+                <Download className="w-3.5 h-3.5 text-[#cbd5e1]" />
                 <span className="hidden sm:inline text-[11px]">Export</span>
               </button>
             )}
@@ -193,11 +197,11 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
               onClick={() => setShowMinimap((prev) => !prev)}
               className={`p-1.5 rounded-lg border text-xs transition cursor-pointer ${
                 showMinimap
-                  ? 'bg-cyan-950/75 border-cyan-400/50 text-cyan-300'
-                  : 'bg-[#0b121e] border-slate-700/70 text-slate-400 hover:text-white'
+                  ? 'bg-[#2c3442] border-[#cbd5e1]/40 text-[#e6ecf5]'
+                  : 'bg-[#242b37] border-[#b4c0d0]/16 text-[#9aa6b8] hover:text-[#e6ecf5]'
               }`}
-              title={showMinimap ? 'Hide Territory Minimap' : 'Show Territory Minimap'}
-              aria-label="Toggle Territory Minimap"
+              title={showMinimap ? 'Hide Overview Map' : 'Show Overview Map'}
+              aria-label="Toggle Overview Map"
             >
               <MapIcon className="w-3.5 h-3.5" />
             </button>
@@ -207,11 +211,11 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
               onClick={() => setShowLayoutSliders((prev) => !prev)}
               className={`p-1.5 rounded-lg border text-xs transition cursor-pointer ${
                 showLayoutSliders
-                  ? 'bg-cyan-950/75 border-cyan-400/50 text-cyan-300'
-                  : 'bg-[#0b121e] border-slate-700/70 text-slate-400 hover:text-white'
+                  ? 'bg-[#2c3442] border-[#cbd5e1]/40 text-[#e6ecf5]'
+                  : 'bg-[#242b37] border-[#b4c0d0]/16 text-[#9aa6b8] hover:text-[#e6ecf5]'
               }`}
-              title="Layout Physics & Distance Sliders"
-              aria-label="Toggle Layout Controls"
+              title="Adjust note spacing and layout balance sliders."
+              aria-label="Toggle Layout Spacing Controls"
             >
               <Sliders className="w-3.5 h-3.5" />
             </button>
@@ -219,9 +223,9 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
             <button
               type="button"
               onClick={() => setIsHudExpanded((prev) => !prev)}
-              className="p-1.5 rounded-lg bg-[#0b121e] border border-slate-700/70 text-slate-400 hover:text-white transition cursor-pointer"
-              title={isHudExpanded ? 'Collapse HUD' : 'Expand HUD'}
-              aria-label={isHudExpanded ? 'Collapse HUD' : 'Expand HUD'}
+              className="p-1.5 rounded-lg bg-[#242b37] border border-[#b4c0d0]/16 text-[#9aa6b8] hover:text-[#e6ecf5] transition cursor-pointer"
+              title={isHudExpanded ? 'Collapse Map Controls' : 'Expand Map Controls'}
+              aria-label={isHudExpanded ? 'Collapse Map Controls' : 'Expand Map Controls'}
             >
               {isHudExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
@@ -233,7 +237,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
           <div className="p-3 space-y-2.5">
             {/* Search & Match Stepper */}
             <div className="relative w-full">
-              <Search className="w-3.5 h-3.5 text-cyan-400 absolute left-3 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-[#9aa6b8] absolute left-3 top-2.5" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -246,8 +250,8 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                     else handleNextMatch();
                   }
                 }}
-                placeholder="Search headings, quotes, thinkers… ( / )"
-                className="w-full rounded-xl pl-8 pr-20 py-1.5 text-xs text-slate-100 placeholder-slate-500 bg-[#0d1522] border border-cyan-500/25 focus:outline-none focus:ring-1 focus:ring-cyan-400 focus:border-cyan-400/70 transition-all"
+                placeholder="Find notes, quotations, or thinkers… ( / )"
+                className="w-full rounded-xl pl-8 pr-20 py-1.5 text-xs text-[#e6ecf5] placeholder-[#6b778a] bg-[#12151a] border border-[#b4c0d0]/20 focus:outline-none focus:ring-1 focus:ring-[#cbd5e1]/60 focus:border-[#cbd5e1]/50 transition-all"
               />
 
               {searchQuery && (
@@ -256,7 +260,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                     type="button"
                     onClick={handlePrevMatch}
                     disabled={matchingNodes.length === 0}
-                    className="p-1 rounded text-slate-400 hover:text-cyan-200 disabled:opacity-30 cursor-pointer"
+                    className="p-1 rounded text-[#9aa6b8] hover:text-[#e6ecf5] disabled:opacity-30 cursor-pointer"
                     title="Previous match (Shift+Enter)"
                     aria-label="Previous search match"
                   >
@@ -266,7 +270,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                     type="button"
                     onClick={handleNextMatch}
                     disabled={matchingNodes.length === 0}
-                    className="p-1 rounded text-slate-400 hover:text-cyan-200 disabled:opacity-30 cursor-pointer"
+                    className="p-1 rounded text-[#9aa6b8] hover:text-[#e6ecf5] disabled:opacity-30 cursor-pointer"
                     title="Next match (Enter)"
                     aria-label="Next search match"
                   >
@@ -275,7 +279,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                   <button
                     type="button"
                     onClick={() => onSearchChange('')}
-                    className="p-1 rounded text-slate-400 hover:text-rose-400 cursor-pointer"
+                    className="p-1 rounded text-[#9aa6b8] hover:text-[#b85c5c] cursor-pointer"
                     title="Clear search (Esc)"
                     aria-label="Clear search input"
                   >
@@ -286,14 +290,14 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
             </div>
 
             {searchQuery && (
-              <div className="flex items-center justify-between px-1 text-[11px] font-mono">
-                <span className="text-cyan-300 font-medium">
+              <div className="flex items-center justify-between px-1 text-[11px] font-sans">
+                <span className="text-[#e6ecf5] font-medium">
                   {matchingNodes.length > 0
                     ? `${currentMatchIndex + 1} of ${searchMatchCount} matches`
                     : '0 matches'}
                   {temporarilyRevealedCount > 0 && (
-                    <span className="text-slate-400 ml-1.5">
-                      (+{temporarilyRevealedCount} collapsed revealed)
+                    <span className="text-[#9aa6b8] ml-1.5">
+                      (+{temporarilyRevealedCount} collapsed shown)
                     </span>
                   )}
                 </span>
@@ -307,39 +311,42 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                         onPanToWorld(target.x, target.y);
                       }
                     }}
-                    className="text-cyan-300 hover:text-cyan-100 underline underline-offset-2 cursor-pointer"
+                    className="text-[#cbd5e1] hover:text-white underline underline-offset-2 cursor-pointer"
                   >
-                    Center
+                    Locate
                   </button>
                 )}
               </div>
             )}
 
-            {/* Collapse / Expand Depth Bar */}
+            {/* Branch Depth Stepper */}
             {onCollapseToDepth && (
-              <div className="flex items-center justify-between gap-1.5 px-1.5 py-1.5 rounded-xl bg-[#0d1522]/90 border border-slate-700/60 text-[10px] font-mono">
-                <span className="text-slate-400 uppercase tracking-wider px-1">Depth</span>
+              <div
+                className="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-xl bg-[#1b2029]/90 border border-[#b4c0d0]/14 text-[11px]"
+                title={SCHOLARLY_TOOLTIPS.stepsOut}
+              >
+                <span className="text-[#9aa6b8] font-medium px-0.5">Steps Out</span>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4].map((d) => (
                     <button
                       key={d}
                       type="button"
                       onClick={() => onCollapseToDepth(d)}
-                      className={`px-1.5 py-0.5 rounded border transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded border text-[11px] font-medium transition cursor-pointer ${
                         activeCollapseDepth === d
-                          ? 'bg-cyan-950/80 border-cyan-400/70 text-cyan-200 font-semibold'
-                          : 'bg-slate-900/70 border-slate-700/60 text-slate-400 hover:text-slate-100'
+                          ? 'bg-[#2c3442] border-[#cbd5e1]/50 text-[#e6ecf5]'
+                          : 'bg-[#242b37] border-[#b4c0d0]/14 text-[#9aa6b8] hover:text-[#e6ecf5]'
                       }`}
-                      title={`Collapse branches beyond depth ${d}`}
+                      title={`Show up to ${d} ${d === 1 ? 'level' : 'levels'} out from the center`}
                     >
-                      D{d}
+                      {d}
                     </button>
                   ))}
                   {onCollapseAll && (
                     <button
                       type="button"
                       onClick={onCollapseAll}
-                      className="p-1 rounded border border-slate-700/60 bg-slate-900/70 text-slate-400 hover:text-cyan-200 cursor-pointer"
+                      className="p-1 rounded border border-[#b4c0d0]/14 bg-[#242b37] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
                       title="Collapse all branches"
                       aria-label="Collapse all branches"
                     >
@@ -352,8 +359,8 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                       onClick={onExpandAll}
                       className={`p-1 rounded border transition cursor-pointer ${
                         activeCollapseDepth === null
-                          ? 'bg-cyan-950/70 border-cyan-400/60 text-cyan-200'
-                          : 'bg-slate-900/70 border-slate-700/60 text-slate-400 hover:text-cyan-200'
+                          ? 'bg-[#2c3442] border-[#cbd5e1]/45 text-[#e6ecf5]'
+                          : 'bg-[#242b37] border-[#b4c0d0]/14 text-[#9aa6b8] hover:text-[#e6ecf5]'
                       }`}
                       title="Expand all branches"
                       aria-label="Expand all branches"
@@ -365,19 +372,19 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
               </div>
             )}
 
-            {/* Layout Physics Sliders */}
+            {/* Spacing & Balance Sliders */}
             {showLayoutSliders && (
-              <div className="p-2.5 rounded-xl bg-[#0d1522]/95 border border-cyan-500/20 space-y-2.5 font-mono text-[11px] text-slate-300">
-                <div className="flex items-center justify-between pb-1 border-b border-slate-700/50">
-                  <span className="text-cyan-300 font-semibold flex items-center gap-1.5">
-                    <Sliders className="w-3 h-3" />
-                    Layout Physics
+              <div className="p-2.5 rounded-xl bg-[#1b2029]/95 border border-[#b4c0d0]/18 space-y-2.5 text-[11px] text-[#9aa6b8]">
+                <div className="flex items-center justify-between pb-1 border-b border-[#b4c0d0]/12">
+                  <span className="text-[#e6ecf5] font-semibold flex items-center gap-1.5">
+                    <Sliders className="w-3 h-3 text-[#cbd5e1]" />
+                    Map Spacing & Balance
                   </span>
                   <button
                     type="button"
                     onClick={onOpenResetLayoutModal}
-                    className="text-[10px] text-slate-400 hover:text-cyan-300 flex items-center gap-1 transition cursor-pointer"
-                    title="Reset layout physics to default"
+                    className="text-[10px] text-[#9aa6b8] hover:text-[#e6ecf5] flex items-center gap-1 transition cursor-pointer"
+                    title="Reset spacing settings to default"
                   >
                     <RotateCcw className="w-2.5 h-2.5" />
                     Reset
@@ -386,8 +393,8 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-[10px]">
-                    <span className="text-slate-400">Force Strength</span>
-                    <span className="text-cyan-300 font-bold">
+                    <span className="text-[#9aa6b8]">Spread Strength</span>
+                    <span className="text-[#e6ecf5] font-mono">
                       {(layoutOptions.forceStrength ?? 1.0).toFixed(1)}x
                     </span>
                   </div>
@@ -403,15 +410,15 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                         forceStrength: parseFloat(e.target.value),
                       })
                     }
-                    className="w-full h-1.5 rounded-lg bg-slate-800 accent-cyan-400 cursor-pointer"
-                    aria-label="Force Strength slider"
+                    className="w-full h-1.5 rounded-lg bg-[#12151a] accent-[#cbd5e1] cursor-pointer"
+                    aria-label="Spread Strength slider"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-[10px]">
-                    <span className="text-slate-400">Link Distance</span>
-                    <span className="text-sky-300 font-bold">
+                    <span className="text-[#9aa6b8]">Connection Length</span>
+                    <span className="text-[#e6ecf5] font-mono">
                       {Math.round((layoutOptions.linkDistance ?? 1.0) * 100)}%
                     </span>
                   </div>
@@ -427,15 +434,15 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                         linkDistance: parseFloat(e.target.value),
                       })
                     }
-                    className="w-full h-1.5 rounded-lg bg-slate-800 accent-sky-400 cursor-pointer"
-                    aria-label="Link Distance slider"
+                    className="w-full h-1.5 rounded-lg bg-[#12151a] accent-[#7e97b0] cursor-pointer"
+                    aria-label="Connection Length slider"
                   />
                 </div>
 
                 <div className="space-y-1">
                   <div className="flex justify-between text-[10px]">
-                    <span className="text-slate-400">Collision Radius</span>
-                    <span className="text-teal-300 font-bold">
+                    <span className="text-[#9aa6b8]">Note Clearance</span>
+                    <span className="text-[#e6ecf5] font-mono">
                       {Math.round(layoutOptions.collisionRadius ?? 28)}px
                     </span>
                   </div>
@@ -451,20 +458,20 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                         collisionRadius: parseFloat(e.target.value),
                       })
                     }
-                    className="w-full h-1.5 rounded-lg bg-slate-800 accent-teal-400 cursor-pointer"
-                    aria-label="Collision Radius slider"
+                    className="w-full h-1.5 rounded-lg bg-[#12151a] accent-[#6d9b85] cursor-pointer"
+                    aria-label="Note Clearance slider"
                   />
                 </div>
               </div>
             )}
 
             {/* Quick Navigation Toolbar */}
-            <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-slate-700/50 text-slate-300">
+            <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[#b4c0d0]/14 text-[#9aa6b8]">
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={onZoomIn}
-                  className="p-1.5 rounded-lg bg-[#0d1522] hover:bg-slate-800 border border-slate-700/70 text-cyan-300 hover:text-white transition active:scale-95 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/16 text-[#cbd5e1] hover:text-white transition active:scale-95 cursor-pointer"
                   title="Zoom In (+)"
                   aria-label="Zoom in"
                 >
@@ -473,7 +480,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                 <button
                   type="button"
                   onClick={onZoomOut}
-                  className="p-1.5 rounded-lg bg-[#0d1522] hover:bg-slate-800 border border-slate-700/70 text-cyan-300 hover:text-white transition active:scale-95 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/16 text-[#cbd5e1] hover:text-white transition active:scale-95 cursor-pointer"
                   title="Zoom Out (-)"
                   aria-label="Zoom out"
                 >
@@ -482,23 +489,23 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                 <button
                   type="button"
                   onClick={onResetView}
-                  className="px-2 py-1.5 rounded-lg bg-[#0d1522] hover:bg-slate-800 border border-slate-700/70 text-cyan-300 hover:text-white transition active:scale-95 text-[11px] font-mono flex items-center gap-1 cursor-pointer"
-                  title="Fit Entire Map (Home)"
-                  aria-label="Fit entire map"
+                  className="px-2 py-1.5 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/16 text-[#e6ecf5] transition active:scale-95 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                  title={SCHOLARLY_TOOLTIPS.fitAll}
+                  aria-label="Fit All"
                 >
-                  <Compass className="w-3.5 h-3.5" />
-                  <span>Fit</span>
+                  <Compass className="w-3.5 h-3.5 text-[#cbd5e1]" />
+                  <span>Fit All</span>
                 </button>
                 {onFitSelection && hasSelection && (
                   <button
                     type="button"
                     onClick={onFitSelection}
-                    className="px-2 py-1.5 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/70 border border-cyan-400/45 text-cyan-200 transition active:scale-95 text-[11px] font-mono flex items-center gap-1 cursor-pointer"
-                    title="Fit Selected Node & Branch"
-                    aria-label="Fit selection"
+                    className="px-2 py-1.5 rounded-lg bg-[#2c3442] hover:bg-[#353f50] border border-[#cbd5e1]/35 text-[#e6ecf5] transition active:scale-95 text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                    title={SCHOLARLY_TOOLTIPS.fitSelected}
+                    aria-label="Center on Selected"
                   >
-                    <Crosshair className="w-3.5 h-3.5" />
-                    <span>Sel</span>
+                    <Crosshair className="w-3.5 h-3.5 text-[#cbd5e1]" />
+                    <span>Selected</span>
                   </button>
                 )}
               </div>
@@ -508,23 +515,23 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
                   <button
                     type="button"
                     onClick={onToggleReducedMotion}
-                    className={`px-2 py-1.5 rounded-lg border text-[10px] font-mono flex items-center gap-1 transition cursor-pointer ${
+                    className={`px-2 py-1.5 rounded-lg border text-[11px] font-medium flex items-center gap-1 transition cursor-pointer ${
                       reducedMotion
-                        ? 'bg-cyan-950/75 border-cyan-400/60 text-cyan-200'
-                        : 'bg-[#0d1522] border-slate-700/70 text-slate-400 hover:text-slate-200'
+                        ? 'bg-[#2c3442] border-[#cbd5e1]/45 text-[#e6ecf5]'
+                        : 'bg-[#242b37] border-[#b4c0d0]/16 text-[#9aa6b8] hover:text-[#e6ecf5]'
                     }`}
-                    title="Toggle Reduced Motion & Simplified Backdrop"
+                    title={SCHOLARLY_TOOLTIPS.reducedMotion}
                     aria-label="Toggle Reduced Motion"
                   >
                     <Eye className="w-3 h-3" />
-                    <span className="hidden sm:inline">{reducedMotion ? 'Calm' : 'Motion'}</span>
+                    <span className="hidden sm:inline">Reduced Motion</span>
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={onToggleFullscreen}
-                  className="p-1.5 rounded-lg bg-[#0d1522] hover:bg-slate-800 border border-slate-700/70 text-cyan-300 hover:text-white transition active:scale-95 cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/16 text-[#cbd5e1] hover:text-white transition active:scale-95 cursor-pointer"
                   title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
                   aria-label="Toggle Fullscreen"
                 >
@@ -536,7 +543,7 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
         )}
       </div>
 
-      {/* Territory Minimap */}
+      {/* Overview Map */}
       {showMinimap && (
         <CosmicMinimap
           nodes={nodes}

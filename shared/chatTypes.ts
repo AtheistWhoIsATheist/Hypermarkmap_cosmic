@@ -3,6 +3,12 @@
  * Strictly erasable TypeScript (Node 22 native TS & Vite/Bun compatible).
  */
 
+import type {
+  ChatGovernanceReport,
+  ProcessingIntensity,
+  SteeringCommand,
+} from './philovoidTypes.ts';
+
 export type ScholarlyRoleId = 'synthesis' | 'critic' | 'cartographer';
 
 export type ModelTierId = 'fast' | 'general' | 'pro' | 'deep';
@@ -18,6 +24,7 @@ export interface ContextChunk {
     | 'sqlite_search'
     | 'client_index_search'
     | 'verified_quote'
+    | 'counter_witness'
     | 'workspace_telemetry'
     | string;
   nodeId?: string;
@@ -25,6 +32,8 @@ export interface ContextChunk {
   relation?: string;
   excerpt: string;
   verifiedQuote?: boolean;
+  isCounterEvidence?: boolean;
+  isAiDerived?: boolean;
   tokenWeight: number;
 }
 
@@ -90,6 +99,8 @@ export interface ChatRequestEnvelope {
   clientNodeIndex?: ClientNodeIndexEntry[];
   roleMode?: ScholarlyRoleId;
   modelTier?: ModelTierId | 'balanced';
+  processingIntensity?: ProcessingIntensity;
+  steeringCommand?: SteeringCommand | null;
   stream?: boolean;
 }
 
@@ -144,8 +155,12 @@ export type GroundingMode =
 export interface ChatRetrievalEvent {
   retrievedCount: number;
   quoteCount: number;
+  counterEvidenceCount?: number;
   groundingMode: GroundingMode;
   activeNodeLabel: string | null;
+  masterPromptHash?: string;
+  processingIntensity?: ProcessingIntensity;
+  primaryMethod?: string;
 }
 
 export interface ChatDeltaEvent {
@@ -164,6 +179,7 @@ export interface ChatVerifiedPayload {
   modelTier: ModelTierId;
   groundingMode: GroundingMode;
   fallbackNotice: string | null;
+  governanceReport?: ChatGovernanceReport;
 }
 
 export interface ChatErrorPayload {
@@ -189,5 +205,6 @@ export interface PersistedChatMessage {
   modelTier?: ModelTierId;
   groundingMode?: GroundingMode;
   fallbackNotice?: string | null;
+  governanceReport?: ChatGovernanceReport;
   stopped?: boolean;
 }

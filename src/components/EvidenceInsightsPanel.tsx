@@ -1,18 +1,22 @@
 /**
- * Unified Evidence Inspector, Structural Insights & Audit Ledger Panel
+ * Unified Sources, Synthesis, Warrants & Proposed Revisions Panel
  * (src/components/EvidenceInsightsPanel.tsx)
  *
- * Implements:
- * 1. <= 2-click Edge & Quote Evidence Inspector with exact .md offsets, heading_path,
- *    live-fetched 400-char verbatim surrounding context, excerpted_fragment badge,
- *    mandatory scope_note / warrant display, and 1-click verified quote copy.
- * 2. Structural Reading Insights (Brokers, Communities, Gaps / Structural Holes with
- *    permanent non-evidence banner, Coverage & Computational Over-Attention Bias).
- * 3. Audit Ledger (verifiable source denominators, claim status breakdown, duplicate
- *    subtrees merged, zero unverified quotes, and Deterministic Rebuild trigger).
+ * Preserves all verified Evidence panel capabilities:
+ * 1. Non-destructive Empty Markdown Heading Stub filter (`isEmptyHeadingStub`) with live
+ *    hidden counter and 1-click toggle (`Hide Empty Headings`, enabled by default).
+ * 2. Clean separation between substantive Philosophical Relations (`Relations (N)`) and
+ *    Markdown Outline Structure (`Outline (M)`) with plain-English Title Case badges.
+ * 3. Actionable Source cards (Edge, Quote, and Full-Text Span Hit cards) with click-to-inspect
+ *    Verified Source Passage plus dedicated `Focus` and `Ask Companion` footer actions.
+ * 4. Plain-English philosophical tabs & LoD-safe hydrated endpoint titles across all 4 tabs:
+ *    - Sources & Passages (`inspect`)
+ *    - Synthesis & Connections (`insights`)
+ *    - Warrants & Defeaters (`audit`)
+ *    - Proposed Revisions (`governance`)
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Copy,
@@ -24,7 +28,12 @@ import {
   GitBranch,
   Layers,
   BookOpen,
-  Compass
+  Compass,
+  Crosshair,
+  MessageSquare,
+  Eye,
+  EyeOff,
+  ChevronRight,
 } from 'lucide-react';
 import type {
   KgAuditReport,
@@ -34,18 +43,318 @@ import type {
   KgQuoteRecord,
   KgSearchSpanHit,
   KgSpanContextResponse,
-  KgStructuralInsights
+  KgStructuralInsights,
 } from '../../shared/kgTypes';
 import {
   fetchKgAudit,
   fetchKgSpanContext,
   KG_NODE_TYPE_PALETTE,
   rebuildKgDerivedGraph,
-  searchKgSpansApi
+  searchKgSpansApi,
 } from '../services/kgApi';
+import {
+  auditTextWithFirewall,
+  createArchRecordApi,
+  createResearchSessionApi,
+  expandSessionScopeApi,
+  fetchPhilovoidOverview,
+  proposeDoctrineMutationApi,
+  recordArchCounterexampleApi,
+  reviewDoctrineMutationApi,
+  stepResearchSessionApi,
+} from '../services/philovoidApi';
+import type {
+  InferenceFirewallAuditResult,
+  PhilovoidIntelligenceOverview,
+} from '../../shared/philovoidTypes';
+import {
+  formatAuthorityLayer,
+  formatNodeRole,
+  formatRelationLabel as formatScholarlyRelation,
+  SCHOLARLY_TOOLTIPS,
+  useResolvedNodeTitles,
+} from '../utils/scholarlyLabels';
 
-export type RightPanelTab = 'inspect' | 'insights' | 'audit';
+export type RightPanelTab = 'inspect' | 'insights' | 'audit' | 'governance';
 export type InsightsSubTab = 'brokers' | 'communities' | 'gaps' | 'bias';
+export type GovernanceSubTab = 'aporias' | 'witnesses' | 'mutations' | 'sessions';
+export type EvidenceLinkCategory = 'relations' | 'outline';
+
+export interface AskCompanionPayload {
+  targetNodeId?: string | null;
+  targetTitle: string;
+  parentNodeTitle?: string | null;
+  relationshipLabel: string;
+  spanText?: string | null;
+  sourceFilename?: string | null;
+  charStart?: number | null;
+  charEnd?: number | null;
+  prompt: string;
+}
+
+export interface EvidenceStubCandidate {
+  label?: string | null;
+  text?: string | null;
+  spanText?: string | null;
+  subtitle?: string | null;
+}
+
+const GENERIC_STRUCTURAL_HEADERS = new Set<string>([
+  'overview',
+  'summary',
+  'notes',
+  'note',
+  'introduction',
+  'intro',
+  'conclusion',
+  'conclusions',
+  'references',
+  'reference',
+  'key points',
+  'key point',
+  'questions',
+  'open questions',
+  'background',
+  'context',
+  'details',
+  'outline',
+  'contents',
+  'table of contents',
+  'further reading',
+  'see also',
+  'sources',
+  'metadata',
+  'appendix',
+  'next steps',
+  'discussion',
+  'implications',
+  'themes',
+  'sections',
+  'points',
+  'quotes',
+  'quotations',
+  'citations',
+  'links',
+  'related',
+  'related notes',
+  'structure',
+  'claims',
+  'arguments',
+  'objections',
+  'synthesis',
+  'analysis',
+  'critique',
+  'tensions',
+  'convergences',
+  'divergences',
+  'definitions',
+  'terminology',
+  'glossary',
+]);
+
+const OUTLINE_RELATION_TYPES = new Set<string>([
+  'DEVELOPS',
+  'CONTAINS',
+  'CHILD_OF',
+  'PART_OF',
+  'HAS_CHILD',
+  'PARENT_OF',
+  'SUBHEADING_OF',
+  'SECTION_OF',
+  'NESTED_IN',
+  'OUTLINE_BRANCH',
+]);
+
+const CONTRADICT_DEFEATER_TYPES = new Set<string>([
+  'CONTRADICTS',
+  'CRITIQUES',
+  'UNDERMINES',
+  'INVERTS',
+  'NEGATES',
+  'DEFEATS',
+  'REFUTES',
+]);
+
+const TENSION_REFINES_TYPES = new Set<string>([
+  'INCOMMENSURABLE_WITH',
+  'RECASTS',
+  'RESONATES_WITH',
+  'ANTICIPATES',
+  'INFLUENCED_BY',
+  'TENSION',
+  'REFINES',
+  'PARALLELS',
+  'STRUCTURAL_ANALOGY',
+  'APOPHATIC_PRESSURE',
+]);
+
+function stripMarkdownSyntax(raw: string): string {
+  return raw
+    .replace(/^[\s#>*\-•]+/gm, '')
+    .replace(/[*_`~]/g, '')
+    .replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeForComparison(raw: string): string {
+  return stripMarkdownSyntax(raw)
+    .toLowerCase()
+    .replace(/^(?:part|chapter|section|stage|topic)?\s*(?:[ivxlcdm]+|\d+(?:\.\d+)*)[.):\-\s]+/i, '')
+    .replace(/[:;.,!?'"()[\]{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Pure non-destructive predicate identifying empty Markdown heading stubs.
+ * Never mutates or deletes any underlying SQLite/graph records.
+ */
+export function isEmptyHeadingStub(item: EvidenceStubCandidate): boolean {
+  const rawLabel = (item.label || '').trim();
+  const rawSpan = (item.spanText ?? item.text ?? '').trim();
+  const rawSubtitle = (item.subtitle || '').trim();
+
+  const cleanLabel = stripMarkdownSyntax(rawLabel);
+  const cleanSpan = stripMarkdownSyntax(rawSpan);
+  const cleanSubtitle = stripMarkdownSyntax(rawSubtitle);
+
+  if (cleanLabel.length > 0 && cleanLabel.length < 60 && cleanLabel.endsWith(':')) {
+    if (
+      !cleanSpan ||
+      (cleanSpan.length < 60 && cleanSpan.endsWith(':')) ||
+      normalizeForComparison(cleanSpan) === normalizeForComparison(cleanLabel)
+    ) {
+      return true;
+    }
+  }
+  if (cleanSpan.length > 0 && cleanSpan.length < 60 && cleanSpan.endsWith(':')) {
+    return true;
+  }
+
+  const primaryText = cleanSpan || cleanLabel;
+  const normalizedHeader = normalizeForComparison(primaryText);
+  const normalizedLabel = normalizeForComparison(cleanLabel);
+
+  if (primaryText.length > 0 && primaryText.length < 35 && GENERIC_STRUCTURAL_HEADERS.has(normalizedHeader)) {
+    return true;
+  }
+  if (
+    cleanLabel.length > 0 &&
+    cleanLabel.length < 35 &&
+    GENERIC_STRUCTURAL_HEADERS.has(normalizedLabel) &&
+    (!cleanSpan || cleanSpan.length < 35)
+  ) {
+    return true;
+  }
+
+  if (cleanLabel.length > 0 && cleanLabel.length < 60 && cleanSpan.length > 0) {
+    const normSpan = normalizeForComparison(cleanSpan);
+    if (normSpan.length === 0) return true;
+    if (normSpan === normalizedLabel) return true;
+    if (
+      normalizedLabel.length > 0 &&
+      normSpan.startsWith(normalizedLabel) &&
+      normSpan.length - normalizedLabel.length < 12
+    ) {
+      return true;
+    }
+  }
+
+  if (
+    !cleanSpan &&
+    cleanLabel.length > 0 &&
+    cleanLabel.length < 35 &&
+    (!cleanSubtitle || normalizeForComparison(cleanSubtitle) === normalizedLabel) &&
+    GENERIC_STRUCTURAL_HEADERS.has(normalizedLabel)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Classifies an edge type into substantive Philosophical Relations vs. Markdown Outline Structure.
+ */
+export function classifyEvidenceRelation(edgeType: string): EvidenceLinkCategory {
+  const upper = String(edgeType || '').trim().toUpperCase();
+  if (OUTLINE_RELATION_TYPES.has(upper)) {
+    return 'outline';
+  }
+  return 'relations';
+}
+
+/**
+ * Converts raw enum edge types into readable plain-English Title Case labels.
+ */
+export function formatRelationLabel(edgeType: string): string {
+  return formatScholarlyRelation(edgeType);
+}
+
+export type RelationTone = 'outline' | 'tension' | 'contradict' | 'support';
+
+export function getRelationTone(edgeType: string): RelationTone {
+  const upper = String(edgeType || '').trim().toUpperCase();
+  if (OUTLINE_RELATION_TYPES.has(upper)) return 'outline';
+  if (CONTRADICT_DEFEATER_TYPES.has(upper)) return 'contradict';
+  if (TENSION_REFINES_TYPES.has(upper)) return 'tension';
+  return 'support';
+}
+
+const RELATION_TONE_CLASSES: Record<RelationTone, string> = {
+  outline: 'bg-[#242b37] text-[#9aa6b8] border border-[rgba(154,166,184,0.22)]',
+  tension: 'bg-[#2a241b] text-[#c89b54] border border-[rgba(200,155,84,0.32)]',
+  contradict: 'bg-[#2c1f22] text-[#b85c5c] border border-[rgba(184,92,92,0.34)]',
+  support: 'bg-[#1f2933] text-[#7e97b0] border border-[rgba(126,151,176,0.32)]',
+};
+
+/**
+ * Builds a structured, source-anchored starter prompt for the Ω Philosophical Companion.
+ */
+export function buildCompanionPromptFromEvidence(input: {
+  targetTitle: string;
+  parentNodeTitle?: string | null;
+  relationshipLabel: string;
+  spanText?: string | null;
+  sourceFilename?: string | null;
+  charStart?: number | null;
+  charEnd?: number | null;
+}): string {
+  const lines: string[] = [];
+  lines.push(`Target Note: ${input.targetTitle}`);
+  if (input.parentNodeTitle) {
+    lines.push(`Relation to "${input.parentNodeTitle}": ${input.relationshipLabel}`);
+  } else {
+    lines.push(`Relationship: ${input.relationshipLabel}`);
+  }
+
+  const metaParts: string[] = [];
+  if (input.sourceFilename) metaParts.push(`Source: ${input.sourceFilename}`);
+  if (
+    typeof input.charStart === 'number' &&
+    typeof input.charEnd === 'number' &&
+    input.charEnd > input.charStart
+  ) {
+    metaParts.push(`Offsets: ${input.charStart}–${input.charEnd}`);
+  }
+  if (metaParts.length > 0) {
+    lines.push(metaParts.join(' · '));
+  }
+
+  const cleanSpan = (input.spanText || '').trim();
+  if (cleanSpan) {
+    lines.push('');
+    lines.push(`Verified Source Passage:\n"${cleanSpan.slice(0, 900)}"`);
+  }
+
+  lines.push('');
+  lines.push(
+    'Examine this passage, clarify key distinctions, and identify supporting warrants, tensions, or defeaters relative to the current note.'
+  );
+  return lines.join('\n');
+}
 
 export interface EvidenceInsightsPanelProps {
   isOpen: boolean;
@@ -62,15 +371,30 @@ export interface EvidenceInsightsPanelProps {
   onFocusNode: (nodeId: string) => void;
   onFocusCommunity: (communityId: number) => void;
   onSelectEdge: (edge: KgEdgeRecord) => void;
+  onAskCompanion?: (payload: AskCompanionPayload) => void;
   onAfterRebuild: () => void;
 }
 
-const STATUS_BADGE_MAP: Record<string, { glyph: string; label: string; cls: string }> = {
-  textual: { glyph: '■', label: 'Textual (span-verified)', cls: 'text-emerald-300' },
-  inferential: { glyph: '▲', label: 'Inferential (rule-derived)', cls: 'text-sky-300' },
-  editorial: { glyph: '◆', label: 'Editorial (interpretive)', cls: 'text-amber-300' },
-  disputed: { glyph: '✖', label: 'Disputed (contested)', cls: 'text-rose-300' }
+const STATUS_STYLE_MAP: Record<string, { label: string; cls: string }> = {
+  textual: { label: 'Grounded', cls: 'text-[#6d9b85]' },
+  inferential: { label: 'Philosophical Inference', cls: 'text-[#7e97b0]' },
+  editorial: { label: 'Editorial Note', cls: 'text-[#b59a72]' },
+  disputed: { label: 'Active Tension', cls: 'text-[#c89b54]' },
 };
+
+const TAB_SUBTITLES: Record<RightPanelTab, string> = {
+  inspect: SCHOLARLY_TOOLTIPS.tabSources,
+  insights: SCHOLARLY_TOOLTIPS.tabSynthesis,
+  audit: SCHOLARLY_TOOLTIPS.tabWarrants,
+  governance: SCHOLARLY_TOOLTIPS.tabRevisions,
+};
+
+interface ActiveSpanOverride {
+  sourceId: string;
+  start: number;
+  end: number;
+  key: string;
+}
 
 export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
   isOpen,
@@ -87,26 +411,96 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
   onFocusNode,
   onFocusCommunity,
   onSelectEdge,
-  onAfterRebuild
+  onAskCompanion,
+  onAfterRebuild,
 }) => {
   const [insightsSubTab, setInsightsSubTab] = useState<InsightsSubTab>('brokers');
   const [spanContext, setSpanContext] = useState<KgSpanContextResponse | null>(null);
   const [spanLoading, setSpanLoading] = useState(false);
   const [spanError, setSpanError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [edgeTechOpen, setEdgeTechOpen] = useState(false);
+  const [nodeTechOpen, setNodeTechOpen] = useState(false);
 
-  // Span search state inside Gaps / Inspect
+  // Non-destructive presentation-layer filtering & tab state
+  const [hideEmptyHeadings, setHideEmptyHeadings] = useState<boolean>(true);
+  const [manualEvidenceTab, setManualEvidenceTab] = useState<EvidenceLinkCategory | null>(null);
+  const [selectedSpanOverride, setSelectedSpanOverride] = useState<ActiveSpanOverride | null>(null);
+  const [askingCardKey, setAskingCardKey] = useState<string | null>(null);
+
+  // Full-text span search state inside Sources & Passages
   const [spanSearchQuery, setSpanSearchQuery] = useState('');
   const [spanSearchHits, setSpanSearchHits] = useState<KgSearchSpanHit[]>([]);
   const [spanSearchLoading, setSpanSearchLoading] = useState(false);
 
-  // Audit ledger state
+  // Warrants & Defeaters report state
   const [auditReport, setAuditReport] = useState<KgAuditReport | null>(null);
   const [auditLoading, setAuditLoading] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);
   const [rebuildNotice, setRebuildNotice] = useState<string | null>(null);
 
-  // Fetch 400-char verbatim span context whenever selected node or edge changes
+  // Proposed Revisions state
+  const [govSubTab, setGovSubTab] = useState<GovernanceSubTab>('mutations');
+  const [govOverview, setGovOverview] = useState<PhilovoidIntelligenceOverview | null>(null);
+  const [govLoading, setGovLoading] = useState(false);
+  const [govNotice, setGovNotice] = useState<string | null>(null);
+  const [firewallDraft, setFirewallDraft] = useState('');
+  const [firewallResult, setFirewallResult] = useState<InferenceFirewallAuditResult | null>(null);
+  const [mutationScope, setMutationScope] = useState('');
+  const [mutationChange, setMutationChange] = useState('');
+  const [mutationRationale, setMutationRationale] = useState('');
+  const [authorizerName, setAuthorizerName] = useState('Primary Author');
+  const [newSessionTopic, setNewSessionTopic] = useState('');
+  const [newArchClaim, setNewArchClaim] = useState('');
+  const [newArchFalsifier, setNewArchFalsifier] = useState('');
+
+  useEffect(() => {
+    setManualEvidenceTab(null);
+    setSelectedSpanOverride(null);
+    setEdgeTechOpen(false);
+    setNodeTechOpen(false);
+  }, [selectedKgNode?.id, selectedKgEdge?.id]);
+
+  // Index quotes by node_id and quote_id for O(1) stub checking and instant card snippets
+  const quoteIndex = useMemo(() => {
+    const byId = new Map<string, KgQuoteRecord>();
+    const byNodeId = new Map<string, KgQuoteRecord[]>();
+    for (const q of allKgQuotes) {
+      byId.set(q.id, q);
+      if (q.node_id) {
+        const list = byNodeId.get(q.node_id) || [];
+        list.push(q);
+        byNodeId.set(q.node_id, list);
+      }
+    }
+    return { byId, byNodeId };
+  }, [allKgQuotes]);
+
+  // Collect all endpoint IDs needed for 3-tier LoD-safe title hydration
+  const endpointIdsToResolve = useMemo(() => {
+    const ids: string[] = [];
+    if (selectedKgEdge) {
+      ids.push(selectedKgEdge.from, selectedKgEdge.to);
+    }
+    if (selectedDiscourseEdge) {
+      ids.push(selectedDiscourseEdge.from, selectedDiscourseEdge.to);
+    }
+    if (selectedKgNode) {
+      for (const edge of allKgEdges) {
+        if (edge.from === selectedKgNode.id) ids.push(edge.to);
+        else if (edge.to === selectedKgNode.id) ids.push(edge.from);
+      }
+    }
+    return ids;
+  }, [selectedKgEdge, selectedDiscourseEdge, selectedKgNode, allKgEdges]);
+
+  const resolvedEndpointTitles = useResolvedNodeTitles(
+    endpointIdsToResolve,
+    allKgNodes,
+    'sqlite'
+  );
+
+  // Fetch 400-char verbatim span context whenever selected item changes
   useEffect(() => {
     if (!isOpen || activeTab !== 'inspect') return;
 
@@ -114,7 +508,11 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
     let start = 0;
     let end = 0;
 
-    if (selectedKgEdge && selectedKgEdge.evidence.length > 0) {
+    if (selectedSpanOverride) {
+      sourceId = selectedSpanOverride.sourceId;
+      start = selectedSpanOverride.start;
+      end = selectedSpanOverride.end;
+    } else if (selectedKgEdge && selectedKgEdge.evidence.length > 0) {
       const ev = selectedKgEdge.evidence[0];
       sourceId = ev.source_id;
       start = ev.start;
@@ -144,7 +542,7 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
       })
       .catch((err) => {
         if (!controller.signal.aborted && err?.name !== 'AbortError') {
-          setSpanError(err?.message || 'Unable to fetch source span');
+          setSpanError(err?.message || 'Unable to load source passage');
         }
       })
       .finally(() => {
@@ -152,9 +550,9 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
       });
 
     return () => controller.abort();
-  }, [isOpen, activeTab, selectedKgNode, selectedKgEdge, selectedDiscourseEdge]);
+  }, [isOpen, activeTab, selectedKgNode, selectedKgEdge, selectedDiscourseEdge, selectedSpanOverride]);
 
-  // Fetch Audit Ledger when Audit tab opens
+  // Fetch Warrants & Defeaters overview when Warrants tab opens
   useEffect(() => {
     if (!isOpen || activeTab !== 'audit') return;
     const controller = new AbortController();
@@ -169,6 +567,184 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
       });
     return () => controller.abort();
   }, [isOpen, activeTab]);
+
+  // Fetch Proposed Revisions state when Revisions tab opens
+  const refreshGovernance = async (signal?: AbortSignal) => {
+    setGovLoading(true);
+    try {
+      const data = await fetchPhilovoidOverview(signal);
+      if (!signal?.aborted) setGovOverview(data);
+    } catch (err: any) {
+      if (!signal?.aborted && err?.name !== 'AbortError') {
+        setGovNotice(err?.message || 'Unable to load proposed revisions.');
+      }
+    } finally {
+      if (!signal?.aborted) setGovLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'governance') return;
+    const controller = new AbortController();
+    void refreshGovernance(controller.signal);
+    return () => controller.abort();
+  }, [isOpen, activeTab]);
+
+  // Enrich, classify, and non-destructively filter incident philosophical edges for the selected node
+  const evidencePartition = useMemo(() => {
+    if (!selectedKgNode) {
+      return {
+        visibleRelations: [] as Array<{
+          edge: KgEdgeRecord;
+          otherId: string;
+          otherNode: KgNodeRecord | undefined;
+          otherLabel: string;
+          otherRole: string;
+          direction: 'outgoing' | 'incoming';
+          category: EvidenceLinkCategory;
+          relationLabel: string;
+          tone: RelationTone;
+          previewQuote: KgQuoteRecord | null;
+          isStub: boolean;
+        }>,
+        visibleOutline: [] as Array<{
+          edge: KgEdgeRecord;
+          otherId: string;
+          otherNode: KgNodeRecord | undefined;
+          otherLabel: string;
+          otherRole: string;
+          direction: 'outgoing' | 'incoming';
+          category: EvidenceLinkCategory;
+          relationLabel: string;
+          tone: RelationTone;
+          previewQuote: KgQuoteRecord | null;
+          isStub: boolean;
+        }>,
+        hiddenEdgeCount: 0,
+        totalEdgeCount: 0,
+      };
+    }
+
+    const rawIncident = allKgEdges.filter(
+      (e) => e.from === selectedKgNode.id || e.to === selectedKgNode.id
+    );
+
+    const enriched = rawIncident.map((edge) => {
+      const direction: 'outgoing' | 'incoming' = edge.from === selectedKgNode.id ? 'outgoing' : 'incoming';
+      const otherId = direction === 'outgoing' ? edge.to : edge.from;
+      const otherNode = allKgNodes.get(otherId);
+      const resolved = resolvedEndpointTitles.get(otherId);
+      const otherLabel = resolved?.title || otherNode?.label || 'External Reference';
+      const otherRole = resolved?.role || formatNodeRole(otherNode?.type);
+      const category = classifyEvidenceRelation(edge.type);
+      const relationLabel = formatRelationLabel(edge.type);
+      const tone = getRelationTone(edge.type);
+
+      const evQuoteId = edge.evidence[0]?.quote_id || null;
+      const previewQuote =
+        (evQuoteId ? quoteIndex.byId.get(evQuoteId) : undefined) ||
+        quoteIndex.byNodeId.get(otherId)?.[0] ||
+        null;
+
+      const isStub = isEmptyHeadingStub({
+        label: otherLabel,
+        spanText: previewQuote?.text || null,
+        subtitle: otherNode?.subtitle || null,
+      });
+
+      return {
+        edge,
+        otherId,
+        otherNode,
+        otherLabel,
+        otherRole,
+        direction,
+        category,
+        relationLabel,
+        tone,
+        previewQuote,
+        isStub,
+      };
+    });
+
+    let hiddenEdgeCount = 0;
+    const visibleRelations: typeof enriched = [];
+    const visibleOutline: typeof enriched = [];
+
+    for (const item of enriched) {
+      if (item.isStub) {
+        hiddenEdgeCount += 1;
+        if (hideEmptyHeadings) continue;
+      }
+      if (item.category === 'relations') {
+        visibleRelations.push(item);
+      } else {
+        visibleOutline.push(item);
+      }
+    }
+
+    return {
+      visibleRelations: visibleRelations.slice(0, 48),
+      visibleOutline: visibleOutline.slice(0, 48),
+      hiddenEdgeCount,
+      totalEdgeCount: enriched.length,
+    };
+  }, [selectedKgNode, allKgEdges, allKgNodes, resolvedEndpointTitles, quoteIndex, hideEmptyHeadings]);
+
+  // Attached verified quotes for selected node (with non-destructive stub filter)
+  const quotePartition = useMemo(() => {
+    if (!selectedKgNode) {
+      return { visibleQuotes: [] as KgQuoteRecord[], hiddenQuoteCount: 0 };
+    }
+    const rawQuotes = allKgQuotes.filter((q) => {
+      if (q.node_id === selectedKgNode.id) return true;
+      const metaAuthor = (allKgNodes.get(q.id)?.metadata as Record<string, unknown> | undefined)?.author_id;
+      return metaAuthor === selectedKgNode.id;
+    });
+
+    let hiddenQuoteCount = 0;
+    const visibleQuotes: KgQuoteRecord[] = [];
+    for (const q of rawQuotes) {
+      const headingLeaf = q.heading_path[q.heading_path.length - 1] || selectedKgNode.label;
+      const stub = isEmptyHeadingStub({ label: headingLeaf, spanText: q.text });
+      if (stub) {
+        hiddenQuoteCount += 1;
+        if (hideEmptyHeadings) continue;
+      }
+      visibleQuotes.push(q);
+    }
+
+    return { visibleQuotes: visibleQuotes.slice(0, 16), hiddenQuoteCount };
+  }, [selectedKgNode, allKgQuotes, allKgNodes, hideEmptyHeadings]);
+
+  // Full-text search hits honoring active hideEmptyHeadings filter
+  const searchPartition = useMemo(() => {
+    let hiddenSearchCount = 0;
+    const visibleHits: KgSearchSpanHit[] = [];
+    for (const hit of spanSearchHits) {
+      const leaf = hit.heading_path[hit.heading_path.length - 1] || '';
+      const stub = isEmptyHeadingStub({ label: leaf, spanText: hit.text });
+      if (stub) {
+        hiddenSearchCount += 1;
+        if (hideEmptyHeadings) continue;
+      }
+      visibleHits.push(hit);
+    }
+    return { visibleHits, hiddenSearchCount };
+  }, [spanSearchHits, hideEmptyHeadings]);
+
+  const totalStubCount =
+    evidencePartition.hiddenEdgeCount +
+    quotePartition.hiddenQuoteCount +
+    searchPartition.hiddenSearchCount;
+
+  const activeEvidenceTab: EvidenceLinkCategory =
+    manualEvidenceTab ?? (evidencePartition.visibleRelations.length > 0 ? 'relations' : 'outline');
+
+  const activeEdgeItems =
+    activeEvidenceTab === 'relations'
+      ? evidencePartition.visibleRelations
+      : evidencePartition.visibleOutline;
 
   if (!isOpen) return null;
 
@@ -191,7 +767,7 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
     }
     setSpanSearchLoading(true);
     try {
-      const res = await searchKgSpansApi(trimmed, 20);
+      const res = await searchKgSpansApi(trimmed, 24);
       setSpanSearchHits(res.hits);
     } catch {
       setSpanSearchHits([]);
@@ -206,7 +782,7 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
     try {
       const res = await rebuildKgDerivedGraph();
       setRebuildNotice(
-        `Rebuilt ${res.rebuilt_sources} source(s): ${res.total_nodes} nodes, ${res.total_edges} Layer A edges, ${res.total_quotes} verified quotes.`
+        `Rebuilt ${res.rebuilt_sources} source(s): ${res.total_nodes.toLocaleString()} notes, ${res.total_edges.toLocaleString()} philosophical claims, ${res.total_quotes.toLocaleString()} verified quotes.`
       );
       const refreshed = await fetchKgAudit();
       setAuditReport(refreshed);
@@ -218,257 +794,530 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
     }
   };
 
-  // Incident edges & quotes for selected node
-  const incidentEdges = selectedKgNode
-    ? allKgEdges.filter((e) => e.from === selectedKgNode.id || e.to === selectedKgNode.id).slice(0, 24)
-    : [];
+  const triggerAskCompanionForEdge = async (
+    cardKey: string,
+    edge: KgEdgeRecord,
+    targetId: string,
+    targetLabel: string,
+    relationLabel: string,
+    previewQuote: KgQuoteRecord | null
+  ) => {
+    if (!onAskCompanion) return;
+    setAskingCardKey(cardKey);
+    try {
+      const ev = edge.evidence[0];
+      let spanText = previewQuote?.text || allKgNodes.get(targetId)?.subtitle || '';
+      let filename: string | null = null;
+      let start: number | null = ev?.start ?? previewQuote?.start ?? null;
+      let end: number | null = ev?.end ?? previewQuote?.end ?? null;
 
-  const attachedQuotes = selectedKgNode
-    ? allKgQuotes
-        .filter((q) => {
-          if (q.node_id === selectedKgNode.id) return true;
-          const metaAuthor = (allKgNodes.get(q.id)?.metadata as Record<string, unknown> | undefined)?.author_id;
-          return metaAuthor === selectedKgNode.id;
-        })
-        .slice(0, 12)
-    : [];
+      if (ev && ev.source_id && ev.end > ev.start) {
+        try {
+          const ctx = await fetchKgSpanContext(ev.source_id, ev.start, ev.end);
+          spanText = ctx.exact_text || spanText;
+          filename = ctx.filename || null;
+          start = ctx.start;
+          end = ctx.end;
+        } catch {
+          // Proceed gracefully with available quote/node text
+        }
+      }
+
+      const prompt = buildCompanionPromptFromEvidence({
+        targetTitle: targetLabel,
+        parentNodeTitle: selectedKgNode?.label || null,
+        relationshipLabel: relationLabel,
+        spanText,
+        sourceFilename: filename,
+        charStart: start,
+        charEnd: end,
+      });
+
+      onAskCompanion({
+        targetNodeId: targetId,
+        targetTitle: targetLabel,
+        parentNodeTitle: selectedKgNode?.label || null,
+        relationshipLabel: relationLabel,
+        spanText,
+        sourceFilename: filename,
+        charStart: start,
+        charEnd: end,
+        prompt,
+      });
+    } finally {
+      setAskingCardKey(null);
+    }
+  };
+
+  const triggerAskCompanionForSpan = (input: {
+    targetNodeId?: string | null;
+    targetTitle: string;
+    relationshipLabel: string;
+    spanText: string;
+    sourceFilename?: string | null;
+    charStart?: number | null;
+    charEnd?: number | null;
+  }) => {
+    if (!onAskCompanion) return;
+    const prompt = buildCompanionPromptFromEvidence({
+      targetTitle: input.targetTitle,
+      parentNodeTitle: selectedKgNode?.label || null,
+      relationshipLabel: input.relationshipLabel,
+      spanText: input.spanText,
+      sourceFilename: input.sourceFilename,
+      charStart: input.charStart,
+      charEnd: input.charEnd,
+    });
+
+    onAskCompanion({
+      targetNodeId: input.targetNodeId,
+      targetTitle: input.targetTitle,
+      parentNodeTitle: selectedKgNode?.label || null,
+      relationshipLabel: input.relationshipLabel,
+      spanText: input.spanText,
+      sourceFilename: input.sourceFilename,
+      charStart: input.charStart,
+      charEnd: input.charEnd,
+      prompt,
+    });
+  };
+
+  const selectedEdgeFromTitle = selectedKgEdge
+    ? resolvedEndpointTitles.get(selectedKgEdge.from)?.title || 'External Reference'
+    : '';
+  const selectedEdgeToTitle = selectedKgEdge
+    ? resolvedEndpointTitles.get(selectedKgEdge.to)?.title || 'External Reference'
+    : '';
+  const selectedDiscourseFromTitle = selectedDiscourseEdge
+    ? resolvedEndpointTitles.get(selectedDiscourseEdge.from)?.title || 'External Reference'
+    : '';
+  const selectedDiscourseToTitle = selectedDiscourseEdge
+    ? resolvedEndpointTitles.get(selectedDiscourseEdge.to)?.title || 'External Reference'
+    : '';
 
   return (
     <aside
-      aria-label="Evidence Inspector, Structural Insights, and Audit Ledger"
-      className="fixed top-0 right-0 z-40 h-full w-full max-w-[440px] bg-[#0B0E14] border-l border-slate-800 text-slate-100 flex flex-col"
+      aria-label="Sources, Synthesis, Warrants, and Proposed Revisions"
+      className="fixed top-0 right-0 z-40 h-full w-full max-w-[456px] border-l border-[rgba(180,192,208,0.14)] text-[#e6ecf5] flex flex-col shadow-[-16px_0_42px_rgba(0,0,0,0.55)]"
+      style={{
+        backgroundColor: 'rgba(24, 28, 36, 0.94)',
+        backdropFilter: 'blur(14px)',
+      }}
     >
-      {/* Top Tab Bar (Flat, Single Elevation) */}
-      <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-[#0F141F]">
-        <div role="tablist" aria-label="Evidence panel views" className="flex items-center gap-1">
+      {/* Top Tab Bar */}
+      <div className="px-3.5 pt-3 pb-2.5 border-b border-[rgba(180,192,208,0.14)] bg-[#161a22]/95 space-y-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div role="tablist" aria-label="Research drawer views" className="flex items-center gap-1 flex-wrap">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'inspect'}
+              title={SCHOLARLY_TOOLTIPS.tabSources}
+              onClick={() => onTabChange('inspect')}
+              className={`px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] ${
+                activeTab === 'inspect'
+                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
+                  : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
+              }`}
+            >
+              Sources &amp; Passages
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'insights'}
+              title={SCHOLARLY_TOOLTIPS.tabSynthesis}
+              onClick={() => onTabChange('insights')}
+              className={`px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] ${
+                activeTab === 'insights'
+                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
+                  : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
+              }`}
+            >
+              Synthesis
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'audit'}
+              title={SCHOLARLY_TOOLTIPS.tabWarrants}
+              onClick={() => onTabChange('audit')}
+              className={`px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] ${
+                activeTab === 'audit'
+                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
+                  : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
+              }`}
+            >
+              Warrants
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'governance'}
+              title={SCHOLARLY_TOOLTIPS.tabRevisions}
+              onClick={() => onTabChange('governance')}
+              className={`px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c89b54] ${
+                activeTab === 'governance'
+                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(200,155,84,0.42)]'
+                  : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
+              }`}
+            >
+              Revisions
+            </button>
+          </div>
+
           <button
             type="button"
-            role="tab"
-            aria-selected={activeTab === 'inspect'}
-            onClick={() => onTabChange('inspect')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'inspect'
-                ? 'bg-slate-800 text-cyan-300 border border-slate-700'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
-            }`}
+            onClick={onClose}
+            aria-label="Close research panel"
+            className="p-1.5 rounded-md text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8]"
           >
-            Evidence
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'insights'}
-            onClick={() => onTabChange('insights')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'insights'
-                ? 'bg-slate-800 text-cyan-300 border border-slate-700'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
-            }`}
-          >
-            Insights
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'audit'}
-            onClick={() => onTabChange('audit')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'audit'
-                ? 'bg-slate-800 text-cyan-300 border border-slate-700'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
-            }`}
-          >
-            Audit Ledger
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close evidence panel"
-          className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <p className="text-[11px] text-[#9aa6b8] leading-snug px-0.5">
+          {TAB_SUBTITLES[activeTab]}
+        </p>
       </div>
+
+      {/* Sources Header Filter Strip: Non-Destructive Hide Empty Headings Toggle */}
+      {activeTab === 'inspect' && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-[rgba(180,192,208,0.12)] bg-[#151922] text-xs shrink-0">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={hideEmptyHeadings}
+            onClick={() => setHideEmptyHeadings((prev) => !prev)}
+            className="inline-flex items-center gap-2 text-[#cbd5e1] hover:text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] rounded px-1 py-0.5"
+          >
+            <span
+              className={`inline-flex items-center justify-center w-7 h-4 rounded-full transition-colors border ${
+                hideEmptyHeadings
+                  ? 'bg-[#2c3442] border-[rgba(184,198,216,0.44)]'
+                  : 'bg-[#1b2029] border-[rgba(180,192,208,0.18)]'
+              }`}
+            >
+              <span
+                className={`block w-2.5 h-2.5 rounded-full transition-transform ${
+                  hideEmptyHeadings
+                    ? 'translate-x-1.5 bg-[#e6ecf5]'
+                    : '-translate-x-1.5 bg-[#6b778a]'
+                }`}
+              />
+            </span>
+            <span className="font-medium tracking-wide">Hide Empty Headings</span>
+          </button>
+
+          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[11px] text-[#9aa6b8] whitespace-nowrap shrink-0">
+            {hideEmptyHeadings ? (
+              <EyeOff className="w-3 h-3 text-[#6b778a]" />
+            ) : (
+              <Eye className="w-3 h-3 text-[#9aa6b8]" />
+            )}
+            <span>
+              {totalStubCount > 0
+                ? hideEmptyHeadings
+                  ? `${totalStubCount} hidden`
+                  : `${totalStubCount} stubs shown`
+                : '0 stubs'}
+            </span>
+          </span>
+        </div>
+      )}
 
       {/* Scrollable Panel Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
         {/* ================================================================ */}
-        {/* TAB 1: EDGE & QUOTE EVIDENCE INSPECTOR                           */}
+        {/* TAB 1: SOURCES & PASSAGES                                        */}
         {/* ================================================================ */}
         {activeTab === 'inspect' && (
           <>
             {!selectedKgEdge && !selectedDiscourseEdge && !selectedKgNode && (
-              <div className="py-10 text-center space-y-2 border border-slate-800 rounded-lg p-6 bg-[#0F141F]/60">
-                <BookOpen className="w-6 h-6 text-slate-500 mx-auto" />
-                <p className="text-sm font-medium text-slate-200">Select any node or edge on Canvas</p>
-                <p className="text-xs text-slate-400">
-                  Every Layer A edge resolves to its exact byte offset, heading path, and 400-character verbatim source context.
+              <div className="py-10 text-center space-y-2 border border-[rgba(180,192,208,0.14)] rounded-lg p-6 bg-[#1b2029]">
+                <BookOpen className="w-6 h-6 text-[#7e97b0] mx-auto" />
+                <p className="text-sm font-medium text-[#e6ecf5]">Select any note or link on the map</p>
+                <p className="text-xs text-[#9aa6b8] leading-relaxed">
+                  Every philosophical link opens directly to its verified source passage, surrounding context, and supporting rationale.
                 </p>
               </div>
             )}
 
-            {/* Selected Layer B Discourse Edge */}
+            {/* Selected Exploratory Co-Occurrence Link */}
             {selectedDiscourseEdge && (
-              <section className="space-y-3 border border-slate-800 rounded-lg p-4 bg-[#0F141F]">
+              <section className="space-y-3 border border-[rgba(180,192,208,0.14)] rounded-lg p-4 bg-[#1b2029]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono text-amber-300">
-                    Layer B · Co-occurrence (not assertion)
+                  <span className="px-2 py-0.5 rounded bg-[#242b37] border border-[rgba(180,192,208,0.2)] text-[11px] font-medium text-[#b59a72]">
+                    Exploratory Co-Occurrence
                   </span>
-                  <span className="text-xs font-mono tabular-nums text-slate-400">
-                    window={selectedDiscourseEdge.window_size} · weight={selectedDiscourseEdge.weight}
+                  <span className="text-[11px] font-mono tabular-nums text-[#9aa6b8]">
+                    {selectedDiscourseEdge.weight} shared passages
                   </span>
                 </div>
-                <p className="text-sm font-medium text-slate-100">
-                  {allKgNodes.get(selectedDiscourseEdge.from)?.label || selectedDiscourseEdge.from}
-                  <span className="text-slate-500 mx-2">↔</span>
-                  {allKgNodes.get(selectedDiscourseEdge.to)?.label || selectedDiscourseEdge.to}
-                </p>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Moving-window discourse proximity within {selectedDiscourseEdge.window_size} sequential elements. Co-occurrence does not assert philosophical agreement, influence, or causal dependence.
+                <div className="text-[14px] font-serif font-semibold text-[#e6ecf5] leading-snug">
+                  <button
+                    type="button"
+                    onClick={() => onFocusNode(selectedDiscourseEdge.from)}
+                    className="hover:underline cursor-pointer text-left"
+                  >
+                    {selectedDiscourseFromTitle}
+                  </button>
+                  <span className="text-[#6b778a] mx-2">↔</span>
+                  <button
+                    type="button"
+                    onClick={() => onFocusNode(selectedDiscourseEdge.to)}
+                    className="hover:underline cursor-pointer text-left"
+                  >
+                    {selectedDiscourseToTitle}
+                  </button>
+                </div>
+                <p className="text-xs text-[#9aa6b8] leading-relaxed">
+                  These notes appear near one another within {selectedDiscourseEdge.window_size} sequential passages. Proximity suggests a topic worth examining, not an asserted philosophical claim.
                 </p>
               </section>
             )}
 
-            {/* Selected Layer A Evidenced Assertion Edge */}
+            {/* Selected Substantive Philosophical Link (Edge Inspector) */}
             {selectedKgEdge && (
-              <section className="space-y-3 border border-slate-800 rounded-lg p-4 bg-[#0F141F]">
+              <section className="space-y-3 border border-[rgba(180,192,208,0.14)] rounded-lg p-4 bg-[#1b2029]">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-mono font-semibold text-cyan-300">{selectedKgEdge.type}</span>
-                  <span className={`font-mono ${STATUS_BADGE_MAP[selectedKgEdge.status]?.cls || 'text-slate-300'}`}>
-                    {STATUS_BADGE_MAP[selectedKgEdge.status]?.glyph} {STATUS_BADGE_MAP[selectedKgEdge.status]?.label || selectedKgEdge.status}
+                  <span
+                    className={`px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap ${
+                      RELATION_TONE_CLASSES[getRelationTone(selectedKgEdge.type)]
+                    }`}
+                  >
+                    {formatRelationLabel(selectedKgEdge.type)}
+                  </span>
+                  <span className={`text-[11px] font-medium ${STATUS_STYLE_MAP[selectedKgEdge.status]?.cls || 'text-[#9aa6b8]'}`}>
+                    {STATUS_STYLE_MAP[selectedKgEdge.status]?.label || formatAuthorityLayer(selectedKgEdge.status)}
                   </span>
                 </div>
 
-                <div className="text-sm text-slate-100 space-y-1">
+                {/* Resolved Source Title -> Target Title */}
+                <div className="space-y-1.5">
                   <button
                     type="button"
                     onClick={() => onFocusNode(selectedKgEdge.from)}
-                    className="text-left text-cyan-200 hover:underline cursor-pointer block"
+                    className="text-left text-[15px] font-serif font-semibold text-[#e6ecf5] hover:underline cursor-pointer block leading-snug"
                   >
-                    {allKgNodes.get(selectedKgEdge.from)?.label || selectedKgEdge.from}
+                    {selectedEdgeFromTitle}
                   </button>
-                  <div className="text-[11px] font-mono text-slate-500 pl-2">↓ {selectedKgEdge.type}</div>
+                  <div className="text-[11px] text-[#9aa6b8] pl-2">
+                    → {formatRelationLabel(selectedKgEdge.type)}
+                  </div>
                   <button
                     type="button"
                     onClick={() => onFocusNode(selectedKgEdge.to)}
-                    className="text-left text-cyan-200 hover:underline cursor-pointer block"
+                    className="text-left text-[15px] font-serif font-semibold text-[#e6ecf5] hover:underline cursor-pointer block leading-snug"
                   >
-                    {allKgNodes.get(selectedKgEdge.to)?.label || selectedKgEdge.to}
+                    {selectedEdgeToTitle}
                   </button>
                 </div>
 
-                <div className="pt-2 border-t border-slate-800 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400 font-mono tabular-nums">
-                  <span>Schema {selectedKgEdge.schema}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Confidence {Math.round(selectedKgEdge.confidence * 100)}%</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Layer {selectedKgEdge.layer === 'wiki_vault' ? 'Wiki Vault' : 'Core Journal314'}</span>
-                </div>
-
                 {selectedKgEdge.warrant && (
-                  <div className="pt-2 border-t border-slate-800 space-y-1">
-                    <div className="text-[11px] font-medium text-slate-400">Warrant</div>
-                    <p className="text-xs text-slate-200 leading-relaxed">{selectedKgEdge.warrant}</p>
+                  <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] space-y-1">
+                    <div className="text-[11px] font-medium text-[#b59a72]">Supporting Rationale</div>
+                    <p className="text-xs text-[#d5dee9] leading-relaxed">{selectedKgEdge.warrant}</p>
                   </div>
                 )}
 
                 {selectedKgEdge.scope_note && (
-                  <div className="pt-2 border-t border-slate-800 space-y-1">
-                    <div className="text-[11px] font-medium text-amber-300">
-                      Reification Guard · Comparative Scope Note
+                  <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] space-y-1">
+                    <div className="text-[11px] font-medium text-[#c89b54]">
+                      Comparative Scope Note
                     </div>
-                    <p className="text-xs text-slate-200 leading-relaxed">{selectedKgEdge.scope_note}</p>
+                    <p className="text-xs text-[#d5dee9] leading-relaxed">{selectedKgEdge.scope_note}</p>
                   </div>
                 )}
+
+                {/* Direct Focus & Ask Companion Actions on Active Link */}
+                <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onFocusNode(selectedKgEdge.to)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Crosshair className="w-3 h-3 text-[#9aa6b8]" />
+                    <span>Focus Target</span>
+                  </button>
+                  {onAskCompanion && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerAskCompanionForSpan({
+                          targetNodeId: selectedKgEdge.to,
+                          targetTitle: selectedEdgeToTitle,
+                          relationshipLabel: formatRelationLabel(selectedKgEdge.type),
+                          spanText: spanContext?.exact_text || selectedKgEdge.warrant || '',
+                          sourceFilename: spanContext?.filename || null,
+                          charStart: spanContext?.start ?? selectedKgEdge.evidence[0]?.start ?? null,
+                          charEnd: spanContext?.end ?? selectedKgEdge.evidence[0]?.end ?? null,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(200,155,84,0.34)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <MessageSquare className="w-3 h-3 text-[#c89b54]" />
+                      <span>Ask Companion</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Collapsed Technical Footer for Link */}
+                <div className="pt-1 border-t border-[rgba(180,192,208,0.1)]">
+                  <button
+                    type="button"
+                    onClick={() => setEdgeTechOpen((v) => !v)}
+                    aria-expanded={edgeTechOpen}
+                    className="w-full flex items-center justify-between py-1 text-[11px] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <ChevronRight className={`w-3 h-3 transition-transform ${edgeTechOpen ? 'rotate-90' : ''}`} />
+                      <span>Source &amp; Technical Details</span>
+                    </span>
+                    <span className="font-mono text-[10.5px] text-[#6b778a]">
+                      {Math.round(selectedKgEdge.confidence * 100)}% · {selectedKgEdge.layer === 'wiki_vault' ? 'Wiki Vault' : 'Journal314'}
+                    </span>
+                  </button>
+                  {edgeTechOpen && (
+                    <div className="mt-1.5 p-2.5 rounded bg-[#161a22] border border-[rgba(180,192,208,0.12)] font-mono text-[10.5px] text-[#9aa6b8] space-y-1">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6b778a]">Schema</span>
+                        <span>v{selectedKgEdge.schema}</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6b778a]">Link ID</span>
+                        <span className="truncate">{selectedKgEdge.id}</span>
+                      </div>
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyVerified(selectedKgEdge.id, 'edge-id')}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-[#e6ecf5] cursor-pointer"
+                        >
+                          {copiedKey === 'edge-id' ? <Check className="w-3 h-3 text-[#6d9b85]" /> : <Copy className="w-3 h-3" />}
+                          <span>{copiedKey === 'edge-id' ? 'Copied' : 'Copy ID'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </section>
             )}
 
-            {/* Selected Node Overview */}
+            {/* Selected Note Overview */}
             {selectedKgNode && !selectedKgEdge && !selectedDiscourseEdge && (
-              <section className="space-y-3 border border-slate-800 rounded-lg p-4 bg-[#0F141F]">
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
-                  <span className="font-mono text-slate-200">
-                    {KG_NODE_TYPE_PALETTE[selectedKgNode.type]?.shape}{' '}
-                    {KG_NODE_TYPE_PALETTE[selectedKgNode.type]?.label || selectedKgNode.type}
+              <section className="space-y-3 border border-[rgba(180,192,208,0.14)] rounded-lg p-4 bg-[#1b2029]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#242b37] border border-[rgba(180,192,208,0.2)] text-[11px] font-medium text-[#cbd5e1]">
+                    <span>{KG_NODE_TYPE_PALETTE[selectedKgNode.type]?.shape}</span>
+                    <span>{formatNodeRole(selectedKgNode.type)}</span>
                   </span>
-                  <span className="font-mono text-slate-500">{selectedKgNode.id}</span>
+                  <span className="text-[11px] text-[#9aa6b8] tabular-nums">
+                    {selectedKgNode.degree} direct {selectedKgNode.degree === 1 ? 'link' : 'links'}
+                  </span>
                 </div>
 
-                <h2 className="text-base font-semibold text-white leading-snug">{selectedKgNode.label}</h2>
+                <h2 className="text-[18px] font-serif font-semibold text-[#e6ecf5] leading-snug">
+                  {selectedKgNode.label}
+                </h2>
                 {selectedKgNode.subtitle && (
-                  <p className="text-xs text-slate-300 leading-relaxed">{selectedKgNode.subtitle}</p>
+                  <p className="text-[13px] text-[#b5c0cf] leading-relaxed">{selectedKgNode.subtitle}</p>
                 )}
 
-                {/* Unboxed metadata separated by middle dots */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400 pt-1">
-                  {selectedKgNode.part_label && <span>{selectedKgNode.part_label}</span>}
-                  {selectedKgNode.tradition_label && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{selectedKgNode.tradition_label}</span>
-                    </>
-                  )}
-                  {selectedKgNode.chamber_label && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{selectedKgNode.chamber_label}</span>
-                    </>
-                  )}
-                  {selectedKgNode.thematic_cross_cut && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{selectedKgNode.thematic_cross_cut}</span>
-                    </>
-                  )}
-                </div>
+                {(selectedKgNode.part_label ||
+                  selectedKgNode.tradition_label ||
+                  selectedKgNode.chamber_label ||
+                  selectedKgNode.thematic_cross_cut) && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9aa6b8]">
+                    {[
+                      selectedKgNode.part_label,
+                      selectedKgNode.tradition_label,
+                      selectedKgNode.chamber_label,
+                      selectedKgNode.thematic_cross_cut,
+                    ]
+                      .filter(Boolean)
+                      .map((item, idx) => (
+                        <React.Fragment key={idx}>
+                          {idx > 0 && <span aria-hidden="true" className="text-[#6b778a]">·</span>}
+                          <span>{item}</span>
+                        </React.Fragment>
+                      ))}
+                  </div>
+                )}
 
-                {/* Tabular Structural Metrics */}
-                <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-800 font-mono tabular-nums">
-                  <div>
-                    <div className="text-[11px] text-slate-500">Degree</div>
-                    <div className="text-sm font-semibold text-slate-100">{selectedKgNode.degree}</div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-slate-500">Betweenness</div>
-                    <div className="text-sm font-semibold text-cyan-300">
-                      {selectedKgNode.betweenness.toFixed(4)}
+                {/* Collapsed Technical Details Accordion for Selected Note */}
+                <div className="pt-2 border-t border-[rgba(180,192,208,0.12)]">
+                  <button
+                    type="button"
+                    onClick={() => setNodeTechOpen((v) => !v)}
+                    aria-expanded={nodeTechOpen}
+                    className="w-full flex items-center justify-between text-[11px] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <ChevronRight className={`w-3 h-3 transition-transform ${nodeTechOpen ? 'rotate-90' : ''}`} />
+                      <span>Source &amp; Technical Details</span>
+                    </span>
+                    <span className="font-mono text-[10.5px] text-[#6b778a] tabular-nums">
+                      Bridge {selectedKgNode.betweenness.toFixed(3)} · Cluster {selectedKgNode.clustering.toFixed(2)}
+                    </span>
+                  </button>
+
+                  {nodeTechOpen && (
+                    <div className="mt-2 p-2.5 rounded bg-[#161a22] border border-[rgba(180,192,208,0.12)] font-mono text-[10.5px] text-[#9aa6b8] space-y-1.5">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6b778a]">Direct Links</span>
+                        <span className="text-[#e6ecf5] tabular-nums">{selectedKgNode.degree}</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6b778a]">Bridge Centrality</span>
+                        <span className="text-[#e6ecf5] tabular-nums">{selectedKgNode.betweenness.toFixed(4)}</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6b778a]">Neighborhood Density</span>
+                        <span className="text-[#e6ecf5] tabular-nums">{selectedKgNode.clustering.toFixed(3)}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[rgba(180,192,208,0.1)]">
+                        <span className="text-[#6b778a] truncate" title={selectedKgNode.id}>
+                          ID: {selectedKgNode.id}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyVerified(selectedKgNode.id, 'node-id')}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-[#e6ecf5] cursor-pointer shrink-0"
+                        >
+                          {copiedKey === 'node-id' ? <Check className="w-3 h-3 text-[#6d9b85]" /> : <Copy className="w-3 h-3" />}
+                          <span>{copiedKey === 'node-id' ? 'Copied' : 'Copy ID'}</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-slate-500">Clustering</div>
-                    <div className="text-sm font-semibold text-slate-100">
-                      {selectedKgNode.clustering.toFixed(3)}
-                    </div>
-                  </div>
+                  )}
                 </div>
               </section>
             )}
 
-            {/* Verified Verbatim Source Span + 400-Char Context Window */}
+            {/* Verified Verbatim Source Passage + Context Window */}
             {(spanLoading || spanContext || spanError) && (
-              <section className="space-y-2.5 border border-slate-800 rounded-lg p-4 bg-[#0F141F]">
+              <section className="space-y-2.5 border border-[rgba(180,192,208,0.14)] rounded-lg p-4 bg-[#1b2029]">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-300">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#6d9b85]">
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Verified Source Span</span>
+                    <span>Verified Source Passage</span>
                   </div>
                   {spanContext && (
                     <button
                       type="button"
                       onClick={() => handleCopyVerified(spanContext.exact_text, 'primary-span')}
-                      className="px-2.5 py-1 text-[11px] font-mono rounded border border-slate-700 text-slate-200 hover:bg-slate-800 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-1 text-[11px] font-mono rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-[#e6ecf5] flex items-center gap-1 cursor-pointer whitespace-nowrap"
                     >
                       {copiedKey === 'primary-span' ? (
                         <>
-                          <Check className="w-3 h-3 text-emerald-400" />
+                          <Check className="w-3 h-3 text-[#6d9b85]" />
                           <span>Copied</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3 h-3" />
-                          <span>Copy Verified</span>
+                          <span>Copy Excerpt</span>
                         </>
                       )}
                     </button>
@@ -476,36 +1325,35 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                 </div>
 
                 {spanLoading && (
-                  <p className="text-xs font-mono text-slate-400">Slicing registered source bytes…</p>
+                  <p className="text-xs font-mono text-[#9aa6b8]">Loading verified passage from source…</p>
                 )}
-                {spanError && <p className="text-xs text-rose-400">{spanError}</p>}
+                {spanError && <p className="text-xs text-[#b85c5c]">{spanError}</p>}
 
                 {spanContext && !spanLoading && (
                   <>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums text-slate-400">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums text-[#9aa6b8]">
                       <span>{spanContext.filename}</span>
                       <span aria-hidden="true">·</span>
                       <span>
-                        Offsets {spanContext.start.toLocaleString()}–{spanContext.end.toLocaleString()}
+                        Chars {spanContext.start.toLocaleString()}–{spanContext.end.toLocaleString()}
                       </span>
                       {spanContext.excerpted_fragment && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-amber-300">Excerpted in export (trailing ellipsis verbatim)</span>
+                          <span className="text-[#c89b54]">Excerpted verbatim</span>
                         </>
                       )}
                     </div>
 
                     {spanContext.heading_path.length > 0 && (
-                      <div className="text-[11px] text-slate-400 leading-snug">
+                      <div className="text-[11px] text-[#9aa6b8] leading-snug">
                         {spanContext.heading_path.join(' › ')}
                       </div>
                     )}
 
-                    {/* 400-Char Verbatim Surrounding Context */}
-                    <div className="p-3 rounded-md bg-[#07090E] border border-slate-800 text-xs font-mono leading-relaxed whitespace-pre-wrap break-words text-slate-400">
+                    <div className="p-3 rounded-md bg-[#141820] border border-[rgba(180,192,208,0.12)] text-xs font-serif leading-relaxed whitespace-pre-wrap break-words text-[#9aa6b8]">
                       <span>{spanContext.context_before}</span>
-                      <mark className="bg-cyan-500/20 text-cyan-100 px-0.5 rounded-sm">
+                      <mark className="bg-[#2c3442] text-[#e6ecf5] px-1 py-0.5 rounded-sm">
                         {spanContext.exact_text}
                       </mark>
                       <span>{spanContext.context_after}</span>
@@ -515,80 +1363,265 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
               </section>
             )}
 
-            {/* Incident Layer A Edges (Click any edge to inspect its exact span!) */}
-            {selectedKgNode && incidentEdges.length > 0 && (
-              <section className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span className="font-medium text-slate-200">Evidenced Layer A Assertions</span>
-                  <span className="font-mono tabular-nums">{incidentEdges.length} shown</span>
+            {/* ============================================================ */}
+            {/* LINKED EVIDENCE: RELATIONS (N) vs OUTLINE (M) SEGMENTED TABS */}
+            {/* ============================================================ */}
+            {selectedKgNode && evidencePartition.totalEdgeCount > 0 && (
+              <section className="space-y-3">
+                <div
+                  role="tablist"
+                  aria-label="Evidence relationship category"
+                  className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#161a22] border border-[rgba(180,192,208,0.14)]"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeEvidenceTab === 'relations'}
+                    onClick={() => setManualEvidenceTab('relations')}
+                    className={`py-1.5 px-2.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] ${
+                      activeEvidenceTab === 'relations'
+                        ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
+                        : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
+                    }`}
+                  >
+                    Relations ({evidencePartition.visibleRelations.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeEvidenceTab === 'outline'}
+                    onClick={() => setManualEvidenceTab('outline')}
+                    className={`py-1.5 px-2.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap tabular-nums focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] ${
+                      activeEvidenceTab === 'outline'
+                        ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
+                        : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
+                    }`}
+                  >
+                    Outline ({evidencePartition.visibleOutline.length})
+                  </button>
                 </div>
-                <div className="divide-y divide-slate-800 border border-slate-800 rounded-lg bg-[#0F141F]">
-                  {incidentEdges.map((edge) => {
-                    const otherId = edge.from === selectedKgNode.id ? edge.to : edge.from;
-                    const otherLabel = allKgNodes.get(otherId)?.label || otherId;
-                    const dir = edge.from === selectedKgNode.id ? '→' : '←';
-                    const st = STATUS_BADGE_MAP[edge.status];
-                    return (
+
+                {activeEdgeItems.length === 0 ? (
+                  <div className="p-4 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] text-xs text-[#9aa6b8] space-y-2">
+                    <p>
+                      {activeEvidenceTab === 'relations'
+                        ? 'No substantive philosophical relations are visible for this note under the current filter.'
+                        : 'No outline hierarchy links remain visible under the current filter.'}
+                    </p>
+                    {hideEmptyHeadings && evidencePartition.hiddenEdgeCount > 0 && (
                       <button
-                        key={edge.id}
                         type="button"
-                        onClick={() => onSelectEdge(edge)}
-                        className="w-full text-left px-3 py-2.5 hover:bg-slate-800/60 transition-colors cursor-pointer space-y-0.5"
+                        onClick={() => setHideEmptyHeadings(false)}
+                        className="text-xs font-medium text-[#c89b54] hover:underline cursor-pointer"
                       >
-                        <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-                          <span className="text-cyan-300">
-                            {dir} {edge.type}
-                          </span>
-                          <span className={st?.cls || 'text-slate-400'}>
-                            {st?.glyph} {edge.status}
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-200 truncate">{otherLabel}</div>
+                        Show {evidencePartition.hiddenEdgeCount} hidden heading stub
+                        {evidencePartition.hiddenEdgeCount === 1 ? '' : 's'}
                       </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {activeEdgeItems.map((item) => {
+                      const isSelectedCard = selectedKgEdge?.id === item.edge.id;
+                      const cardKey = `edge_${item.edge.id}`;
+                      const isAsking = askingCardKey === cardKey;
+                      const snippet = item.previewQuote?.text || item.otherNode?.subtitle || null;
+                      const statusMeta = STATUS_STYLE_MAP[item.edge.status];
+
+                      return (
+                        <article
+                          key={item.edge.id}
+                          className={`rounded-lg bg-[#1b2029] border transition-colors ${
+                            isSelectedCard
+                              ? 'border-[rgba(200,155,84,0.48)]'
+                              : 'border-[rgba(180,192,208,0.14)] hover:border-[rgba(154,166,184,0.35)]'
+                          }`}
+                        >
+                          {/* Dedicated Clickable Card Body Button (avoids nested interactive controls) */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedSpanOverride(null);
+                              onSelectEdge(item.edge);
+                            }}
+                            className="w-full text-left p-3 space-y-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] rounded-t-lg"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap ${
+                                  RELATION_TONE_CLASSES[item.tone]
+                                }`}
+                              >
+                                {item.relationLabel}
+                              </span>
+                              <div className="flex items-center gap-1.5 text-[11px] text-[#9aa6b8] whitespace-nowrap shrink-0">
+                                {item.isStub && !hideEmptyHeadings && (
+                                  <span className="text-[#c89b54]">Stub</span>
+                                )}
+                                <span>{item.otherRole}</span>
+                                <span aria-hidden="true" className="text-[#6b778a]">·</span>
+                                <span className={statusMeta?.cls || 'text-[#9aa6b8]'}>
+                                  {statusMeta?.label || formatAuthorityLayer(item.edge.status)}
+                                </span>
+                              </div>
+                            </div>
+
+                            <h3 className="text-[13.5px] font-medium text-[#e6ecf5] leading-snug break-words">
+                              {item.otherLabel}
+                            </h3>
+
+                            {snippet && (
+                              <p className="text-xs text-[#9aa6b8] leading-relaxed line-clamp-2">
+                                {snippet}
+                              </p>
+                            )}
+                          </button>
+
+                          {/* Compact Uncluttered Footer Action Bar */}
+                          <div className="px-3 py-2 border-t border-[rgba(180,192,208,0.1)] bg-[#161a22]/80 rounded-b-lg flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onFocusNode(item.otherId)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.16)] hover:border-[rgba(184,198,216,0.4)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8]"
+                            >
+                              <Crosshair className="w-3 h-3 text-[#9aa6b8]" />
+                              <span>Focus</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!onAskCompanion || isAsking}
+                              onClick={() => {
+                                void triggerAskCompanionForEdge(
+                                  cardKey,
+                                  item.edge,
+                                  item.otherId,
+                                  item.otherLabel,
+                                  item.relationLabel,
+                                  item.previewQuote
+                                );
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(200,155,84,0.3)] hover:border-[rgba(200,155,84,0.52)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c89b54]"
+                            >
+                              <MessageSquare className="w-3 h-3 text-[#c89b54]" />
+                              <span>{isAsking ? 'Loading…' : 'Ask Companion'}</span>
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Attached Verified Passages */}
+            {selectedKgNode && quotePartition.visibleQuotes.length > 0 && (
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs text-[#9aa6b8]">
+                  <span className="font-medium text-[#e6ecf5]">Verified Excerpts</span>
+                  <span className="font-mono tabular-nums">{quotePartition.visibleQuotes.length}</span>
+                </div>
+                <div className="space-y-2.5">
+                  {quotePartition.visibleQuotes.map((q) => {
+                    const isActiveSpan = selectedSpanOverride?.key === `quote_${q.id}`;
+                    const targetNodeId = q.node_id || selectedKgNode.id;
+                    const headingLeaf = q.heading_path[q.heading_path.length - 1] || selectedKgNode.label;
+
+                    return (
+                      <article
+                        key={q.id}
+                        className={`rounded-lg bg-[#1b2029] border transition-colors ${
+                          isActiveSpan
+                            ? 'border-[rgba(200,155,84,0.48)]'
+                            : 'border-[rgba(180,192,208,0.14)] hover:border-[rgba(154,166,184,0.35)]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedSpanOverride({
+                              sourceId: q.source_id,
+                              start: q.start,
+                              end: q.end,
+                              key: `quote_${q.id}`,
+                            });
+                          }}
+                          className="w-full text-left p-3 space-y-1.5 cursor-pointer rounded-t-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8]"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#9aa6b8]">
+                            <span className="truncate">{headingLeaf}</span>
+                            <span className="shrink-0 text-[#6b778a]">
+                              {q.start.toLocaleString()}–{q.end.toLocaleString()}
+                            </span>
+                          </div>
+                          <p className="text-xs font-serif text-[#e6ecf5] leading-relaxed">{q.text}</p>
+                        </button>
+
+                        <div className="px-3 py-2 border-t border-[rgba(180,192,208,0.1)] bg-[#161a22]/80 rounded-b-lg flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyVerified(q.text, q.id)}
+                            className="text-[11px] font-mono text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+                          >
+                            {copiedKey === q.id ? 'Copied' : 'Copy'}
+                          </button>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onFocusNode(targetNodeId)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.16)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <Crosshair className="w-3 h-3 text-[#9aa6b8]" />
+                              <span>Focus</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!onAskCompanion}
+                              onClick={() => {
+                                triggerAskCompanionForSpan({
+                                  targetNodeId,
+                                  targetTitle: headingLeaf,
+                                  relationshipLabel: 'Verified Passage',
+                                  spanText: q.text,
+                                  sourceFilename: spanContext?.filename || null,
+                                  charStart: q.start,
+                                  charEnd: q.end,
+                                });
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(200,155,84,0.3)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45"
+                            >
+                              <MessageSquare className="w-3 h-3 text-[#c89b54]" />
+                              <span>Ask Companion</span>
+                            </button>
+                          </div>
+                        </div>
+                      </article>
                     );
                   })}
                 </div>
               </section>
             )}
 
-            {/* Attached Verified Quotes */}
-            {selectedKgNode && attachedQuotes.length > 0 && (
-              <section className="space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span className="font-medium text-slate-200">Attached Verified Quotes</span>
-                  <span className="font-mono tabular-nums">{attachedQuotes.length}</span>
-                </div>
-                <div className="space-y-2">
-                  {attachedQuotes.map((q) => (
-                    <div
-                      key={q.id}
-                      className="p-3 rounded-lg border border-slate-800 bg-[#0F141F] space-y-1.5"
-                    >
-                      <p className="text-xs text-slate-200 leading-relaxed">{q.text}</p>
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-400">
-                        <span>
-                          Offsets {q.start.toLocaleString()}–{q.end.toLocaleString()}
-                          {q.excerpted_fragment ? ' · Excerpted' : ''}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyVerified(q.text, q.id)}
-                          className="text-cyan-300 hover:text-cyan-200 cursor-pointer"
-                        >
-                          {copiedKey === q.id ? 'Copied' : 'Copy'}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
+            {/* Full-Text Passage Search — Seamless with Hide Empty Headings Filter */}
+            <section className="space-y-2.5 pt-3 border-t border-[rgba(180,192,208,0.14)]">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="fts5-span-search-input"
+                  className="text-xs font-medium text-[#e6ecf5] block"
+                >
+                  Search Source Passages
+                </label>
+                {spanSearchHits.length > 0 && (
+                  <span className="text-[11px] font-mono tabular-nums text-[#9aa6b8]">
+                    {searchPartition.visibleHits.length} shown
+                    {hideEmptyHeadings && searchPartition.hiddenSearchCount > 0
+                      ? ` · ${searchPartition.hiddenSearchCount} hidden`
+                      : ''}
+                  </span>
+                )}
+              </div>
 
-            {/* Full-Text Span Search (FTS5) */}
-            <section className="space-y-2 pt-3 border-t border-slate-800">
-              <label className="text-xs font-medium text-slate-300 block">
-                Search Verified Source Spans (FTS5)
-              </label>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -597,49 +1630,98 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                 className="flex gap-2"
               >
                 <input
+                  id="fts5-span-search-input"
                   type="text"
                   value={spanSearchQuery}
                   onChange={(e) => setSpanSearchQuery(e.target.value)}
-                  placeholder="Search verbatim passages..."
-                  className="flex-1 px-3 py-1.5 rounded-md bg-[#07090E] border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                  placeholder="Search exact words or phrases across texts..."
+                  className="flex-1 px-3 py-1.5 rounded-md bg-[#161a22] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] placeholder-[#6b778a] focus:outline-none focus:border-[rgba(184,198,216,0.44)]"
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-100 cursor-pointer whitespace-nowrap"
+                  aria-label="Search passages"
+                  className="px-3 py-1.5 rounded-md bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] cursor-pointer whitespace-nowrap"
                 >
                   <Search className="w-3.5 h-3.5" />
                 </button>
               </form>
 
               {spanSearchLoading && (
-                <p className="text-xs font-mono text-slate-400">Searching SQLite FTS5 index…</p>
+                <p className="text-xs font-mono text-[#9aa6b8]">Searching indexed passages…</p>
               )}
 
-              {spanSearchHits.length > 0 && (
-                <div className="space-y-2 max-h-64 overflow-y-auto">
-                  {spanSearchHits.map((hit, idx) => (
-                    <div
-                      key={`${hit.quote_id || idx}`}
-                      className="p-2.5 rounded-md border border-slate-800 bg-[#0F141F] space-y-1"
-                    >
-                      <div className="text-[11px] font-mono tabular-nums text-slate-400 flex items-center justify-between">
-                        <span className="truncate">{hit.heading_path.slice(-2).join(' › ')}</span>
-                        <span>
-                          {hit.start}–{hit.end}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-200 leading-relaxed">{hit.text}</p>
-                      {hit.node_id && (
+              {searchPartition.visibleHits.length > 0 && (
+                <div className="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
+                  {searchPartition.visibleHits.map((hit, idx) => {
+                    const hitKey = `hit_${hit.quote_id || idx}`;
+                    const isActiveHit = selectedSpanOverride?.key === hitKey;
+                    const hitHeading = hit.heading_path.slice(-2).join(' › ') || hit.filename || 'Verified Passage';
+                    const hitTitle = hit.heading_path[hit.heading_path.length - 1] || hit.filename || 'Verified Passage';
+
+                    return (
+                      <article
+                        key={hitKey}
+                        className={`rounded-lg bg-[#1b2029] border transition-colors ${
+                          isActiveHit
+                            ? 'border-[rgba(200,155,84,0.48)]'
+                            : 'border-[rgba(180,192,208,0.14)] hover:border-[rgba(154,166,184,0.35)]'
+                        }`}
+                      >
                         <button
                           type="button"
-                          onClick={() => onFocusNode(hit.node_id!)}
-                          className="text-[11px] font-mono text-cyan-300 hover:underline cursor-pointer"
+                          onClick={() => {
+                            setSelectedSpanOverride({
+                              sourceId: hit.source_id,
+                              start: hit.start,
+                              end: hit.end,
+                              key: hitKey,
+                            });
+                          }}
+                          className="w-full text-left p-2.5 space-y-1.5 cursor-pointer rounded-t-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8]"
                         >
-                          Focus in Canvas →
+                          <div className="text-[11px] font-mono tabular-nums text-[#9aa6b8] flex items-center justify-between gap-2">
+                            <span className="truncate">{hitHeading}</span>
+                            <span className="shrink-0 text-[#6b778a]">
+                              {hit.start}–{hit.end}
+                            </span>
+                          </div>
+                          <p className="text-xs font-serif text-[#e6ecf5] leading-relaxed">{hit.text}</p>
                         </button>
-                      )}
-                    </div>
-                  ))}
+
+                        <div className="px-2.5 py-1.5 border-t border-[rgba(180,192,208,0.1)] bg-[#161a22]/80 rounded-b-lg flex items-center justify-end gap-2">
+                          {hit.node_id && (
+                            <button
+                              type="button"
+                              onClick={() => onFocusNode(hit.node_id!)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.16)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <Crosshair className="w-3 h-3 text-[#9aa6b8]" />
+                              <span>Focus</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={!onAskCompanion}
+                            onClick={() => {
+                              triggerAskCompanionForSpan({
+                                targetNodeId: hit.node_id,
+                                targetTitle: hitTitle,
+                                relationshipLabel: 'Search Match',
+                                spanText: hit.text,
+                                sourceFilename: hit.filename,
+                                charStart: hit.start,
+                                charEnd: hit.end,
+                              });
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(200,155,84,0.3)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45"
+                          >
+                            <MessageSquare className="w-3 h-3 text-[#c89b54]" />
+                            <span>Ask Companion</span>
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -647,73 +1729,76 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
         )}
 
         {/* ================================================================ */}
-        {/* TAB 2: STRUCTURAL INSIGHTS (BROKERS, COMMUNITIES, GAPS, BIAS)    */}
+        {/* TAB 2: SYNTHESIS & CONNECTIONS                                   */}
         {/* ================================================================ */}
         {activeTab === 'insights' && (
           <>
-            <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#0F141F] border border-slate-800 text-[11px] font-medium">
-              {(['brokers', 'communities', 'gaps', 'bias'] as const).map((sub) => (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#161a22] border border-[rgba(180,192,208,0.14)] text-[11px] font-medium">
+              {(
+                [
+                  { id: 'brokers', label: 'Bridge Concepts' },
+                  { id: 'gaps', label: 'Underexplored Connections' },
+                  { id: 'bias', label: 'Central Thinkers & Themes' },
+                  { id: 'communities', label: 'Cluster Patterns' },
+                ] as const
+              ).map((sub) => (
                 <button
-                  key={sub}
+                  key={sub.id}
                   type="button"
-                  onClick={() => setInsightsSubTab(sub)}
-                  className={`py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                    insightsSubTab === sub
-                      ? 'bg-slate-800 text-cyan-300'
-                      : 'text-slate-400 hover:text-slate-200'
+                  onClick={() => setInsightsSubTab(sub.id)}
+                  className={`py-1.5 px-2 rounded-md transition-colors cursor-pointer truncate ${
+                    insightsSubTab === sub.id
+                      ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
+                      : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
                   }`}
                 >
-                  {sub === 'brokers'
-                    ? 'Brokers'
-                    : sub === 'communities'
-                    ? 'Communities'
-                    : sub === 'gaps'
-                    ? 'Gaps'
-                    : 'Bias'}
+                  {sub.label}
                 </button>
               ))}
             </div>
 
             {!insights && (
-              <p className="text-xs text-slate-400">Structural analytics load automatically with the live SQLite corpus.</p>
+              <p className="text-xs text-[#9aa6b8]">
+                Synthesis metrics load automatically with your saved philosophical library.
+              </p>
             )}
 
-            {/* 2A. Brokers */}
+            {/* 2A. Bridge Concepts */}
             {insights && insightsSubTab === 'brokers' && (
               <div className="space-y-3">
-                <div className="text-xs text-slate-400 flex items-center justify-between font-mono tabular-nums">
-                  <span>Normalized Brandes Betweenness</span>
-                  <span>Top {insights.brokers.length}</span>
+                <div className="text-xs text-[#9aa6b8] flex items-center justify-between">
+                  <span className="font-medium text-[#cbd5e1]">Bridge Concepts</span>
+                  <span className="font-mono tabular-nums text-[#6b778a]">Top {insights.brokers.length}</span>
                 </div>
                 {insights.brokers.map((b) => (
                   <div
                     key={b.node_id}
-                    className="p-3 rounded-lg border border-slate-800 bg-[#0F141F] space-y-2"
+                    className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] hover:border-[rgba(184,198,216,0.36)] bg-[#1b2029] space-y-2 transition-colors"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => onFocusNode(b.node_id)}
-                        className="text-left text-sm font-medium text-cyan-200 hover:underline cursor-pointer"
+                        className="text-left text-sm font-medium text-[#e6ecf5] hover:underline cursor-pointer"
                       >
                         {b.label}
                       </button>
-                      <span className="text-xs font-mono tabular-nums text-cyan-300 shrink-0">
-                        B={b.betweenness.toFixed(4)}
+                      <span className="text-[11px] font-mono tabular-nums text-[#7e97b0] shrink-0">
+                        Bridge {b.betweenness.toFixed(3)}
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono tabular-nums text-slate-400">
-                      Degree {b.degree} · Bridges {b.bridged_communities.length} communities
+                    <div className="text-[11px] text-[#9aa6b8] tabular-nums">
+                      {b.degree} connections · Bridges {b.bridged_communities.length} theme clusters
                     </div>
                     {b.bridge_paths.length > 0 && (
-                      <div className="pt-1.5 border-t border-slate-800 space-y-1">
+                      <div className="pt-1.5 border-t border-[rgba(180,192,208,0.12)] space-y-1">
                         {b.bridge_paths.map((bp, idx) => (
-                          <div key={idx} className="text-[11px] text-slate-300 flex items-center gap-1 flex-wrap">
-                            <GitBranch className="w-3 h-3 text-slate-500 shrink-0" />
+                          <div key={idx} className="text-[11px] text-[#cbd5e1] flex items-center gap-1 flex-wrap">
+                            <GitBranch className="w-3 h-3 text-[#6b778a] shrink-0" />
                             <span>{bp.from_label}</span>
-                            <span className="text-slate-500">→</span>
-                            <span className="text-cyan-300">{bp.via_label}</span>
-                            <span className="text-slate-500">→</span>
+                            <span className="text-[#6b778a]">→</span>
+                            <span className="text-[#7e97b0]">{bp.via_label}</span>
+                            <span className="text-[#6b778a]">→</span>
                             <span>{bp.to_label}</span>
                           </div>
                         ))}
@@ -724,47 +1809,51 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
               </div>
             )}
 
-            {/* 2B. Modularity Communities */}
+            {/* 2B. Cluster Patterns */}
             {insights && insightsSubTab === 'communities' && (
               <div className="space-y-3">
-                <div className="text-xs text-slate-400 flex items-center justify-between font-mono tabular-nums">
-                  <span>Modularity Q={insights.modularity_score.toFixed(4)}</span>
-                  <span>Resolution {insights.resolution.toFixed(1)}</span>
+                <div className="text-xs text-[#9aa6b8] flex items-center justify-between">
+                  <span className="font-medium text-[#cbd5e1]">Cluster Patterns</span>
+                  <span className="font-mono tabular-nums text-[#6b778a]">
+                    Cohesion {insights.modularity_score.toFixed(2)}
+                  </span>
                 </div>
                 {insights.communities.map((comm) => (
                   <button
                     key={comm.community_id}
                     type="button"
                     onClick={() => onFocusCommunity(comm.community_id)}
-                    className="w-full text-left p-3 rounded-lg border border-slate-800 bg-[#0F141F] hover:border-cyan-500/50 transition-colors cursor-pointer space-y-1.5"
+                    className="w-full text-left p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] hover:border-[rgba(184,198,216,0.36)] transition-colors cursor-pointer space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium text-slate-100">{comm.label}</span>
-                      <span className="text-xs font-mono tabular-nums text-cyan-300">
-                        {comm.size} nodes
+                      <span className="text-sm font-medium text-[#e6ecf5]">{comm.label}</span>
+                      <span className="text-xs font-mono tabular-nums text-[#7e97b0]">
+                        {comm.size} notes
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] text-[#9aa6b8]">
                       {comm.dominant_part || 'Cross-Part'}
                       {comm.dominant_tradition ? ` · ${comm.dominant_tradition}` : ''}
                     </div>
-                    <div className="text-[11px] text-slate-300">
-                      Top hubs: {comm.top_nodes.map((t) => t.label).join(', ')}
+                    <div className="text-[11px] text-[#b5c0cf]">
+                      Key hubs: {comm.top_nodes.map((t) => t.label).join(', ')}
                     </div>
                   </button>
                 ))}
               </div>
             )}
 
-            {/* 2C. Gaps / Structural Holes (Permanent Non-Evidence Banner) */}
+            {/* 2C. Underexplored Connections */}
             {insights && insightsSubTab === 'gaps' && (
               <div className="space-y-3">
-                <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-950/20 text-xs text-amber-200 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="p-3 rounded-lg border border-[rgba(200,155,84,0.34)] bg-[#252019] text-xs text-[#e6ecf5] flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-[#c89b54] shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-semibold">Structural absence — open research question, not an asserted claim</div>
-                    <p className="text-amber-200/80 mt-0.5">
-                      Each gap marks two dense communities with sparse or zero Layer A bridges. Run the test query to inspect whether the corpus addresses this junction.
+                    <div className="font-semibold text-[#e4c896]">
+                      Underexplored Connections — Open questions, not asserted claims
+                    </div>
+                    <p className="text-[#c5b699] mt-0.5 leading-relaxed">
+                      Each pair marks two rich clusters with few or no direct textual links between them. Search passages to check whether your library already addresses the bridge.
                     </p>
                   </div>
                 </div>
@@ -772,22 +1861,24 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                 {insights.structural_holes.map((hole) => (
                   <div
                     key={hole.id}
-                    className="p-3 rounded-lg border border-slate-800 bg-[#0F141F] space-y-2"
+                    className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-2"
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-slate-400">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#9aa6b8]">
                       <span>
                         {hole.community_a_label} ↔ {hole.community_b_label}
                       </span>
-                      <span className="text-amber-300">Bridges: {hole.existing_bridges}</span>
+                      <span className="font-mono text-[#c89b54] tabular-nums">
+                        {hole.existing_bridges} bridges
+                      </span>
                     </div>
-                    <p className="text-xs text-slate-200 leading-relaxed">{hole.question}</p>
+                    <p className="text-xs text-[#e6ecf5] leading-relaxed">{hole.question}</p>
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <button
                         type="button"
                         onClick={() => onFocusNode(hole.anchor_a_id)}
-                        className="text-[11px] font-mono text-cyan-300 hover:underline cursor-pointer"
+                        className="text-[11px] font-medium text-[#7e97b0] hover:underline cursor-pointer"
                       >
-                        Focus {hole.anchor_a_label.slice(0, 22)}
+                        Focus {hole.anchor_a_label.slice(0, 24)}
                       </button>
                       <button
                         type="button"
@@ -795,9 +1886,9 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                           onTabChange('inspect');
                           void handleRunSpanSearch(hole.test_query);
                         }}
-                        className="px-2.5 py-1 rounded border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-[11px] font-mono text-slate-200 cursor-pointer"
+                        className="px-2.5 py-1 rounded border border-[rgba(180,192,208,0.18)] bg-[#242b37] hover:bg-[#2c3442] text-[11px] font-medium text-[#e6ecf5] cursor-pointer"
                       >
-                        Test in FTS5
+                        Search Passages
                       </button>
                     </div>
                   </div>
@@ -805,48 +1896,48 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
               </div>
             )}
 
-            {/* 2D. Coverage & Computational Over-Attention Bias */}
+            {/* 2D. Central Thinkers & Themes */}
             {insights && insightsSubTab === 'bias' && (
               <div className="space-y-4">
-                <div className="p-3.5 rounded-lg border border-slate-800 bg-[#0F141F] space-y-2 font-mono tabular-nums">
+                <div className="p-3.5 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-2 tabular-nums">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400">Sources Compiled</span>
-                    <span className="text-slate-100">
+                    <span className="text-[#9aa6b8]">Sources Indexed</span>
+                    <span className="font-mono text-[#e6ecf5]">
                       {insights.coverage_bias.sources_compiled} / {insights.coverage_bias.sources_total}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400">Top-3 Concept Concentration</span>
+                    <span className="text-[#9aa6b8]">Top-3 Theme Concentration</span>
                     <span
                       className={
                         insights.coverage_bias.over_attention_warning
-                          ? 'text-amber-300 font-semibold'
-                          : 'text-emerald-300 font-semibold'
+                          ? 'font-mono text-[#c89b54] font-semibold'
+                          : 'font-mono text-[#6d9b85] font-semibold'
                       }
                     >
                       {insights.coverage_bias.top3_concentration_pct}%
                     </span>
                   </div>
                   {insights.coverage_bias.over_attention_warning && (
-                    <p className="text-[11px] font-sans text-amber-300 pt-1 border-t border-slate-800">
-                      Over-attention signal: top 3 hubs hold ≥18% of total conceptual degree mass. Check lower-degree voices and Gaps for under-explored regions.
+                    <p className="text-[11px] text-[#c89b54] pt-1.5 border-t border-[rgba(180,192,208,0.12)] leading-relaxed">
+                      Attention concentration notice: your top 3 hubs hold ≥18% of total link weight. Review quieter thinkers and Underexplored Connections for balance.
                     </p>
                   )}
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="text-xs font-medium text-slate-300">Highest-Degree Hubs (Attention Share)</div>
-                  <div className="divide-y divide-slate-800 border border-slate-800 rounded-lg bg-[#0F141F] text-xs">
+                  <div className="text-xs font-medium text-[#cbd5e1]">Central Thinkers &amp; Themes</div>
+                  <div className="divide-y divide-[rgba(180,192,208,0.1)] border border-[rgba(180,192,208,0.14)] rounded-lg bg-[#1b2029] text-xs">
                     {insights.coverage_bias.top_concepts.map((c) => (
                       <button
                         key={c.id}
                         type="button"
                         onClick={() => onFocusNode(c.id)}
-                        className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-800/60 cursor-pointer"
+                        className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-[#242b37] cursor-pointer text-left"
                       >
-                        <span className="text-slate-200 truncate">{c.label}</span>
-                        <span className="font-mono tabular-nums text-slate-400 shrink-0">
-                          deg {c.degree} · {c.share_pct}%
+                        <span className="text-[#e6ecf5] truncate">{c.label}</span>
+                        <span className="font-mono tabular-nums text-[#9aa6b8] shrink-0">
+                          {c.degree} links · {c.share_pct}%
                         </span>
                       </button>
                     ))}
@@ -858,111 +1949,117 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
         )}
 
         {/* ================================================================ */}
-        {/* TAB 3: AUDIT LEDGER & DETERMINISTIC REBUILD                      */}
+        {/* TAB 3: WARRANTS & DEFEATERS                                      */}
         {/* ================================================================ */}
         {activeTab === 'audit' && (
           <div className="space-y-4">
             {auditLoading && (
-              <p className="text-xs font-mono text-slate-400">Loading SQLite Audit Ledger…</p>
+              <p className="text-xs font-mono text-[#9aa6b8]">Reviewing library citations and warrants…</p>
             )}
 
             {auditReport && (
               <>
-                <section className="p-3.5 rounded-lg border border-slate-800 bg-[#0F141F] space-y-2 font-mono tabular-nums text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Schema Version</span>
-                    <span className="text-cyan-300">v{auditReport.schema_version} (Closed)</span>
+                {/* Plain-English Status Pills */}
+                <section className="space-y-2">
+                  <div className="text-xs font-medium text-[#cbd5e1] flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-[#7e97b0]" />
+                    <span>Epistemic Grounding Overview</span>
                   </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="px-3 py-2.5 rounded-lg border border-[rgba(109,155,133,0.3)] bg-[#1b2029] flex items-center justify-between">
+                      <span className="text-[#6d9b85] font-medium">Grounded</span>
+                      <span className="font-mono tabular-nums text-[#e6ecf5]">
+                        {(auditReport.layer_a_edges_by_status.textual || 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="px-3 py-2.5 rounded-lg border border-[rgba(126,151,176,0.3)] bg-[#1b2029] flex items-center justify-between">
+                      <span className="text-[#7e97b0] font-medium">Needs Citation</span>
+                      <span className="font-mono tabular-nums text-[#e6ecf5]">
+                        {(
+                          (auditReport.layer_a_edges_by_status.inferential || 0) +
+                          (auditReport.layer_a_edges_by_status.editorial || 0)
+                        ).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="px-3 py-2.5 rounded-lg border border-[rgba(200,155,84,0.32)] bg-[#1b2029] flex items-center justify-between">
+                      <span className="text-[#c89b54] font-medium">Active Tension</span>
+                      <span className="font-mono tabular-nums text-[#e6ecf5]">
+                        {(auditReport.layer_a_edges_by_status.disputed || 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="px-3 py-2.5 rounded-lg border border-[rgba(184,92,92,0.32)] bg-[#1b2029] flex items-center justify-between">
+                      <span className="text-[#b85c5c] font-medium">Counterargument Present</span>
+                      <span className="font-mono tabular-nums text-[#e6ecf5]">
+                        {auditReport.rejected_edges_count.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Corpus Citation Integrity Summary */}
+                <section className="p-3.5 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-2 tabular-nums text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Sources Compiled</span>
-                    <span className="text-slate-100">
+                    <span className="text-[#9aa6b8]">Sources Indexed</span>
+                    <span className="font-mono text-[#e6ecf5]">
                       {auditReport.sources_compiled} / {auditReport.sources_total}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Numbered Voices Indexed</span>
-                    <span className="text-slate-100">{auditReport.voices_indexed}</span>
+                    <span className="text-[#9aa6b8]">Thinkers Indexed</span>
+                    <span className="font-mono text-[#e6ecf5]">{auditReport.voices_indexed}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Total Nodes (Core / Vault)</span>
-                    <span className="text-slate-100">
+                    <span className="text-[#9aa6b8]">Total Notes (Core / Vault)</span>
+                    <span className="font-mono text-[#e6ecf5]">
                       {auditReport.nodes_total.toLocaleString()} ({auditReport.nodes_core.toLocaleString()} / {auditReport.nodes_wiki_vault.toLocaleString()})
                     </span>
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-800">
-                    <span className="text-slate-400">Verified Quotes</span>
-                    <span className="text-emerald-300">
+                  <div className="flex items-center justify-between pt-2 border-t border-[rgba(180,192,208,0.12)]">
+                    <span className="text-[#9aa6b8]">Verified Quotations</span>
+                    <span className="font-mono text-[#6d9b85]">
                       {auditReport.quotes_verified.toLocaleString()} / {auditReport.quotes_total.toLocaleString()}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Unverified Quotes</span>
-                    <span className={auditReport.quotes_unverified === 0 ? 'text-emerald-300' : 'text-rose-400'}>
+                    <span className="text-[#9aa6b8]">Unverified Quotations</span>
+                    <span className={`font-mono ${auditReport.quotes_unverified === 0 ? 'text-[#6d9b85]' : 'text-[#b85c5c]'}`}>
                       {auditReport.quotes_unverified}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Excerpted Fragments (...)</span>
-                    <span className="text-amber-300">{auditReport.quotes_excerpted.toLocaleString()}</span>
+                    <span className="text-[#9aa6b8]">Excerpted Fragments</span>
+                    <span className="font-mono text-[#c89b54]">{auditReport.quotes_excerpted.toLocaleString()}</span>
                   </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-800">
-                    <span className="text-slate-400">Layer A Evidenced Edges</span>
-                    <span className="text-slate-100">{auditReport.layer_a_edges_total.toLocaleString()}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Layer B Co-occurrences</span>
-                    <span className="text-slate-300">{auditReport.layer_b_edges_total.toLocaleString()}</span>
+                  <div className="flex items-center justify-between pt-2 border-t border-[rgba(180,192,208,0.12)]">
+                    <span className="text-[#9aa6b8]">Evidenced Claims</span>
+                    <span className="font-mono text-[#e6ecf5]">{auditReport.layer_a_edges_total.toLocaleString()}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Duplicate Occurrences Merged</span>
-                    <span className="text-cyan-300">{auditReport.duplicate_occurrences_merged.toLocaleString()}</span>
+                    <span className="text-[#9aa6b8]">Exploratory Co-Occurrences</span>
+                    <span className="font-mono text-[#cbd5e1]">{auditReport.layer_b_edges_total.toLocaleString()}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Rejected Invalid Edges</span>
-                    <span className="text-slate-300">{auditReport.rejected_edges_count}</span>
+                    <span className="text-[#9aa6b8]">Duplicates Merged</span>
+                    <span className="font-mono text-[#6d9b85]">{auditReport.duplicate_occurrences_merged.toLocaleString()}</span>
                   </div>
                 </section>
 
-                {/* Layer A Claim Breakdown by Epistemic Status */}
-                <section className="space-y-1.5">
-                  <div className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Layer A Assertions by Epistemic Status</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 font-mono tabular-nums text-xs">
-                    {(['textual', 'inferential', 'editorial', 'disputed'] as const).map((st) => (
-                      <div
-                        key={st}
-                        className="px-3 py-2 rounded-lg border border-slate-800 bg-[#0F141F] flex items-center justify-between"
-                      >
-                        <span className={STATUS_BADGE_MAP[st].cls}>
-                          {STATUS_BADGE_MAP[st].glyph} {st}
-                        </span>
-                        <span className="text-slate-100">
-                          {(auditReport.layer_a_edges_by_status[st] || 0).toLocaleString()}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
-                {/* Subtree Deduplication Ledger */}
                 {auditReport.duplicate_subtrees.length > 0 && (
                   <section className="space-y-1.5">
-                    <div className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
-                      <Compass className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Deduplicated Subtrees Merged</span>
+                    <div className="text-xs font-medium text-[#cbd5e1] flex items-center gap-1.5">
+                      <Compass className="w-3.5 h-3.5 text-[#7e97b0]" />
+                      <span>Merged Duplicate Sections</span>
                     </div>
-                    <div className="divide-y divide-slate-800 border border-slate-800 rounded-lg bg-[#0F141F] text-xs max-h-48 overflow-y-auto">
+                    <div className="divide-y divide-[rgba(180,192,208,0.1)] border border-[rgba(180,192,208,0.14)] rounded-lg bg-[#1b2029] text-xs max-h-48 overflow-y-auto">
                       {auditReport.duplicate_subtrees.map((dup, idx) => (
                         <div key={idx} className="px-3 py-2 flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="text-slate-200 truncate">{dup.section_title}</div>
-                            <div className="text-[11px] text-slate-500 truncate">
+                            <div className="text-[#e6ecf5] truncate">{dup.section_title}</div>
+                            <div className="text-[11px] text-[#6b778a] truncate">
                               → {dup.canonical_section}
                             </div>
                           </div>
-                          <span className="font-mono tabular-nums text-cyan-300 shrink-0">
+                          <span className="font-mono tabular-nums text-[#7e97b0] shrink-0">
                             {dup.merged_occurrences.toLocaleString()}
                           </span>
                         </div>
@@ -971,22 +2068,497 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                   </section>
                 )}
 
-                {/* Deterministic Rebuild From Registered Sources */}
-                <section className="pt-2 border-t border-slate-800 space-y-2">
+                <section className="pt-2 border-t border-[rgba(180,192,208,0.14)] space-y-2">
                   <button
                     type="button"
                     disabled={rebuilding}
                     onClick={() => void handleRebuild()}
-                    className="w-full py-2 px-3 rounded-lg border border-cyan-500/40 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-200 text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full py-2 px-3 rounded-lg border border-[rgba(184,198,216,0.3)] bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${rebuilding ? 'animate-spin' : ''}`} />
-                    <span>{rebuilding ? 'Rebuilding Derived Store…' : 'Rebuild Derived Graph from Immutable Sources'}</span>
+                    <span>{rebuilding ? 'Rebuilding Library Index…' : 'Rebuild Library Index from Sources'}</span>
                   </button>
                   {rebuildNotice && (
-                    <p className="text-[11px] font-mono text-emerald-300 leading-relaxed">{rebuildNotice}</p>
+                    <p className="text-[11px] font-mono text-[#7e97b0] leading-relaxed">{rebuildNotice}</p>
                   )}
                 </section>
               </>
+            )}
+          </div>
+        )}
+
+        {/* ================================================================ */}
+        {/* TAB 4: PROPOSED REVISIONS                                        */}
+        {/* ================================================================ */}
+        {activeTab === 'governance' && (
+          <div className="space-y-4">
+            {govOverview && (
+              <section className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] text-xs space-y-1.5 tabular-nums">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#9aa6b8]">Draft Proposals Pending</span>
+                  <span className="font-mono text-[#c89b54] font-medium">
+                    {govOverview.counts.pendingMutations}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#9aa6b8]">Open Aporias &amp; Tensions</span>
+                  <span className="font-mono text-[#e6ecf5]">{govOverview.counts.aporias}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#9aa6b8]">Counter-Witnesses Tracked</span>
+                  <span className="font-mono text-[#e6ecf5]">{govOverview.counts.counterWitnesses}</span>
+                </div>
+              </section>
+            )}
+
+            <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#161a22] border border-[rgba(180,192,208,0.14)] text-[11px] font-medium">
+              {(
+                [
+                  { id: 'mutations', label: 'Drafts' },
+                  { id: 'aporias', label: 'Aporias' },
+                  { id: 'witnesses', label: 'Witnesses' },
+                  { id: 'sessions', label: 'Reviews' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setGovSubTab(sub.id)}
+                  className={`py-1.5 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                    govSubTab === sub.id
+                      ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
+                      : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+
+            {govNotice && (
+              <div className="p-2.5 rounded-md border border-[rgba(126,151,176,0.34)] bg-[#1f2630] text-xs text-[#cbd5e1]">
+                {govNotice}
+              </div>
+            )}
+
+            {govLoading && !govOverview && (
+              <p className="text-xs text-[#9aa6b8]">Loading proposed revisions…</p>
+            )}
+
+            {/* 4A. Open Aporias */}
+            {govOverview && govSubTab === 'aporias' && (
+              <div className="space-y-2.5">
+                {govOverview.aporias.map((ap) => (
+                  <div key={ap.id} className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[#e6ecf5] font-semibold">
+                        {ap.code} · {ap.title}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-[#242b37] text-[10.5px] text-[#c89b54]">
+                        {formatAuthorityLayer(ap.status)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#cbd5e1] leading-relaxed">{ap.tension}</p>
+                    {ap.counter_witnesses.length > 0 && (
+                      <div className="text-[11px] text-[#9aa6b8]">
+                        Counter-Witnesses: {ap.counter_witnesses.join(', ')}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 4B. Counter-Witnesses */}
+            {govOverview && govSubTab === 'witnesses' && (
+              <div className="space-y-2.5">
+                {govOverview.counterWitnesses.map((cw) => (
+                  <div key={cw.id} className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#e6ecf5]">{cw.thinker}</span>
+                      <span className="text-[11px] text-[#c89b54] font-medium">{cw.strength_rating}</span>
+                    </div>
+                    <div className="text-[11px] text-[#9aa6b8]">
+                      {cw.tradition} · Addresses: {cw.target_stage_or_claim}
+                    </div>
+                    <p className="text-xs text-[#d5dee9] leading-relaxed">{cw.core_objection}</p>
+                    {cw.source_reference && (
+                      <div className="text-[11px] text-[#6b778a]">{cw.source_reference}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 4C. Draft Proposals & Approval */}
+            {govOverview && govSubTab === 'mutations' && (
+              <div className="space-y-4">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!mutationScope.trim() || !mutationChange.trim() || !mutationRationale.trim()) return;
+                    try {
+                      await proposeDoctrineMutationApi({
+                        target_scope: mutationScope,
+                        proposed_change: mutationChange,
+                        rationale: mutationRationale,
+                      });
+                      setMutationScope('');
+                      setMutationChange('');
+                      setMutationRationale('');
+                      setGovNotice('Saved as Draft Proposal awaiting your review.');
+                      await refreshGovernance();
+                    } catch (err: any) {
+                      setGovNotice(err?.message || 'Unable to save draft proposal.');
+                    }
+                  }}
+                  className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-2"
+                >
+                  <div className="text-xs font-medium text-[#e6ecf5]">
+                    Suggest a Revision or New Synthesis
+                  </div>
+                  <input
+                    type="text"
+                    value={mutationScope}
+                    onChange={(e) => setMutationScope(e.target.value)}
+                    placeholder="Topic or section (e.g., Stage 5 / Aporia 3)"
+                    className="w-full px-2.5 py-1.5 rounded bg-[#141820] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] placeholder-[#6b778a]"
+                  />
+                  <textarea
+                    rows={2}
+                    value={mutationChange}
+                    onChange={(e) => setMutationChange(e.target.value)}
+                    placeholder="Proposed revision or distinction..."
+                    className="w-full px-2.5 py-1.5 rounded bg-[#141820] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] placeholder-[#6b778a]"
+                  />
+                  <input
+                    type="text"
+                    value={mutationRationale}
+                    onChange={(e) => setMutationRationale(e.target.value)}
+                    placeholder="Supporting grounds and potential counterarguments..."
+                    className="w-full px-2.5 py-1.5 rounded bg-[#141820] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] placeholder-[#6b778a]"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-1.5 rounded border border-[rgba(184,198,216,0.34)] bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] text-xs font-medium cursor-pointer"
+                  >
+                    Save as Draft Proposal
+                  </button>
+                </form>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] text-[#9aa6b8] block">
+                    Reviewer Name
+                  </label>
+                  <input
+                    type="text"
+                    value={authorizerName}
+                    onChange={(e) => setAuthorizerName(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded bg-[#141820] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5]"
+                  />
+                </div>
+
+                {govOverview.mutations.length === 0 ? (
+                  <p className="text-xs text-[#9aa6b8]">No proposed revisions awaiting review.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {govOverview.mutations.map((m) => {
+                      const humanStatus = formatAuthorityLayer(m.status);
+                      const isPending = m.status === 'PROPOSED_NONCANONICAL';
+                      return (
+                        <div
+                          key={m.id}
+                          className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-medium text-[#e6ecf5] truncate">{m.target_scope}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10.5px] font-medium shrink-0 ${
+                                m.status === 'APPROVED_CANONICAL'
+                                  ? 'bg-[#1d2b26] text-[#6d9b85] border border-[rgba(109,155,133,0.34)]'
+                                  : m.status === 'REJECTED'
+                                  ? 'bg-[#2c1f22] text-[#b85c5c] border border-[rgba(184,92,92,0.34)]'
+                                  : 'bg-[#2a241b] text-[#c89b54] border border-[rgba(200,155,84,0.34)]'
+                              }`}
+                            >
+                              {humanStatus}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#d5dee9] leading-relaxed">{m.proposed_change}</p>
+                          <p className="text-[11px] text-[#9aa6b8]">{m.rationale}</p>
+                          {isPending && (
+                            <div className="flex items-center gap-1.5 pt-1">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await reviewDoctrineMutationApi(m.id, {
+                                      decision: 'approved',
+                                      authorized: true,
+                                      authorized_by: authorizerName.trim() || 'Primary Author',
+                                      decision_notes: 'Approved via Proposed Revisions panel.',
+                                    });
+                                    setGovNotice('Revision approved and promoted to Approved Canon.');
+                                    await refreshGovernance();
+                                  } catch (err: any) {
+                                    setGovNotice(err?.message || 'Approval failed.');
+                                  }
+                                }}
+                                className="flex-1 py-1.5 px-2 rounded border border-[rgba(109,155,133,0.4)] bg-[#1d2b26] hover:bg-[#243630] text-[#dcebe4] text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                              >
+                                Approve &amp; Keep
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setGovNotice(`Kept "${m.target_scope}" as a Draft Proposal for further review.`);
+                                }}
+                                className="py-1.5 px-2 rounded border border-[rgba(180,192,208,0.2)] bg-[#242b37] hover:bg-[#2c3442] text-[#cbd5e1] text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                              >
+                                Keep as Draft
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await reviewDoctrineMutationApi(m.id, {
+                                      decision: 'rejected',
+                                      authorized: true,
+                                      authorized_by: authorizerName.trim() || 'Primary Author',
+                                      decision_notes: 'Dismissed via Proposed Revisions panel.',
+                                    });
+                                    setGovNotice('Draft proposal dismissed.');
+                                    await refreshGovernance();
+                                  } catch (err: any) {
+                                    setGovNotice(err?.message || 'Dismissal failed.');
+                                  }
+                                }}
+                                className="py-1.5 px-2 rounded border border-[rgba(184,92,92,0.36)] bg-[#2c1f22] hover:bg-[#38272b] text-[#e0a2a2] text-[11px] font-medium cursor-pointer whitespace-nowrap"
+                              >
+                                Dismiss
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 4D. Critical Review & Falsification Checks */}
+            {govOverview && govSubTab === 'sessions' && (
+              <div className="space-y-4">
+                <section className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-2">
+                  <div className="text-xs font-medium text-[#e6ecf5]">Check Prose for Unwarranted Leaps</div>
+                  <textarea
+                    rows={2}
+                    value={firewallDraft}
+                    onChange={(e) => setFirewallDraft(e.target.value)}
+                    placeholder="Paste a philosophical claim to check register discipline..."
+                    className="w-full px-2.5 py-1.5 rounded bg-[#141820] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] placeholder-[#6b778a]"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!firewallDraft.trim()) return;
+                      try {
+                        const res = await auditTextWithFirewall(firewallDraft);
+                        setFirewallResult(res);
+                      } catch (err: any) {
+                        setGovNotice(err?.message || 'Check failed.');
+                      }
+                    }}
+                    className="w-full py-1.5 rounded border border-[rgba(184,198,216,0.3)] bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] text-xs font-medium cursor-pointer"
+                  >
+                    Run Register Check
+                  </button>
+                  {firewallResult && (
+                    <div className="p-2 rounded bg-[#141820] border border-[rgba(180,192,208,0.12)] text-[11px] space-y-1">
+                      <div className={firewallResult.passed ? 'text-[#6d9b85] font-medium' : 'text-[#c89b54] font-medium'}>
+                        {firewallResult.summary}
+                      </div>
+                      {firewallResult.violations.map((v, i) => (
+                        <div key={i} className="text-[#cbd5e1]">
+                          {v.remediation}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!newSessionTopic.trim()) return;
+                    try {
+                      await createResearchSessionApi({ topic: newSessionTopic, max_cycles: 4 });
+                      setNewSessionTopic('');
+                      setGovNotice('Started bounded inquiry session.');
+                      await refreshGovernance();
+                    } catch (err: any) {
+                      setGovNotice(err?.message || 'Could not start session.');
+                    }
+                  }}
+                  className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-2"
+                >
+                  <div className="text-xs font-medium text-[#e6ecf5]">Start Bounded Inquiry Session</div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newSessionTopic}
+                      onChange={(e) => setNewSessionTopic(e.target.value)}
+                      placeholder="Inquiry topic (e.g., Stage 5 Non-Fit Analysis)"
+                      className="flex-1 px-2.5 py-1.5 rounded bg-[#141820] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] placeholder-[#6b778a]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 rounded border border-[rgba(184,198,216,0.3)] bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] text-xs font-medium cursor-pointer"
+                    >
+                      Start
+                    </button>
+                  </div>
+                </form>
+
+                {govOverview.sessions.map((sess) => (
+                  <div key={sess.id} className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-[#e6ecf5] truncate">{sess.topic}</span>
+                      <span className="text-[11px] text-[#c89b54] shrink-0">
+                        {formatAuthorityLayer(sess.saturation_status)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#9aa6b8] tabular-nums">
+                      Cycle {sess.current_cycle}/{sess.max_cycles} · Scope v{sess.scope_version} ({sess.frozen_scope.length} items)
+                    </div>
+                    {sess.invalidation_reason && (
+                      <div className="text-[11px] text-[#c89b54]">{sess.invalidation_reason}</div>
+                    )}
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={sess.current_cycle >= sess.max_cycles}
+                        onClick={async () => {
+                          try {
+                            await stepResearchSessionApi(sess.id);
+                            await refreshGovernance();
+                          } catch (err: any) {
+                            setGovNotice(err?.message || 'Step failed.');
+                          }
+                        }}
+                        className="flex-1 py-1 rounded border border-[rgba(180,192,208,0.2)] bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] text-[11px] font-medium disabled:opacity-40 cursor-pointer"
+                      >
+                        Advance Cycle
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await expandSessionScopeApi(
+                              sess.id,
+                              [`Expanded Scope v${sess.scope_version + 1}`],
+                              'Manual scope expansion.'
+                            );
+                            setGovNotice('Scope expanded; prior review cycle reset.');
+                            await refreshGovernance();
+                          } catch (err: any) {
+                            setGovNotice(err?.message || 'Scope expansion failed.');
+                          }
+                        }}
+                        className="flex-1 py-1 rounded border border-[rgba(200,155,84,0.34)] bg-[#2a241b] hover:bg-[#352d21] text-[#e4c896] text-[11px] font-medium cursor-pointer"
+                      >
+                        Expand Scope
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!newArchClaim.trim() || !newArchFalsifier.trim()) return;
+                    try {
+                      await createArchRecordApi({
+                        session_id: govOverview.sessions[0]?.id || null,
+                        adequacy_claim: newArchClaim,
+                        advance_falsification_condition: newArchFalsifier,
+                      });
+                      setNewArchClaim('');
+                      setNewArchFalsifier('');
+                      setGovNotice('Recorded adequacy claim with falsification condition.');
+                      await refreshGovernance();
+                    } catch (err: any) {
+                      setGovNotice(err?.message || 'Could not save claim.');
+                    }
+                  }}
+                  className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-2"
+                >
+                  <div className="text-xs font-medium text-[#e6ecf5]">Record Testable Adequacy Claim</div>
+                  <input
+                    type="text"
+                    value={newArchClaim}
+                    onChange={(e) => setNewArchClaim(e.target.value)}
+                    placeholder="Adequacy or coverage claim..."
+                    className="w-full px-2.5 py-1.5 rounded bg-[#141820] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] placeholder-[#6b778a]"
+                  />
+                  <input
+                    type="text"
+                    value={newArchFalsifier}
+                    onChange={(e) => setNewArchFalsifier(e.target.value)}
+                    placeholder="What counterexample would overturn this claim?"
+                    className="w-full px-2.5 py-1.5 rounded bg-[#141820] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] placeholder-[#6b778a]"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-1.5 rounded border border-[rgba(184,198,216,0.3)] bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] text-xs font-medium cursor-pointer"
+                  >
+                    Save Adequacy Claim
+                  </button>
+                </form>
+
+                {govOverview.archRecords.map((rec) => (
+                  <div key={rec.id} className="p-3 rounded-lg border border-[rgba(180,192,208,0.14)] bg-[#1b2029] space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-mono text-[#6b778a] truncate">{rec.id}</span>
+                      <span
+                        className={
+                          rec.status === 'FALSIFIED_BY_COUNTEREXAMPLE'
+                            ? 'text-[#b85c5c] font-medium'
+                            : 'text-[#6d9b85] font-medium'
+                        }
+                      >
+                        {formatAuthorityLayer(rec.status)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#e6ecf5]">{rec.adequacy_claim}</p>
+                    <p className="text-[11px] text-[#9aa6b8]">Falsifier: {rec.advance_falsification_condition}</p>
+                    {rec.counterexample && (
+                      <p className="text-[11px] text-[#b85c5c]">Counterexample: {rec.counterexample}</p>
+                    )}
+                    {rec.status === 'UNFALSIFIED' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await recordArchCounterexampleApi(
+                              rec.id,
+                              'Non-fit tragic witness (Zapffe/Ligotti) directly satisfies the advance falsification condition.'
+                            );
+                            setGovNotice('Recorded counterexample and flagged claim for revision.');
+                            await refreshGovernance();
+                          } catch (err: any) {
+                            setGovNotice(err?.message || 'Counterexample recording failed.');
+                          }
+                        }}
+                        className="w-full py-1 rounded border border-[rgba(184,92,92,0.36)] bg-[#2c1f22] hover:bg-[#38272b] text-[#e0a2a2] text-[11px] font-medium cursor-pointer"
+                      >
+                        Record Counterexample
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         )}

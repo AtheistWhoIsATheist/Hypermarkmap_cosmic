@@ -1,247 +1,189 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+/**
+ * Reading-First Scholarly Node Inspector Drawer
+ * (src/components/NodeInspectorDrawer.tsx)
+ *
+ * Hierarchy:
+ * 1. Subtle single role badge + Note Title (with inline edit) + clean attribution/link subtitle
+ * 2. Primary Passage & Notes (Markdown-cleaned, echo-filtered, with calm empty fallback)
+ * 3. Warrants, Tensions & Defeaters (shown when present)
+ * 4. Related Notes & Passages (3-tier LoD-safe hydrated titles; zero raw hm_* IDs)
+ * 5. Collapsed-by-default "Source & Technical Details" accordion (source, line offsets, raw ID, Copy ID)
+ * 6. Brushed gunmetal steel action footer: Locate on Graph · Show Neighbors · Isolate Branch
+ */
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
-  Crosshair,
+  BookOpen,
+  Link2,
+  LocateFixed,
   Filter,
+  GitBranch,
   Copy,
   Check,
-  ExternalLink,
-  BookOpen,
-  Share2,
-  Quote,
-  Shield,
-  Layers,
-  Sparkles,
-  ChevronRight,
-  Hash,
-  Database,
+  Edit3,
   Trash2,
-  Edit2
+  ChevronRight,
+  Scale,
+  Quote,
 } from 'lucide-react';
-import type { NodeCitation, NodeMetadataRecord, EpistemicTopologyNode } from '../types';
+import type { EpistemicTopologyNode } from '../types';
 import type { GraphEdge, SourceDocument } from '../types/graph';
-import { normalizeEpistemicNode } from './GroundedEpistemicTopologyData';
-import { sanitizeExternalUrl } from '../utils/url';
-import { sanitizeMarkdownText } from '../utils/hypermarkmapEngine';
-import { NodeAnalyticsPanel } from './NodeAnalyticsPanel';
-import type { BundledEdgeLike } from '../utils/nodeMetrics';
+import type { BundledVisualEdge } from '../utils/graphSpatialEngine';
+import {
+  cleanFragmentHeading,
+  formatAuthorityLayer,
+  formatNodeRole,
+  formatRelationLabel,
+  useResolvedNodeTitles,
+} from '../utils/scholarlyLabels';
 
-interface NodeInspectorDrawerProps {
-  node: EpistemicTopologyNode | null;
+type InspectorNode = EpistemicTopologyNode & {
+  isClusterHub?: boolean;
+  quoteAuthor?: string;
+};
+
+export interface NodeInspectorDrawerProps {
+  node: InspectorNode | null;
   isOpen: boolean;
   onClose: () => void;
-  onCenterNode?: (node: EpistemicTopologyNode) => void;
-  onFilterConnected?: (node: EpistemicTopologyNode) => void;
-  onSelectNode?: (nodeId: string) => void;
-  allNodesMap?: Map<string, EpistemicTopologyNode>;
-  edges?: ReadonlyArray<GraphEdge>;
-  bundledEdges?: ReadonlyArray<BundledEdgeLike>;
-  ingestedDocuments?: ReadonlyArray<SourceDocument>;
+  onCenterNode: (node: EpistemicTopologyNode) => void;
+  onFilterConnected: (node: EpistemicTopologyNode) => void;
+  onSelectNode: (nodeId: string) => void;
+  allNodesMap: Map<string, EpistemicTopologyNode>;
+  edges?: GraphEdge[];
+  bundledEdges?: BundledVisualEdge[];
+  ingestedDocuments?: SourceDocument[];
   isClusterExpanded?: boolean;
-  onToggleClusterExpansion?: (clusterId: string) => void;
+  onToggleClusterExpansion?: (nodeId: string) => void;
+  onIsolateBranch?: (nodeId: string) => void;
   onDeleteNode?: (nodeId: string) => void;
   onRenameNode?: (nodeId: string, newTitle: string) => void;
+  dataMode?: 'sqlite' | 'markdown' | 'demo';
 }
 
-/**
- * Lightweight, zero-dependency, safe Markdown parser for node overview text.
- * Strips raw HTML/scripts and handles fenced code, headers, bold, italics, blockquotes, lists, inline code, and safe links.
- */
-const MarkdownOverview: React.FC<{ content: string }> = ({ content }) => {
-  const blocks = useMemo(() => {
-    if (!content) return [];
-    const normalized = content.replace(/\r\n/g, '\n');
-    const out: Array<{ kind: 'code' | 'block'; text: string }> = [];
-    const lines = normalized.split('\n');
-    let inFence = false;
-    let buf: string[] = [];
+function renderInlineSafe(text: string): React.ReactNode[] {
+  const tokens: React.ReactNode[] = [];
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*|\[\[[^\]]+\]\])/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyIdx = 0;
 
-    const flush = (kind: 'code' | 'block') => {
-      const joined = buf.join('\n').trim();
-      if (joined) out.push({ kind, text: kind === 'code' ? joined : sanitizeMarkdownText(joined) });
-      buf = [];
-    };
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
-        if (inFence) {
-          flush('code');
-          inFence = false;
-        } else {
-          flush('block');
-          inFence = true;
-        }
-        continue;
-      }
-      if (inFence) {
-        buf.push(line);
-        continue;
-      }
-      if (trimmed === '') {
-        flush('block');
-      } else {
-        buf.push(line);
-      }
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      tokens.push(text.slice(lastIndex, match.index));
     }
-    flush(inFence ? 'code' : 'block');
-    return out;
-  }, [content]);
-
-  const renderInline = (text: string) => {
-    // Regex for bold, italic, code, and links
-    const parts: React.ReactNode[] = [];
-    let remaining = text;
-    let keyIdx = 0;
-
-    // Pattern matching **bold**, *italic*, `code`, [link](url)
-    const pattern = /(\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|\[([^\]]+)\]\(([^)]+)\))/;
-
-    while (remaining.length > 0) {
-      const match = remaining.match(pattern);
-      if (!match) {
-        parts.push(remaining);
-        break;
-      }
-
-      const matchIdx = match.index ?? 0;
-      if (matchIdx > 0) {
-        parts.push(remaining.substring(0, matchIdx));
-      }
-
-      const fullMatch = match[0];
-      if (fullMatch.startsWith('**')) {
-        parts.push(
-          <strong key={keyIdx++} className="font-semibold text-slate-100">
-            {match[2]}
-          </strong>
-        );
-      } else if (fullMatch.startsWith('*')) {
-        parts.push(
-          <em key={keyIdx++} className="italic text-slate-200">
-            {match[3]}
-          </em>
-        );
-      } else if (fullMatch.startsWith('`')) {
-        parts.push(
-          <code
-            key={keyIdx++}
-            className="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-cyan-300"
-          >
-            {match[4]}
-          </code>
-        );
-      } else if (fullMatch.startsWith('[')) {
-        const safeHref = sanitizeExternalUrl(match[6]);
-        if (safeHref) {
-          parts.push(
-            <a
-              key={keyIdx++}
-              href={safeHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              referrerPolicy="no-referrer"
-              className="text-cyan-400 hover:text-cyan-300 underline underline-offset-2 transition inline-flex items-center gap-0.5 break-all"
-            >
-              {match[5]}
-              <ExternalLink className="w-2.5 h-2.5 inline ml-0.5" />
-            </a>
-          );
-        } else {
-          parts.push(
-            <span key={keyIdx++} className="text-slate-400 underline decoration-dotted underline-offset-2">
-              {match[5]}
-            </span>
-          );
-        }
-      }
-
-      remaining = remaining.substring(matchIdx + fullMatch.length);
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      tokens.push(
+        <strong key={keyIdx++} className="font-semibold text-[#e6ecf5]">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      tokens.push(
+        <em key={keyIdx++} className="italic text-[#cbd5e1]">
+          {token.slice(1, -1)}
+        </em>
+      );
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      tokens.push(
+        <code
+          key={keyIdx++}
+          className="px-1 py-0.5 rounded bg-[#151922] text-[#cbd5e1] border border-[rgba(180,192,208,0.16)] font-mono text-[11px]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith('[[') && token.endsWith(']]')) {
+      const inner = token.slice(2, -2).split('|').pop() || token.slice(2, -2);
+      tokens.push(
+        <span
+          key={keyIdx++}
+          className="text-[#c8d4e3] underline decoration-[rgba(180,192,208,0.35)] underline-offset-2"
+        >
+          {inner}
+        </span>
+      );
     }
+    lastIndex = regex.lastIndex;
+  }
 
-    return parts;
-  };
+  if (lastIndex < text.length) {
+    tokens.push(text.slice(lastIndex));
+  }
 
+  return tokens.length > 0 ? tokens : [text];
+}
+
+function renderReadingBlocks(text: string): React.ReactNode {
+  const blocks = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   return (
-    <div className="space-y-3 text-sm leading-relaxed text-slate-300 break-words">
+    <div className="space-y-3">
       {blocks.map((block, idx) => {
-        if (block.kind === 'code') {
-          return (
-            <pre
-              key={idx}
-              className="p-3 rounded-xl bg-[#070d17] border border-cyan-500/20 font-mono text-xs text-cyan-200 overflow-x-auto leading-relaxed"
-            >
-              <code>{block.text}</code>
-            </pre>
-          );
-        }
-
-        const trimmed = block.text.trim();
-
-        // Headers
-        if (trimmed.startsWith('### ')) {
-          return (
-            <h4 key={idx} className="font-sans font-semibold text-xs uppercase tracking-wider text-slate-200 pt-2 pb-1 border-b border-slate-800/60">
-              {trimmed.substring(4)}
-            </h4>
-          );
-        }
-        if (trimmed.startsWith('## ')) {
-          return (
-            <h3 key={idx} className="font-sans font-semibold text-sm tracking-wide text-slate-100 pt-2 pb-1">
-              {trimmed.substring(3)}
-            </h3>
-          );
-        }
-        if (trimmed.startsWith('# ')) {
-          return (
-            <h2 key={idx} className="font-sans font-bold text-base text-slate-100 pt-2 pb-1">
-              {trimmed.substring(2)}
-            </h2>
-          );
-        }
-
-        // Blockquotes
-        if (trimmed.startsWith('> ')) {
-          const quoteLines = trimmed
+        if (block.startsWith('>')) {
+          const quoteBody = block
             .split('\n')
-            .map(line => line.replace(/^>\s?/, ''))
-            .join(' ');
+            .map((l) => l.replace(/^>\s?/, ''))
+            .join(' ')
+            .trim();
           return (
             <blockquote
               key={idx}
-              className="border-l-2 border-cyan-500/50 pl-3 py-1.5 my-2 bg-cyan-950/20 rounded-r text-xs italic font-serif text-cyan-100/90 leading-relaxed"
+              className="pl-3.5 py-2 border-l-2 border-[#7e97b0] bg-[#161b23] rounded-r-md text-[13px] font-serif italic leading-relaxed text-[#dce4ee]"
             >
-              {renderInline(quoteLines)}
+              {renderInlineSafe(quoteBody)}
             </blockquote>
           );
         }
 
-        // Lists
-        if (trimmed.startsWith('- ') || trimmed.startsWith('* ') || /^\d+[.)]\s+/.test(trimmed)) {
-          const items = trimmed
-            .split('\n')
-            .filter(l => /^(\s*[-*+]|\s*\d+[.)])\s+/.test(l));
+        const lines = block.split('\n').map((l) => l.trim()).filter(Boolean);
+        if (lines.length > 0 && lines.every((l) => /^[-*•]\s+/.test(l))) {
           return (
-            <ul key={idx} className="space-y-1.5 my-2 pl-4 list-disc list-outside text-xs text-slate-300 marker:text-cyan-500/70">
-              {items.map((item, itemIdx) => {
-                const itemText = item.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, '');
-                return <li key={itemIdx}>{renderInline(itemText)}</li>;
-              })}
+            <ul
+              key={idx}
+              className="space-y-1.5 pl-4 list-disc list-outside text-[13px] leading-relaxed text-[#cfd8e4] marker:text-[#6b778a]"
+            >
+              {lines.map((line, lIdx) => (
+                <li key={lIdx}>{renderInlineSafe(line.replace(/^[-*•]\s+/, ''))}</li>
+              ))}
             </ul>
           );
         }
 
-        // Standard paragraph
         return (
-          <p key={idx} className="text-sm leading-relaxed text-slate-300">
-            {renderInline(trimmed)}
+          <p key={idx} className="text-[13.5px] leading-[1.68] text-[#d5dee9]">
+            {renderInlineSafe(block.replace(/^#{1,6}\s+/, ''))}
           </p>
         );
       })}
     </div>
   );
-};
+}
+
+function readMetadataField(
+  metadata: EpistemicTopologyNode['metadata'],
+  names: string[]
+): string | null {
+  if (!metadata) return null;
+  const lowered = new Set(names.map((n) => n.toLowerCase()));
+  if (Array.isArray(metadata)) {
+    for (const item of metadata) {
+      if (item && lowered.has(String(item.label || '').trim().toLowerCase())) {
+        const val = String(item.value ?? '').trim();
+        if (val) return val;
+      }
+    }
+    return null;
+  }
+  for (const [k, v] of Object.entries(metadata)) {
+    if (lowered.has(k.trim().toLowerCase())) {
+      const val = String(v ?? '').trim();
+      if (val) return val;
+    }
+  }
+  return null;
+}
 
 export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
   node,
@@ -251,654 +193,652 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
   onFilterConnected,
   onSelectNode,
   allNodesMap,
-  edges,
-  bundledEdges,
-  ingestedDocuments,
-  isClusterExpanded,
+  edges = [],
+  bundledEdges = [],
+  isClusterExpanded = false,
   onToggleClusterExpansion,
+  onIsolateBranch,
   onDeleteNode,
-  onRenameNode
+  onRenameNode,
+  dataMode = 'sqlite',
 }) => {
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const asideRef = useRef<HTMLElement | null>(null);
-  const editTitleInputRef = useRef<HTMLInputElement | null>(null);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [technicalOpen, setTechnicalOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
-  // Animation and mount lifecycle states
-  const [isMounted, setIsMounted] = useState<boolean>(false);
-  const [isVisible, setIsVisible] = useState<boolean>(false);
-  const [copiedId, setCopiedId] = useState<boolean>(false);
-  const [selectedMetaCategory, setSelectedMetaCategory] = useState<'all' | 'system' | 'epistemic' | 'relational'>('all');
-  const [isEditingTitle, setIsEditingTitle] = useState<boolean>(false);
-  const [draftTitle, setDraftTitle] = useState<string>('');
-  const [titleError, setTitleError] = useState<string | null>(null);
-
-  // Normalize incoming node data defensibly
-  const normalizedNode = useMemo(() => {
-    return normalizeEpistemicNode(node);
-  }, [node]);
-
-  // Synchronize draft title and reset edit mode when node changes
   useEffect(() => {
-    if (normalizedNode) {
-      setDraftTitle(normalizedNode.title);
-      setIsEditingTitle(false);
-      setTitleError(null);
-    }
-  }, [normalizedNode?.id]);
+    setIsEditingTitle(false);
+    setDraftTitle(node?.title || '');
+    setTechnicalOpen(false);
+  }, [node?.id, node?.title]);
 
-  // Auto-focus and select text when entering rename mode
   useEffect(() => {
     if (isEditingTitle) {
-      editTitleInputRef.current?.focus();
-      editTitleInputRef.current?.select();
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
     }
   }, [isEditingTitle]);
 
-  const handleCommitRename = useCallback(() => {
-    const trimmed = draftTitle.trim();
-    if (!trimmed) {
-      setTitleError('Title cannot be empty');
-      return;
-    }
-    if (onRenameNode && normalizedNode) {
-      onRenameNode(normalizedNode.id, trimmed);
-    }
-    setIsEditingTitle(false);
-    setTitleError(null);
-  }, [draftTitle, onRenameNode, normalizedNode]);
-
-  // Synchronize slide-in/out transitions and DOM mounting
   useEffect(() => {
-    if (isOpen && normalizedNode) {
-      setIsMounted(true);
-      let cancelled = false;
-      let frame2 = 0;
-      // Double rAF ensures the translate-x-full frame is painted before transitioning to translate-x-0
-      const frame1 = requestAnimationFrame(() => {
-        if (cancelled) return;
-        frame2 = requestAnimationFrame(() => {
-          if (cancelled) return;
-          setIsVisible(true);
-          closeButtonRef.current?.focus();
-        });
-      });
-      return () => {
-        cancelled = true;
-        cancelAnimationFrame(frame1);
-        if (frame2) cancelAnimationFrame(frame2);
-      };
-    } else {
-      setIsVisible(false);
-      const timer = setTimeout(() => {
-        setIsMounted(false);
-      }, 300);
-      return () => clearTimeout(timer);
-    }
-  }, [isOpen, normalizedNode?.id]);
-
-  // Escape and F2 key handler on document
-  useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isOpen || e.defaultPrevented) return;
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         if (isEditingTitle) {
           setIsEditingTitle(false);
-          setDraftTitle(normalizedNode?.title || '');
-          setTitleError(null);
+          setDraftTitle(node?.title || '');
         } else {
           onClose();
         }
-      } else if (e.key === 'F2' && onRenameNode && !isEditingTitle) {
-        e.preventDefault();
-        setIsEditingTitle(true);
       }
     };
-    if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-    }
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isEditingTitle, node?.title, onClose]);
+
+  // Deduplicated related node IDs + plain-English edge relation labels
+  const relatedConnections = useMemo(() => {
+    if (!node) return [] as Array<{ targetId: string; relationLabel: string }>;
+    const relationByTarget = new Map<string, string>();
+    const orderedIds: string[] = [];
+
+    const addTarget = (targetId: string, rel?: string | null) => {
+      if (!targetId || targetId === node.id) return;
+      if (!relationByTarget.has(targetId)) {
+        orderedIds.push(targetId);
+        relationByTarget.set(targetId, formatRelationLabel(rel || 'Related Note'));
+      } else if (rel && relationByTarget.get(targetId) === 'Related Note') {
+        relationByTarget.set(targetId, formatRelationLabel(rel));
+      }
     };
-  }, [isOpen, onClose, isEditingTitle, normalizedNode?.title, onRenameNode]);
 
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    };
-  }, []);
-
-  // Copy node ID to clipboard
-  const handleCopyId = useCallback(async () => {
-    if (!normalizedNode) return;
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    try {
-      await navigator.clipboard.writeText(normalizedNode.id);
-      setCopiedId(true);
-      copyTimerRef.current = setTimeout(() => setCopiedId(false), 2000);
-    } catch (err) {
-      console.warn('[NodeInspectorDrawer] Clipboard write unavailable:', err);
+    for (const edge of bundledEdges) {
+      if (edge.source === node.id) {
+        addTarget(edge.target, edge.relationType || edge.edgeCategory);
+      } else if (edge.target === node.id) {
+        addTarget(edge.source, edge.relationType || edge.edgeCategory);
+      }
     }
-  }, [normalizedNode]);
 
-  // Extract structured metadata records
-  const metadataRecords: NodeMetadataRecord[] = useMemo(() => {
-    if (!normalizedNode?.metadata) return [];
-    if (Array.isArray(normalizedNode.metadata)) {
-      return normalizedNode.metadata;
+    for (const edge of edges) {
+      if (edge.source === node.id && edge.target) {
+        addTarget(edge.target, edge.label || edge.relationType);
+      } else if (edge.target === node.id && edge.source) {
+        addTarget(edge.source, edge.label || edge.relationType);
+      }
     }
-    return Object.entries(normalizedNode.metadata).map(([label, value]) => ({
-      label,
-      value,
-      category: 'epistemic' as const
+
+    if (Array.isArray(node.connectedNodeIds)) {
+      for (const cid of node.connectedNodeIds) {
+        addTarget(cid, null);
+      }
+    }
+
+    return orderedIds.map((targetId) => ({
+      targetId,
+      relationLabel: relationByTarget.get(targetId) || 'Related Note',
     }));
-  }, [normalizedNode]);
+  }, [node, bundledEdges, edges]);
 
-  const filteredMetadata = useMemo(() => {
-    if (selectedMetaCategory === 'all') return metadataRecords;
-    return metadataRecords.filter(m => (m.category || 'epistemic') === selectedMetaCategory);
-  }, [metadataRecords, selectedMetaCategory]);
+  const relatedIds = useMemo(
+    () => relatedConnections.map((c) => c.targetId),
+    [relatedConnections]
+  );
 
-  const citations: NodeCitation[] = useMemo(() => {
-    return normalizedNode?.citations || [];
-  }, [normalizedNode]);
+  // Three-Tier LoD-Safe Title Hydration (in-memory -> edge -> bounded /api/kg/node/:id)
+  const resolvedTitles = useResolvedNodeTitles(relatedIds, allNodesMap, dataMode);
 
-  const connectedIds: string[] = useMemo(() => {
-    return normalizedNode?.connectedNodeIds || [];
-  }, [normalizedNode]);
+  // Clean primary passage & detect heading echo
+  const cleanedPassage = useMemo(() => {
+    if (!node) return { text: '', isRedundantEcho: true };
+    return cleanFragmentHeading(node.title, node.description);
+  }, [node]);
 
-  if (!isMounted || !normalizedNode) {
-    return null;
+  // Extract attribution, line range, warrant/tension, and technical metadata
+  const noteContext = useMemo(() => {
+    if (!node) {
+      return {
+        roleLabel: 'Note',
+        attribution: null as string | null,
+        sourceLines: null as string | null,
+        sourceFile: null as string | null,
+        warrant: null as string | null,
+        statusLabel: null as string | null,
+        tensions: [] as string[],
+        metadataRows: [] as Array<{ label: string; value: string }>,
+        citationCount: 0,
+      };
+    }
+
+    const kgNodeType = readMetadataField(node.metadata, ['kgNodeType', 'Node Type']);
+    const roleLabel = formatNodeRole(kgNodeType || node.nodeKind || node.type || node.thematicGroup);
+
+    const attribution =
+      node.quoteAuthor ||
+      node.author ||
+      readMetadataField(node.metadata, ['Attribution', 'Author', 'Thinker', 'Tradition', 'tradition']) ||
+      node.citations?.[0]?.sourceTitle ||
+      null;
+
+    const sourceLines =
+      readMetadataField(node.metadata, ['Source Lines', 'Lines', 'Line']) ||
+      (node.sourceSpans?.[0]?.lineStart
+        ? `L${node.sourceSpans[0].lineStart}${
+            node.sourceSpans[0].lineEnd && node.sourceSpans[0].lineEnd !== node.sourceSpans[0].lineStart
+              ? `–L${node.sourceSpans[0].lineEnd}`
+              : ''
+          }`
+        : null);
+
+    const sourceFile =
+      node.sourceFile ||
+      readMetadataField(node.metadata, ['Source File', 'Source', 'Filename']) ||
+      node.sourceSpans?.[0]?.fileName ||
+      null;
+
+    const warrant = node.warrant || readMetadataField(node.metadata, ['Warrant', 'warrant']);
+    const rawStatus =
+      node.epistemicStatus ||
+      node.confidenceStatus ||
+      readMetadataField(node.metadata, ['Epistemic Status', 'Status']);
+    const statusLabel = rawStatus ? formatAuthorityLayer(rawStatus) : null;
+
+    const tensions: string[] = [];
+    const tensionField = readMetadataField(node.metadata, ['Tension', 'Defeater', 'Paradox', 'Counterargument', 'Scope Note']);
+    if (tensionField) tensions.push(tensionField);
+
+    const metadataRows: Array<{ label: string; value: string }> = [];
+    if (Array.isArray(node.metadata)) {
+      for (const m of node.metadata) {
+        if (m && m.label && m.value !== undefined && m.value !== null && String(m.value).trim()) {
+          metadataRows.push({ label: String(m.label), value: String(m.value) });
+        }
+      }
+    } else if (node.metadata && typeof node.metadata === 'object') {
+      for (const [k, v] of Object.entries(node.metadata)) {
+        if (v !== undefined && v !== null && String(v).trim()) {
+          metadataRows.push({ label: k, value: String(v) });
+        }
+      }
+    }
+
+    const citationCount =
+      (node.citations?.length || 0) + (node.sourceSpans?.length || 0);
+
+    return {
+      roleLabel,
+      attribution,
+      sourceLines,
+      sourceFile,
+      warrant,
+      statusLabel,
+      tensions,
+      metadataRows,
+      citationCount,
+    };
+  }, [node]);
+
+  if (!isOpen || !node) return null;
+
+  const isClusterHub =
+    node.isClusterHub || node.nodeKind === 'document-hub' || node.nodeKind === 'section';
+  const canDelete = Boolean(onDeleteNode && (node.isIngested || node.id.startsWith('node_custom_')));
+
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(node.id);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      // Ignore clipboard failure in restricted iframes
+    }
+  };
+
+  const handleSaveRename = () => {
+    const clean = draftTitle.trim();
+    if (clean && clean !== node.title && onRenameNode) {
+      onRenameNode(node.id, clean);
+    }
+    setIsEditingTitle(false);
+  };
+
+  const handleIsolateClick = () => {
+    if (onIsolateBranch) {
+      onIsolateBranch(node.id);
+    } else if (isClusterHub && onToggleClusterExpansion) {
+      onToggleClusterExpansion(node.id);
+    } else {
+      onFilterConnected(node);
+    }
+  };
+
+  const subtitleParts: string[] = [];
+  if (noteContext.attribution) subtitleParts.push(noteContext.attribution);
+  subtitleParts.push(
+    `${relatedConnections.length} related ${relatedConnections.length === 1 ? 'note' : 'notes'}`
+  );
+
+  const techSummaryParts: string[] = [];
+  const sourceCount = (node.sourceSpans?.length || 0) || (noteContext.sourceFile ? 1 : 0);
+  if (sourceCount > 0) {
+    techSummaryParts.push(`${sourceCount} ${sourceCount === 1 ? 'source' : 'sources'}`);
   }
+  if (noteContext.sourceLines) {
+    techSummaryParts.push(noteContext.sourceLines);
+  }
+  const technicalInlineSummary =
+    techSummaryParts.length > 0 ? techSummaryParts.join(' · ') : 'ID & provenance';
+
+  const primaryQuoteText =
+    node.quoteText ||
+    node.citations?.find((c) => c.quoteSnippet?.trim())?.quoteSnippet ||
+    null;
 
   return (
-    <>
-      {/* Mobile Backdrop */}
-      <div
-        className={`fixed inset-0 bg-black/60 backdrop-blur-xs z-40 sm:hidden transition-opacity duration-300 ${
-          isVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
-        onClick={onClose}
-        aria-hidden="true"
-      />
+    <div
+      ref={drawerRef}
+      role="dialog"
+      aria-modal="false"
+      aria-label={`Note Inspector: ${node.title}`}
+      className="fixed top-0 right-0 h-full w-full sm:w-[416px] z-40 flex flex-col border-l border-[rgba(180,192,208,0.14)] text-[#e6ecf5] shadow-[-16px_0_42px_rgba(0,0,0,0.55)]"
+      style={{
+        backgroundColor: 'rgba(24, 28, 36, 0.92)',
+        backdropFilter: 'blur(14px)',
+      }}
+    >
+      {/* 1. Clean Reading-First Header */}
+      <header className="px-5 pt-4 pb-3.5 border-b border-[rgba(180,192,208,0.14)] bg-[#161a22]/90 shrink-0">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#242b37] border border-[rgba(180,192,208,0.2)] text-[11px] font-medium text-[#cbd5e1]">
+            {noteContext.roleLabel}
+          </span>
 
-      {/* Slide-Out Inspector Drawer */}
-      <aside
-        ref={asideRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={normalizedNode.title}
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-        onPointerUp={(e) => e.stopPropagation()}
-        onWheel={(e) => e.stopPropagation()}
-        className={`fixed top-0 right-0 bottom-0 z-50 h-full w-full sm:w-96 md:w-[28rem] bg-slate-950/85 backdrop-blur-md border-l border-slate-800/80 hover:border-cyan-500/30 transition-all duration-300 ease-in-out flex flex-col shadow-[-16px_0_40px_rgba(2,6,23,0.85)] select-text ${
-          isVisible ? 'translate-x-0' : 'translate-x-full pointer-events-none'
-        }`}
-      >
-        {/* ================================================================= */}
-        {/* 1. Header Section (Sticky Top) */}
-        {/* ================================================================= */}
-        <header className="sticky top-0 z-20 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/80 px-5 py-4 shrink-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1 space-y-1.5">
-              {/* Primary Thematic Pill Badge & Stage */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs uppercase tracking-wider text-cyan-400 bg-cyan-950/40 border border-cyan-800/50 rounded px-2 py-0.5">
-                  {normalizedNode.thematicGroup || normalizedNode.type || 'Epistemic Node'}
-                </span>
-                {normalizedNode.nodeKind && (
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-400 bg-emerald-950/50 border border-emerald-800/50 rounded px-1.5 py-0.5">
-                    {normalizedNode.nodeKind}
-                  </span>
-                )}
-                {normalizedNode.processingMode && (
-                  <span className={`font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded border ${
-                    normalizedNode.processingMode === 'SEMANTICALLY_ENRICHED'
-                      ? 'bg-purple-950/60 border-purple-700/60 text-purple-300'
-                      : 'bg-slate-900 border-slate-700 text-slate-300'
-                  }`}>
-                    {normalizedNode.processingMode === 'SEMANTICALLY_ENRICHED' ? 'AI-Enriched' : 'Structural'}
-                  </span>
-                )}
-                {normalizedNode.confidenceStatus && (
-                  <span className={`font-mono text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded border ${
-                    normalizedNode.confidenceStatus === 'source-explicit'
-                      ? 'bg-emerald-950/40 border-emerald-800/40 text-emerald-300'
-                      : normalizedNode.confidenceStatus === 'strongly-supported-inference'
-                      ? 'bg-cyan-950/40 border-cyan-800/40 text-cyan-300'
-                      : 'bg-amber-950/40 border-amber-800/40 text-amber-300'
-                  }`}>
-                    {normalizedNode.confidenceStatus}
-                  </span>
-                )}
-                {normalizedNode.systemStage && (
-                  <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">
-                    {normalizedNode.systemStage}
-                  </span>
-                )}
-              </div>
-
-              {/* Node Title / Inline Edit Form */}
-              {isEditingTitle ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleCommitRename();
-                  }}
-                  className="space-y-1 pt-0.5"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      ref={editTitleInputRef}
-                      type="text"
-                      value={draftTitle}
-                      onChange={(e) => {
-                        setDraftTitle(e.target.value);
-                        if (titleError) setTitleError(null);
-                      }}
-                      className={`flex-1 px-2.5 py-1 text-sm font-sans font-semibold text-white bg-[#0B0E14] border rounded-lg transition outline-none ${
-                        titleError
-                          ? 'border-rose-500 focus:ring-1 focus:ring-rose-500'
-                          : 'border-white/20 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400'
-                      }`}
-                      placeholder="Enter concept title..."
-                      aria-label="Edit node title"
-                    />
-                    <button
-                      type="submit"
-                      aria-label="Save title"
-                      title="Save title (Enter)"
-                      className="p-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/50 text-emerald-300 hover:text-white transition cursor-pointer active:scale-95"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsEditingTitle(false);
-                        setDraftTitle(normalizedNode.title);
-                        setTitleError(null);
-                      }}
-                      aria-label="Cancel editing"
-                      title="Cancel editing (Esc)"
-                      className="p-1.5 rounded-lg bg-[#0B0E14] hover:bg-slate-800 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer active:scale-95"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  {titleError && (
-                    <p className="text-[10px] font-mono text-rose-400 pl-0.5">{titleError}</p>
-                  )}
-                </form>
-              ) : (
-                <div className="group/title flex items-center justify-between gap-2">
-                  <h2 className="font-sans font-semibold tracking-wide text-slate-100 text-lg leading-snug break-words flex-1">
-                    {normalizedNode.title}
-                  </h2>
-                  {onRenameNode && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsEditingTitle(true);
-                        setDraftTitle(normalizedNode.title);
-                        setTitleError(null);
-                      }}
-                      aria-label="Rename concept node (F2)"
-                      title="Rename node (F2)"
-                      className="opacity-60 group-hover/title:opacity-100 hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800/60 transition cursor-pointer"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Micro-Indicator: Connectivity Count & Origin Source */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-slate-400 pt-0.5">
-                <div className="flex items-center gap-1.5 text-cyan-400/90" title="Connected topological coordinates">
-                  <Share2 className="w-3.5 h-3.5 text-cyan-400" />
-                  <span className="tabular-nums font-medium">{connectedIds.length}</span>
-                  <span className="text-slate-400">{connectedIds.length === 1 ? 'connection' : 'connections'}</span>
-                </div>
-                {normalizedNode.sourceFile && (
-                  <span className="text-cyan-300 truncate max-w-[200px]" title={`Origin file: ${normalizedNode.sourceFile}`}>
-                    · {normalizedNode.sourceFile}
-                  </span>
-                )}
-                {normalizedNode.warrant && (
-                  <span className="text-slate-400">
-                    · Warrant: <strong className="text-cyan-300 font-semibold">{normalizedNode.warrant}</strong>
-                  </span>
-                )}
-                {normalizedNode.level !== undefined && (
-                  <span className="text-slate-500">· Depth {normalizedNode.level}</span>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              {onDeleteNode && normalizedNode.id !== 'markmap_root' && (
-                <button
-                  type="button"
-                  onClick={() => onDeleteNode(normalizedNode.id)}
-                  aria-label="Delete node"
-                  title="Delete node from graph"
-                  className="p-1.5 rounded-lg text-rose-400 hover:text-rose-200 hover:bg-rose-950/60 border border-transparent hover:border-rose-500/40 focus:outline-none focus:ring-2 focus:ring-rose-500/50 transition shrink-0 active:scale-95 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
-
-              {/* Dedicated Dismissal Button */}
+          <div className="flex items-center gap-1 shrink-0">
+            {onRenameNode && !isEditingTitle && (
               <button
-                ref={closeButtonRef}
-                onClick={onClose}
-                aria-label="Close inspector"
-                title="Close inspector (Esc)"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent hover:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 transition shrink-0 active:scale-95 cursor-pointer"
+                type="button"
+                onClick={() => {
+                  setDraftTitle(node.title);
+                  setIsEditingTitle(true);
+                }}
+                title="Edit note title"
+                aria-label="Edit note title"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </button>
+            )}
+            {canDelete && (
+              <button
+                type="button"
+                onClick={() => onDeleteNode?.(node.id)}
+                title="Remove note"
+                aria-label="Remove note"
+                className="p-1.5 rounded-md text-[#9aa6b8] hover:text-[#d99494] hover:bg-[#2c1f22] transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close note inspector"
+              title="Close (Esc)"
+              className="p-1.5 rounded-md text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {isEditingTitle ? (
+          <div className="space-y-2">
+            <input
+              ref={titleInputRef}
+              type="text"
+              value={draftTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSaveRename();
+                } else if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsEditingTitle(false);
+                  setDraftTitle(node.title);
+                }
+              }}
+              aria-label="Note title"
+              className="w-full px-2.5 py-1.5 rounded-md bg-[#12151a] border border-[rgba(184,198,216,0.44)] text-[15px] font-serif font-semibold text-[#e6ecf5] focus:outline-none"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSaveRename}
+                className="px-2.5 py-1 rounded-md bg-[#2c3442] hover:bg-[#353f50] border border-[rgba(184,198,216,0.44)] text-xs font-medium text-[#e6ecf5] cursor-pointer"
+              >
+                Save Title
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditingTitle(false);
+                  setDraftTitle(node.title);
+                }}
+                className="px-2.5 py-1 rounded-md text-xs text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+              >
+                Cancel
               </button>
             </div>
           </div>
-        </header>
+        ) : (
+          <h2 className="text-[19px] font-serif font-semibold text-[#e6ecf5] leading-snug break-words">
+            {node.title}
+          </h2>
+        )}
 
-        {/* ================================================================= */}
-        {/* 2. Body Section (Scrollable, overscroll-contain) */}
-        {/* ================================================================= */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 space-y-6">
-          {/* Section A: Overview (Markdown-rendered text) */}
-          <section className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-slate-400 border-b border-slate-800/60 pb-1.5">
-              <span className="flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
-                Epistemic Overview
-              </span>
-              <span className="text-[11px] text-slate-500 lowercase font-sans">verified prose</span>
+        <p className="mt-1.5 text-xs text-[#9aa6b8] truncate">
+          {subtitleParts.join(' · ')}
+        </p>
+      </header>
+
+      {/* Scrollable Reading Surface */}
+      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+        {/* 2. Primary Passage & Notes */}
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9aa6b8]">
+            <BookOpen className="w-3.5 h-3.5 text-[#7e97b0]" />
+            <span>Primary Passage &amp; Notes</span>
+          </div>
+
+          <div className="rounded-lg bg-[#1b2029] border border-[rgba(180,192,208,0.14)] p-4 space-y-3">
+            {!cleanedPassage.isRedundantEcho && cleanedPassage.text ? (
+              renderReadingBlocks(cleanedPassage.text)
+            ) : primaryQuoteText ? (
+              <blockquote className="pl-3.5 py-1.5 border-l-2 border-[#7e97b0] font-serif italic text-[14px] leading-relaxed text-[#e6ecf5]">
+                “{primaryQuoteText}”
+              </blockquote>
+            ) : (
+              <p className="text-xs italic text-[#8a97aa] leading-relaxed">
+                No passage or notes added yet — click Edit to record an excerpt or commentary.
+              </p>
+            )}
+
+            {primaryQuoteText && !cleanedPassage.isRedundantEcho && cleanedPassage.text && (
+              <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9aa6b8]">
+                  <Quote className="w-3 h-3 text-[#b59a72]" />
+                  <span>Source Excerpt</span>
+                </div>
+                <blockquote className="pl-3 border-l-2 border-[#b59a72]/60 font-serif italic text-[13px] leading-relaxed text-[#dce4ee]">
+                  “{primaryQuoteText}”
+                </blockquote>
+              </div>
+            )}
+
+            {node.citations && node.citations.length > 1 && (
+              <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] space-y-2">
+                <div className="text-[11px] font-medium text-[#9aa6b8]">
+                  Additional Excerpts ({node.citations.length - 1})
+                </div>
+                {node.citations.slice(1, 5).map((cit, idx) => (
+                  <div
+                    key={cit.id || idx}
+                    className="p-2.5 rounded-md bg-[#161a22] border border-[rgba(180,192,208,0.12)] space-y-1"
+                  >
+                    <div className="text-[11px] font-medium text-[#cbd5e1]">
+                      {cit.sourceTitle || 'Primary Source'}
+                    </div>
+                    {cit.quoteSnippet && (
+                      <p className="text-xs font-serif italic text-[#b5c0cf] leading-relaxed">
+                        “{cit.quoteSnippet}”
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 3. Warrants, Tensions & Defeaters (shown when present) */}
+        {(noteContext.warrant || noteContext.statusLabel || noteContext.tensions.length > 0) && (
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9aa6b8]">
+              <Scale className="w-3.5 h-3.5 text-[#c89b54]" />
+              <span>Warrants, Tensions &amp; Defeaters</span>
             </div>
-            <div className="pt-1">
-              <MarkdownOverview content={normalizedNode.description || ''} />
+
+            <div className="rounded-lg bg-[#1b2029] border border-[rgba(180,192,208,0.14)] p-3.5 space-y-2.5">
+              {noteContext.statusLabel && (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#9aa6b8]">Epistemic Grounding</span>
+                  <span className="px-2 py-0.5 rounded bg-[#242b37] border border-[rgba(180,192,208,0.2)] text-[11px] font-medium text-[#e6ecf5]">
+                    {noteContext.statusLabel}
+                  </span>
+                </div>
+              )}
+
+              {noteContext.warrant && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-medium text-[#b59a72]">Supporting Warrant</div>
+                  <p className="text-xs text-[#d5dee9] leading-relaxed">{noteContext.warrant}</p>
+                </div>
+              )}
+
+              {noteContext.tensions.map((t, idx) => (
+                <div
+                  key={idx}
+                  className="pt-2 border-t border-[rgba(180,192,208,0.12)] space-y-1"
+                >
+                  <div className="text-[11px] font-medium text-[#c89b54]">
+                    Active Tension / Counterargument
+                  </div>
+                  <p className="text-xs text-[#d5dee9] leading-relaxed">{t}</p>
+                </div>
+              ))}
             </div>
           </section>
+        )}
 
-          {/* Section A2: Quantitative Node Analytics (Isolated D3.js Charts) */}
-          <NodeAnalyticsPanel
-            node={normalizedNode}
-            allNodesMap={allNodesMap}
-            edges={edges}
-            bundledEdges={bundledEdges}
-            ingestedDocuments={ingestedDocuments}
-          />
+        {/* 4. Related Notes & Passages (3-Tier LoD-Safe Hydrated Titles) */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9aa6b8]">
+              <Link2 className="w-3.5 h-3.5 text-[#7e97b0]" />
+              <span>Related Notes &amp; Passages</span>
+            </div>
+            <span className="text-[11px] font-mono tabular-nums text-[#6b778a]">
+              {relatedConnections.length}
+            </span>
+          </div>
 
-          {/* Section B: Metadata Matrix */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-slate-400 border-b border-slate-800/60 pb-1.5">
-              <span className="flex items-center gap-1.5">
-                <Database className="w-3.5 h-3.5 text-cyan-400" />
-                Metadata Matrix
-              </span>
-              {/* Category Segmented Filter Buttons */}
-              {metadataRecords.length > 0 && (
-                <div className="flex items-center gap-1 bg-slate-900/80 p-0.5 rounded-md border border-slate-800 text-[10px] font-sans">
-                  {(['all', 'epistemic', 'system', 'relational'] as const).map((cat) => (
-                    <button
-                      key={cat}
-                      onClick={() => setSelectedMetaCategory(cat)}
-                      className={`px-2 py-0.5 rounded transition capitalize font-mono text-[10px] ${
-                        selectedMetaCategory === cat
-                          ? 'bg-cyan-950/60 text-cyan-300 border border-cyan-700/50'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {cat}
-                    </button>
+          {relatedConnections.length === 0 ? (
+            <div className="rounded-lg bg-[#1b2029] border border-[rgba(180,192,208,0.12)] px-3.5 py-3 text-xs text-[#8a97aa]">
+              No linked notes yet.
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {relatedConnections.slice(0, 36).map(({ targetId, relationLabel }) => {
+                const resolved = resolvedTitles.get(targetId);
+                const displayTitle = resolved?.title || 'External Reference';
+                const displayRole = resolved?.role || 'Note';
+                return (
+                  <button
+                    key={targetId}
+                    type="button"
+                    onClick={() => onSelectNode(targetId)}
+                    className="w-full text-left px-3 py-2.5 rounded-lg bg-[#1b2029] hover:bg-[#242b37] border border-[rgba(180,192,208,0.14)] hover:border-[rgba(184,198,216,0.34)] transition-colors cursor-pointer group"
+                  >
+                    <div className="text-[13px] font-medium text-[#e6ecf5] group-hover:text-white leading-snug line-clamp-2">
+                      {displayTitle}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-[#9aa6b8] flex items-center gap-1.5">
+                      <span>{relationLabel}</span>
+                      <span aria-hidden="true" className="text-[#6b778a]">
+                        ·
+                      </span>
+                      <span className="text-[#7e97b0]">{displayRole}</span>
+                    </div>
+                  </button>
+                );
+              })}
+              {relatedConnections.length > 36 && (
+                <p className="text-[11px] text-[#6b778a] px-1 pt-0.5">
+                  Showing first 36 of {relatedConnections.length} related notes.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* 5. Collapsed-by-Default Source & Technical Details Accordion */}
+        <section className="pt-1 border-t border-[rgba(180,192,208,0.12)]">
+          <button
+            type="button"
+            onClick={() => setTechnicalOpen((prev) => !prev)}
+            aria-expanded={technicalOpen}
+            className="w-full flex items-center justify-between gap-2 py-2 px-1 text-left text-xs text-[#9aa6b8] hover:text-[#e6ecf5] transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-1.5 font-medium">
+              <ChevronRight
+                className={`w-3.5 h-3.5 text-[#6b778a] transition-transform duration-150 ${
+                  technicalOpen ? 'rotate-90' : ''
+                }`}
+              />
+              <span>Source &amp; Technical Details</span>
+            </span>
+            <span className="text-[11px] font-mono text-[#6b778a] truncate max-w-[160px]">
+              {technicalInlineSummary}
+            </span>
+          </button>
+
+          {technicalOpen && (
+            <div className="mt-1.5 rounded-lg bg-[#161a22] border border-[rgba(180,192,208,0.14)] p-3 space-y-2.5 text-[11px] font-mono text-[#9aa6b8]">
+              {noteContext.sourceFile && (
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-[#6b778a] shrink-0">Source File</span>
+                  <span className="text-[#cbd5e1] text-right break-all">{noteContext.sourceFile}</span>
+                </div>
+              )}
+              {noteContext.sourceLines && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[#6b778a]">Line Range</span>
+                  <span className="text-[#cbd5e1]">{noteContext.sourceLines}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[#6b778a]">Attached Excerpts</span>
+                <span className="text-[#cbd5e1] tabular-nums">{noteContext.citationCount}</span>
+              </div>
+
+              {node.sourceSpans && node.sourceSpans.length > 0 && (
+                <div className="pt-2 border-t border-[rgba(180,192,208,0.1)] space-y-1">
+                  <div className="text-[#6b778a]">Verified Byte Spans</div>
+                  {node.sourceSpans.slice(0, 4).map((span, sIdx) => (
+                    <div key={span.spanId || sIdx} className="text-[10.5px] text-[#9aa6b8] truncate">
+                      {span.fileName || 'Registered Source'}
+                      {span.charStart !== undefined && span.charEnd !== undefined
+                        ? ` · ${span.charStart}–${span.charEnd}`
+                        : span.lineStart !== undefined
+                        ? ` · L${span.lineStart}${span.lineEnd ? `–L${span.lineEnd}` : ''}`
+                        : ''}
+                    </div>
                   ))}
                 </div>
               )}
-            </div>
 
-            {filteredMetadata.length > 0 ? (
-              <div className="grid grid-cols-2 gap-2">
-                {filteredMetadata.map((record, idx) => (
-                  <div
-                    key={idx}
-                    className="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800/70 hover:border-slate-700/80 transition flex flex-col justify-between"
-                  >
-                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
-                      <span className="truncate">{record.label}</span>
-                      {record.category && (
-                        <span className="text-[9px] uppercase tracking-widest text-slate-500">
-                          {record.category.charAt(0)}
-                        </span>
-                      )}
+              {noteContext.metadataRows.length > 0 && (
+                <div className="pt-2 border-t border-[rgba(180,192,208,0.1)] space-y-1 max-h-36 overflow-y-auto">
+                  {noteContext.metadataRows.slice(0, 14).map((row, idx) => (
+                    <div key={idx} className="flex items-start justify-between gap-3">
+                      <span className="text-[#6b778a] shrink-0">{row.label}</span>
+                      <span className="text-[#cbd5e1] text-right break-words">{row.value}</span>
                     </div>
-                    <div className="text-xs font-mono font-medium text-slate-200 mt-1 break-words tabular-nums">
-                      {typeof record.value === 'boolean'
-                        ? record.value ? 'True' : 'False'
-                        : String(record.value)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs font-mono text-slate-500 italic py-2">
-                No metadata records defined in this category.
-              </p>
-            )}
-          </section>
+                  ))}
+                </div>
+              )}
 
-          {/* Section C: Citations & Provenance */}
-          <section className="space-y-3">
-            <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-slate-400 border-b border-slate-800/60 pb-1.5">
-              <span className="flex items-center gap-1.5">
-                <Quote className="w-3.5 h-3.5 text-cyan-400" />
-                Citations & Provenance
-              </span>
-              <span className="text-[11px] font-mono text-slate-400 tabular-nums">
-                ({citations.length})
-              </span>
-            </div>
-
-            {citations.length > 0 ? (
-              <div className="space-y-2.5">
-                {citations.map((citation) => (
-                  <div
-                    key={citation.id}
-                    className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800/80 hover:border-slate-700 transition space-y-2"
-                  >
-                    {/* Source Title & Link */}
-                    <div className="flex items-start justify-between gap-2">
-                      <h5 className="font-sans font-medium text-xs text-slate-200 break-words flex-1 leading-snug">
-                        {citation.sourceTitle}
-                      </h5>
-                      {(() => {
-                        const safeRefUrl = sanitizeExternalUrl(citation.referenceUrl);
-                        return safeRefUrl ? (
-                          <a
-                            href={safeRefUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            referrerPolicy="no-referrer"
-                            title="Open external source reference"
-                            className="text-cyan-400 hover:text-cyan-300 p-1 rounded hover:bg-slate-800/60 transition shrink-0"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
-                        ) : null;
-                      })()}
-                    </div>
-
-                    {/* Author or Origin */}
-                    {citation.authorOrOrigin && (
-                      <div className="text-[11px] font-mono text-cyan-400/90 flex items-center gap-1.5">
-                        <span className="text-slate-500 font-sans">Author:</span>
-                        <span className="font-medium">{citation.authorOrOrigin}</span>
-                      </div>
-                    )}
-
-                    {/* Italicized Quote Block */}
-                    {citation.quoteSnippet && (
-                      <blockquote className="border-l-2 border-cyan-500/50 pl-3 py-1 text-xs italic text-slate-300 font-serif leading-relaxed bg-cyan-950/20 rounded-r">
-                        “{citation.quoteSnippet}”
-                      </blockquote>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="p-4 rounded-lg bg-slate-900/40 border border-slate-800/60 text-center">
-                <p className="text-xs font-mono text-slate-400 italic">
-                  No direct citations cataloged
-                </p>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  This node represents an emergent or synthesized construct within the topology.
-                </p>
-              </div>
-            )}
-          </section>
-
-          {/* Section D: Verbatim Source Spans (Provenance Records) */}
-          {normalizedNode.sourceSpans && normalizedNode.sourceSpans.length > 0 && (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-slate-400 border-b border-slate-800/60 pb-1.5">
-                <span className="flex items-center gap-1.5">
-                  <Shield className="w-3.5 h-3.5 text-emerald-400" />
-                  Verbatim Source Spans ({normalizedNode.sourceSpans.length})
+              <div className="pt-2 border-t border-[rgba(180,192,208,0.1)] flex items-center justify-between gap-2">
+                <span className="text-[#6b778a] truncate" title={node.id}>
+                  ID: {node.id}
                 </span>
-                <span className="text-[11px] font-mono text-emerald-400/90 lowercase">provenance ground</span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyId()}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.2)] text-[10.5px] text-[#e6ecf5] transition-colors cursor-pointer shrink-0"
+                >
+                  {copiedId ? (
+                    <>
+                      <Check className="w-3 h-3 text-[#6d9b85]" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Copy ID</span>
+                    </>
+                  )}
+                </button>
               </div>
-
-              <div className="space-y-2.5">
-                {normalizedNode.sourceSpans.map((span, sIdx) => (
-                  <div
-                    key={span.spanId || sIdx}
-                    className="p-3 rounded-xl bg-slate-900/70 border border-slate-800/80 space-y-1.5 text-xs font-mono"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400 border-b border-slate-800/50 pb-1">
-                      <span className="text-cyan-300 truncate max-w-[220px]">
-                        {span.headingPath?.length ? span.headingPath.join(' > ') : span.fileName}
-                      </span>
-                      <div className="flex items-center gap-1.5 text-slate-500">
-                        {span.pageNumber !== undefined && (
-                          <span className="text-emerald-400 font-semibold">Page {span.pageNumber}</span>
-                        )}
-                        {span.lineStart !== undefined && (
-                          <span>L{span.lineStart}{span.lineEnd && span.lineEnd !== span.lineStart ? `–${span.lineEnd}` : ''}</span>
-                        )}
-                        {span.charStart !== undefined && (
-                          <span>c.{span.charStart}–{span.charEnd}</span>
-                        )}
-                        <span className="px-1 rounded bg-slate-800 text-[9px] uppercase">
-                          {span.locationStatus}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="font-serif italic text-slate-200 text-xs leading-relaxed bg-black/40 p-2.5 rounded border border-slate-800/60 select-text break-words">
-                      “{span.verbatimText}”
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+            </div>
           )}
+        </section>
+      </div>
 
-          {/* Section E: Connected Coordinates Navigation */}
-          {connectedIds.length > 0 && (
-            <section className="space-y-2 pt-1">
-              <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-slate-400 border-b border-slate-800/60 pb-1.5">
-                <span className="flex items-center gap-1.5">
-                  <Share2 className="w-3.5 h-3.5 text-cyan-400" />
-                  Connected Coordinates ({connectedIds.length})
-                </span>
-              </div>
-              <div className="space-y-1.5 max-h-48 overflow-y-auto overscroll-contain pr-1">
-                {connectedIds.map((targetId) => {
-                  const targetNode = allNodesMap?.get(targetId);
-                  const displayLabel = targetNode?.title || targetId;
-                  return (
-                    <button
-                      key={targetId}
-                      onClick={() => onSelectNode?.(targetId)}
-                      className="w-full text-left px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/80 hover:border-cyan-500/60 hover:bg-cyan-950/30 text-slate-300 hover:text-white transition flex items-center justify-between group active:scale-[0.99]"
-                    >
-                      <span className="truncate text-xs font-medium">{displayLabel}</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-cyan-400 shrink-0 ml-2 transition" />
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+      {/* 6. Brushed Gunmetal Steel Footer Actions (Zero Purple/Neon) */}
+      <footer className="px-4 py-3 border-t border-[rgba(180,192,208,0.14)] bg-[#161a22]/95 shrink-0">
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() => onCenterNode(node)}
+            className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.2)] hover:border-[rgba(184,198,216,0.44)] text-[11.5px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+            title="Center the map camera on this note"
+          >
+            <LocateFixed className="w-3.5 h-3.5 text-[#9aa6b8] shrink-0" />
+            <span>Locate on Graph</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onFilterConnected(node)}
+            className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.2)] hover:border-[rgba(184,198,216,0.44)] text-[11.5px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+            title="Filter the map to highlight direct neighbors"
+          >
+            <Filter className="w-3.5 h-3.5 text-[#9aa6b8] shrink-0" />
+            <span>Show Neighbors</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleIsolateClick}
+            className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-[#2c3442] hover:bg-[#353f50] border border-[rgba(184,198,216,0.38)] text-[11.5px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+            title={
+              isClusterHub && onToggleClusterExpansion && !onIsolateBranch
+                ? isClusterExpanded
+                  ? 'Collapse this thematic branch'
+                  : 'Expand this thematic branch'
+                : 'Isolate this branch on the map'
+            }
+          >
+            <GitBranch className="w-3.5 h-3.5 text-[#cbd5e1] shrink-0" />
+            <span>
+              {isClusterHub && onToggleClusterExpansion && !onIsolateBranch
+                ? isClusterExpanded
+                  ? 'Collapse Branch'
+                  : 'Isolate Branch'
+                : 'Isolate Branch'}
+            </span>
+          </button>
         </div>
-
-        {/* ================================================================= */}
-        {/* 3. Footer Actions (Sticky Bottom) */}
-        {/* ================================================================= */}
-        <footer className="sticky bottom-0 z-20 bg-slate-950/95 backdrop-blur-md px-5 py-3 border-t border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
-          {/* Quick-action 1: Center in Graph */}
-          <button
-            onClick={() => onCenterNode?.(normalizedNode)}
-            className="flex-1 px-3 py-2 rounded-lg bg-cyan-950/40 border border-cyan-700/50 hover:bg-cyan-900/40 hover:border-cyan-500 text-cyan-300 hover:text-cyan-200 text-xs font-medium flex items-center justify-center gap-1.5 transition active:scale-95 focus:outline-none focus:ring-1 focus:ring-cyan-400"
-            title="Pan and center camera onto this coordinate"
-          >
-            <Crosshair className="w-3.5 h-3.5 shrink-0" />
-            <span className="whitespace-nowrap">Center in Graph</span>
-          </button>
-
-          {/* Quick-action 1.5: Expand / Fold Cluster Hub */}
-          {onToggleClusterExpansion && (normalizedNode.nodeKind === 'document-hub' || normalizedNode.nodeKind === 'section') && (
-            <button
-              onClick={() => onToggleClusterExpansion(normalizedNode.id)}
-              className={`px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition active:scale-95 focus:outline-none ${
-                isClusterExpanded
-                  ? 'bg-purple-950/50 border-purple-600/60 text-purple-300 hover:bg-purple-900/60'
-                  : 'bg-indigo-950/50 border-indigo-600/60 text-indigo-300 hover:bg-indigo-900/60'
-              }`}
-              title={isClusterExpanded ? 'Fold child nodes into cluster' : 'Expand child nodes on canvas'}
-            >
-              <Layers className="w-3.5 h-3.5 shrink-0" />
-              <span className="whitespace-nowrap">{isClusterExpanded ? 'Fold Cluster' : 'Expand Cluster'}</span>
-            </button>
-          )}
-
-          {/* Quick-action 2: Filter Connected Nodes */}
-          <button
-            onClick={() => onFilterConnected?.(normalizedNode)}
-            className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-slate-700 hover:bg-slate-800/60 text-slate-300 hover:text-white text-xs font-medium flex items-center justify-center gap-1.5 transition active:scale-95 focus:outline-none focus:ring-1 focus:ring-slate-500"
-            title="Focus graph on connected relata"
-          >
-            <Filter className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-            <span className="whitespace-nowrap hidden sm:inline">Filter Connected</span>
-            <span className="whitespace-nowrap sm:hidden">Filter</span>
-          </button>
-
-          {/* Quick-action 3: Copy Entry ID */}
-          <button
-            onClick={handleCopyId}
-            className={`px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition active:scale-95 focus:outline-none ${
-              copiedId
-                ? 'bg-emerald-950/50 border-emerald-600/60 text-emerald-300'
-                : 'bg-slate-900 border-slate-800 hover:border-slate-700 hover:bg-slate-800/60 text-slate-300 hover:text-white'
-            }`}
-            title="Copy coordinate identifier to clipboard"
-          >
-            {copiedId ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span className="whitespace-nowrap font-mono">Copied!</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="whitespace-nowrap font-mono">Copy ID</span>
-              </>
-            )}
-          </button>
-        </footer>
-      </aside>
-    </>
+      </footer>
+    </div>
   );
 };

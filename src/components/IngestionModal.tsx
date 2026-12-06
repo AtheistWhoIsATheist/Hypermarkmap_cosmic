@@ -368,30 +368,30 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Document Ingestion & Epistemic Graph Pipeline"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#0d1015]/80 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={() => {
         if (!isProcessing && !isResetting) onClose();
       }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[92vh] bg-slate-950/95 border border-cyan-500/30 rounded-2xl shadow-[0_0_40px_rgba(6,182,212,0.2)] flex flex-col overflow-hidden text-slate-100"
+        className="w-full max-w-3xl max-h-[92vh] bg-[#181c24]/95 border border-[#2c3442] rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.6)] flex flex-col overflow-hidden text-[#e6ecf5]"
       >
         {/* Modal Header */}
-        <header className="px-6 py-4 bg-slate-900/60 border-b border-slate-800/80 flex items-center justify-between shrink-0">
+        <header className="px-6 py-4 bg-[#1b2029]/90 border-b border-[#2c3442] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-cyan-950/80 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+            <div className="w-9 h-9 rounded-lg bg-[#242b37] border border-[#3a4557] flex items-center justify-center text-[#cbd5e1]">
               <FileUp className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-sans font-bold text-base text-slate-100 flex items-center gap-2">
-                <span>Ingest Philosophical Manuscripts</span>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-cyan-400 px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-800/40">
-                  PEC-Ω Grounded
+              <h2 className="font-sans font-bold text-base text-[#e6ecf5] flex items-center gap-2">
+                <span>Import Philosophical Manuscripts</span>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#9aa6b8] px-2 py-0.5 rounded bg-[#242b37] border border-[#343e4f]">
+                  Source-Grounded
                 </span>
               </h2>
-              <p className="text-xs text-slate-400 font-mono mt-0.5">
-                Markdown, Plaintext, PDF, JSON, and CSV ingestion with exact SourceSpan provenance.
+              <p className="text-xs text-[#9aa6b8] font-mono mt-0.5">
+                Markdown, Plaintext, PDF, JSON, and CSV import with exact source passage offsets.
               </p>
             </div>
           </div>
@@ -401,7 +401,7 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
             onClick={onClose}
             disabled={isProcessing}
             aria-label="Close modal"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent hover:border-slate-700 transition disabled:opacity-50"
+            className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] border border-transparent hover:border-[#343e4f] transition disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -414,8 +414,8 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
             <div
               className={`rounded-xl p-4 shadow-lg border transition animate-in fade-in duration-300 ${
                 telemetry.committedCount > 0 || telemetry.duplicateCount > 0
-                  ? 'bg-emerald-950/60 border-emerald-500/40 shadow-emerald-950/50 text-emerald-100'
-                  : 'bg-rose-950/60 border-rose-500/40 shadow-rose-950/50 text-rose-100'
+                  ? 'bg-[#6d9b85]/15 border-[#6d9b85]/45 text-[#d7ebe0]'
+                  : 'bg-[#b85c5c]/15 border-[#b85c5c]/45 text-[#f0d0d0]'
               }`}
             >
               <div className="flex items-start gap-3">
@@ -464,39 +464,39 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
 
           {/* Global Determinate Progress Bar (Active when isProcessing or settledItems exist) */}
           {(isProcessing || telemetry.settledItems.length > 0) && (
-            <div className="p-4 rounded-xl bg-slate-900/80 border border-indigo-500/30 space-y-2.5 shadow-md">
+            <div className="p-4 rounded-xl bg-[#1b2029] border border-[#343e4f] space-y-2.5 shadow-md">
               <div className="flex items-center justify-between text-xs font-mono">
-                <span className="flex items-center gap-2 text-slate-200 truncate">
+                <span className="flex items-center gap-2 text-[#e6ecf5] truncate">
                   {isProcessing ? (
                     <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400 shrink-0" />
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#7e97b0] shrink-0" />
                       <span className="truncate">
                         Processing file {Math.min(telemetry.settledItems.length + 1, telemetry.totalFiles)} of{' '}
                         {telemetry.totalFiles}...{' '}
                         {activeStageLabel && (
-                          <span className="text-cyan-400 font-sans">({activeStageLabel})</span>
+                          <span className="text-[#9aa6b8] font-sans">({activeStageLabel})</span>
                         )}
                       </span>
                     </>
                   ) : (
                     <>
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#6d9b85] shrink-0" />
                       <span>All {telemetry.totalFiles} file(s) processed</span>
                     </>
                   )}
                 </span>
-                <span className="font-mono text-cyan-300 shrink-0 ml-2">
+                <span className="font-mono text-[#cbd5e1] shrink-0 ml-2">
                   {telemetry.settledItems.length}/{telemetry.totalFiles} files • {telemetry.progressPercent}%
                 </span>
               </div>
 
-              {/* Glassmorphic progress track */}
-              <div className="h-2.5 w-full rounded-full bg-slate-900/90 border border-indigo-500/30 overflow-hidden">
+              {/* Mineral progress track */}
+              <div className="h-2.5 w-full rounded-full bg-[#12151a] border border-[#2c3442] overflow-hidden">
                 <div
                   className={`h-full transition-all duration-300 ease-out ${
                     modalPhase === 'COMPLETED'
-                      ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
-                      : 'bg-gradient-to-r from-indigo-500 via-cyan-400 to-teal-400'
+                      ? 'bg-[#6d9b85]'
+                      : 'bg-gradient-to-r from-[#7e97b0] to-[#cbd5e1]'
                   }`}
                   style={{ width: `${telemetry.progressPercent}%` }}
                 />
@@ -505,25 +505,25 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
           )}
 
           {/* Dual-Mode Selector */}
-          <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+          <div className="p-3.5 rounded-xl bg-[#1b2029]/80 border border-[#2c3442] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
             <div>
-              <span className="font-medium text-slate-200 block">Processing Mode</span>
-              <span className="text-[11px] text-slate-400 font-mono">
+              <span className="font-medium text-[#e6ecf5] block">Processing Mode</span>
+              <span className="text-[11px] text-[#9aa6b8] font-mono">
                 {processingMode === 'STRUCTURALLY_INGESTED'
                   ? 'Local Structural Mode: Deterministic parsing, 100% offline, zero AI calls.'
-                  : 'AI-Enriched Semantic Mode: Schema-validated entity and proposition extraction.'}
+                  : 'AI-Enriched Semantic Mode: Schema-validated concept and proposition extraction.'}
               </span>
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800 shrink-0">
+            <div className="flex items-center gap-1 bg-[#12151a] p-1 rounded-lg border border-[#2c3442] shrink-0">
               <button
                 type="button"
                 onClick={() => setProcessingMode('STRUCTURALLY_INGESTED')}
                 disabled={isProcessing}
                 className={`px-3 py-1.5 rounded-md font-mono text-[11px] transition ${
                   processingMode === 'STRUCTURALLY_INGESTED'
-                    ? 'bg-cyan-950 text-cyan-300 border border-cyan-600/50 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#242b37] text-[#e6ecf5] border border-[#7e97b0]/60 shadow-sm'
+                    : 'text-[#9aa6b8] hover:text-[#e6ecf5]'
                 }`}
               >
                 Local Structural
@@ -534,8 +534,8 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                 disabled={isProcessing}
                 className={`px-3 py-1.5 rounded-md font-mono text-[11px] transition ${
                   processingMode === 'SEMANTICALLY_ENRICHED'
-                    ? 'bg-purple-950 text-purple-300 border border-purple-600/50 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#242b37] text-[#e6ecf5] border border-[#c89b54]/60 shadow-sm'
+                    : 'text-[#9aa6b8] hover:text-[#e6ecf5]'
                 }`}
               >
                 AI Semantic
@@ -553,8 +553,8 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                 onDrop={handleDrop}
                 className={`relative p-7 rounded-2xl border-2 border-dashed transition-all duration-200 flex flex-col items-center justify-center text-center cursor-pointer group ${
                   isDragging
-                    ? 'border-cyan-400 bg-cyan-950/30 shadow-[0_0_20px_rgba(6,182,212,0.25)]'
-                    : 'border-slate-800 hover:border-cyan-500/40 bg-slate-900/30 hover:bg-slate-900/50'
+                    ? 'border-[#cbd5e1] bg-[#242b37]/70'
+                    : 'border-[#2c3442] hover:border-[#7e97b0]/70 bg-[#1b2029]/45 hover:bg-[#1b2029]/80'
                 }`}
                 onClick={() => fileInputRef.current?.click()}
               >
@@ -571,50 +571,50 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                   }}
                 />
 
-                <div className="w-11 h-11 rounded-xl bg-slate-900 border border-slate-800 group-hover:border-cyan-500/50 flex items-center justify-center text-cyan-400 mb-2.5 shadow-inner transition">
+                <div className="w-11 h-11 rounded-xl bg-[#242b37] border border-[#343e4f] group-hover:border-[#7e97b0]/70 flex items-center justify-center text-[#cbd5e1] mb-2.5 shadow-inner transition">
                   {isProcessing ? (
-                    <RefreshCw className="w-5 h-5 animate-spin text-cyan-400" />
+                    <RefreshCw className="w-5 h-5 animate-spin text-[#7e97b0]" />
                   ) : (
                     <Upload className="w-5 h-5" />
                   )}
                 </div>
 
-                <p className="font-sans font-medium text-sm text-slate-200">
+                <p className="font-sans font-medium text-sm text-[#e6ecf5]">
                   Drag & drop philosophical documents here, or{' '}
-                  <span className="text-cyan-400 underline underline-offset-2">browse files</span>
+                  <span className="text-[#cbd5e1] underline underline-offset-2">browse files</span>
                 </p>
-                <p className="text-xs text-slate-500 font-mono mt-1">
+                <p className="text-xs text-[#6b778a] font-mono mt-1">
                   Supports .md, .markdown, .txt, .pdf, .json, .csv (Max 25 MiB per file)
                 </p>
 
                 {/* Format Capability Badges */}
-                <div className="flex flex-wrap items-center justify-center gap-2 mt-3.5 pt-3 border-t border-slate-800/60 text-[10px] font-mono text-slate-400">
-                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 flex items-center gap-1">
-                    <FileText className="w-3 h-3 text-cyan-400" /> Markdown AST & [[Wikilinks]]
+                <div className="flex flex-wrap items-center justify-center gap-2 mt-3.5 pt-3 border-t border-[#2c3442] text-[10px] font-mono text-[#9aa6b8]">
+                  <span className="px-2 py-0.5 rounded bg-[#181c24] border border-[#2c3442] flex items-center gap-1">
+                    <FileText className="w-3 h-3 text-[#cbd5e1]" /> Markdown Outlines & [[Wikilinks]]
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 flex items-center gap-1">
-                    <FileCode className="w-3 h-3 text-blue-400" /> JSON Graph & Trees
+                  <span className="px-2 py-0.5 rounded bg-[#181c24] border border-[#2c3442] flex items-center gap-1">
+                    <FileCode className="w-3 h-3 text-[#7e97b0]" /> JSON Graph & Trees
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 flex items-center gap-1">
-                    <Table className="w-3 h-3 text-emerald-400" /> CSV Category Hubs
+                  <span className="px-2 py-0.5 rounded bg-[#181c24] border border-[#2c3442] flex items-center gap-1">
+                    <Table className="w-3 h-3 text-[#6d9b85]" /> CSV Category Hubs
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 flex items-center gap-1">
-                    <FileText className="w-3 h-3 text-red-400" /> PDF Text Stream & Pages
+                  <span className="px-2 py-0.5 rounded bg-[#181c24] border border-[#2c3442] flex items-center gap-1">
+                    <FileText className="w-3 h-3 text-[#c89b54]" /> PDF Text Stream & Pages
                   </span>
                 </div>
               </div>
 
               {/* Quick Test Fixtures Shortcut Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/40 border border-slate-800/60 text-xs">
-                <span className="text-slate-400 font-mono flex items-center gap-1 text-[11px]">
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" /> Quick Test Fixtures:
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#1b2029]/60 border border-[#2c3442] text-xs">
+                <span className="text-[#9aa6b8] font-mono flex items-center gap-1 text-[11px]">
+                  <Sparkles className="w-3.5 h-3.5 text-[#c89b54]" /> Sample Manuscripts:
                 </span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     type="button"
                     onClick={() => handleLoadFixture('markdown')}
                     disabled={isProcessing}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-700/80 border border-slate-700 text-[11px] font-mono text-cyan-300 hover:text-white transition disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[#343e4f] text-[11px] font-mono text-[#cbd5e1] hover:text-white transition disabled:opacity-50"
                   >
                     + Sample .md
                   </button>
@@ -622,7 +622,7 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                     type="button"
                     onClick={() => handleLoadFixture('json')}
                     disabled={isProcessing}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-700/80 border border-slate-700 text-[11px] font-mono text-blue-300 hover:text-white transition disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[#343e4f] text-[11px] font-mono text-[#7e97b0] hover:text-white transition disabled:opacity-50"
                   >
                     + Antinomies .json
                   </button>
@@ -630,7 +630,7 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                     type="button"
                     onClick={() => handleLoadFixture('csv')}
                     disabled={isProcessing}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-700/80 border border-slate-700 text-[11px] font-mono text-emerald-300 hover:text-white transition disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[#343e4f] text-[11px] font-mono text-[#6d9b85] hover:text-white transition disabled:opacity-50"
                   >
                     + Categories .csv
                   </button>
@@ -641,16 +641,16 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
 
           {/* Google Workspace Direct Cloud Ingestion Trigger */}
           {onOpenGoogleWorkspace && (
-            <div className="p-3.5 rounded-xl bg-blue-950/30 border border-blue-500/30 flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-xl bg-[#1b2029] border border-[#2c3442] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-blue-900/60 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[#242b37] border border-[#343e4f] flex items-center justify-center text-[#7e97b0] shrink-0">
                   <HardDrive className="w-4 h-4" />
                 </div>
                 <div>
-                  <span className="text-xs font-semibold text-slate-200 block">
-                    Cloud Ingestion: Google Drive & Google Docs
+                  <span className="text-xs font-semibold text-[#e6ecf5] block">
+                    Cloud Import: Google Drive & Google Docs
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-[#9aa6b8]">
                     Directly pull Google Docs, Markdown, or text manuscripts stored in your Google Drive.
                   </span>
                 </div>
@@ -662,9 +662,9 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                   onOpenGoogleWorkspace();
                 }}
                 disabled={isProcessing}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-blue-200 bg-blue-900/60 hover:bg-blue-800/80 border border-blue-400/50 transition active:scale-95 shrink-0 flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#e6ecf5] bg-[#242b37] hover:bg-[#2c3442] border border-[#7e97b0]/50 transition active:scale-95 shrink-0 flex items-center gap-1.5 cursor-pointer"
               >
-                <HardDrive className="w-3.5 h-3.5 text-blue-300" />
+                <HardDrive className="w-3.5 h-3.5 text-[#7e97b0]" />
                 <span>Open Drive & Docs Hub</span>
               </button>
             </div>
@@ -672,17 +672,17 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
 
           {/* Queued Files Preview (Phase 2: QUEUED) */}
           {modalPhase === 'QUEUED' && (
-            <div className="space-y-2.5 p-4 rounded-xl bg-indigo-950/20 border border-indigo-500/30">
+            <div className="space-y-2.5 p-4 rounded-xl bg-[#1b2029] border border-[#343e4f]">
               <div className="flex items-center justify-between text-xs font-mono">
-                <span className="text-indigo-300 font-semibold flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-                  Files Queued for Ingestion ({selectedFiles.length})
+                <span className="text-[#cbd5e1] font-semibold flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[#7e97b0] animate-pulse" />
+                  Files Queued for Import ({selectedFiles.length})
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => appendFileInputRef.current?.click()}
-                    className="text-[11px] text-indigo-300 hover:text-white flex items-center gap-1 transition"
+                    className="text-[11px] text-[#cbd5e1] hover:text-white flex items-center gap-1 transition"
                   >
                     <PlusCircle className="w-3 h-3" /> Add More
                   </button>
@@ -698,11 +698,11 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                       }
                     }}
                   />
-                  <span className="text-slate-600">|</span>
+                  <span className="text-[#4a5568]">|</span>
                   <button
                     type="button"
                     onClick={handleClearQueue}
-                    className="text-[11px] text-slate-400 hover:text-rose-400 transition"
+                    className="text-[11px] text-[#9aa6b8] hover:text-[#b85c5c] transition"
                   >
                     Clear Queue
                   </button>
@@ -713,10 +713,10 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                 {selectedFiles.map((f, i) => (
                   <div
                     key={`${f.name}_${i}`}
-                    className="flex items-center justify-between p-2 rounded-lg bg-slate-900/60 border border-slate-800 text-xs font-mono"
+                    className="flex items-center justify-between p-2 rounded-lg bg-[#181c24] border border-[#2c3442] text-xs font-mono"
                   >
-                    <span className="text-slate-200 truncate">{f.name}</span>
-                    <span className="text-slate-400 text-[10px] shrink-0 ml-2">
+                    <span className="text-[#e6ecf5] truncate">{f.name}</span>
+                    <span className="text-[#9aa6b8] text-[10px] shrink-0 ml-2">
                       {(f.size / 1024).toFixed(1)} KB
                     </span>
                   </div>
@@ -728,9 +728,9 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
           {/* Batch Ingestion Status List (During PROCESSING & COMPLETED) */}
           {batchResults.length > 0 && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-1.5">
+              <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-[#9aa6b8] border-b border-[#2c3442] pb-1.5">
                 <span>Batch Processing Status ({batchResults.length})</span>
-                <span className="text-[11px] text-slate-500 lowercase">isolated per-file execution</span>
+                <span className="text-[11px] text-[#6b778a] lowercase">isolated per-file execution</span>
               </div>
 
               <div className="space-y-2 max-h-60 overflow-y-auto overscroll-contain pr-1">
@@ -739,24 +739,24 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                     key={item.id}
                     className={`p-3 rounded-xl border text-xs font-mono transition ${
                       item.status === 'success'
-                        ? 'bg-slate-900/60 border-slate-800'
+                        ? 'bg-[#1b2029] border-[#2c3442]'
                         : item.status === 'duplicate'
-                        ? 'bg-amber-950/20 border-amber-800/40 text-amber-200'
+                        ? 'bg-[#c89b54]/10 border-[#c89b54]/40 text-[#e8cfa3]'
                         : item.status === 'error'
-                        ? 'bg-rose-950/20 border-rose-800/40 text-rose-200'
-                        : 'bg-slate-900/40 border-slate-800'
+                        ? 'bg-[#b85c5c]/10 border-[#b85c5c]/40 text-[#e9bcbc]'
+                        : 'bg-[#181c24] border-[#2c3442]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        {item.status === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
-                        {item.status === 'duplicate' && <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />}
-                        {item.status === 'error' && <XCircle className="w-4 h-4 text-rose-400 shrink-0" />}
-                        {item.status === 'processing' && <RefreshCw className="w-4 h-4 text-cyan-400 animate-spin shrink-0" />}
+                        {item.status === 'success' && <CheckCircle2 className="w-4 h-4 text-[#6d9b85] shrink-0" />}
+                        {item.status === 'duplicate' && <AlertTriangle className="w-4 h-4 text-[#c89b54] shrink-0" />}
+                        {item.status === 'error' && <XCircle className="w-4 h-4 text-[#b85c5c] shrink-0" />}
+                        {item.status === 'processing' && <RefreshCw className="w-4 h-4 text-[#7e97b0] animate-spin shrink-0" />}
 
                         <div className="min-w-0">
-                          <span className="font-semibold text-slate-200 truncate block">{item.fileName}</span>
-                          <span className="text-[10px] text-slate-400 block">
+                          <span className="font-semibold text-[#e6ecf5] truncate block">{item.fileName}</span>
+                          <span className="text-[10px] text-[#9aa6b8] block">
                             {(item.fileSize / 1024).toFixed(1)} KB · {item.stageLabel || item.status}
                           </span>
                         </div>
@@ -767,11 +767,11 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                         <button
                           onClick={() => handleCopyText(item.hash!, item.id)}
                           title="Copy SHA-256 fingerprint"
-                          className="px-1.5 py-0.5 rounded bg-slate-950/80 border border-slate-800 text-[10px] text-slate-400 hover:text-white flex items-center gap-1 shrink-0 transition"
+                          className="px-1.5 py-0.5 rounded bg-[#12151a] border border-[#2c3442] text-[10px] text-[#9aa6b8] hover:text-[#e6ecf5] flex items-center gap-1 shrink-0 transition"
                         >
                           <span className="font-mono">{item.hash.substring(0, 8)}...</span>
                           {copiedHash === item.id ? (
-                            <Check className="w-2.5 h-2.5 text-emerald-400" />
+                            <Check className="w-2.5 h-2.5 text-[#6d9b85]" />
                           ) : (
                             <Copy className="w-2.5 h-2.5" />
                           )}
@@ -781,26 +781,26 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
 
                     {/* Summary or Extracted Stats */}
                     {item.summary && (
-                      <p className="mt-1.5 text-[11px] text-slate-300 font-sans border-t border-slate-800/60 pt-1">
+                      <p className="mt-1.5 text-[11px] text-[#cbd5e1] font-sans border-t border-[#2c3442] pt-1">
                         {item.summary}
                       </p>
                     )}
 
                     {item.status === 'success' && item.extractedNodes && (
-                      <div className="mt-1.5 flex items-center gap-2 text-[10px] text-emerald-400 font-mono">
-                        <span>+{item.extractedNodes.length} nodes</span>
+                      <div className="mt-1.5 flex items-center gap-2 text-[10px] text-[#6d9b85] font-mono">
+                        <span>+{item.extractedNodes.length} notes</span>
                         <span>•</span>
-                        <span>+{item.extractedEdges?.length ?? 0} edges</span>
+                        <span>+{item.extractedEdges?.length ?? 0} links</span>
                       </div>
                     )}
 
                     {item.errorMessage && (
-                      <div className="mt-1.5 p-2 rounded bg-rose-950/40 border border-rose-900/60 text-rose-300 text-[11px] font-sans flex items-start justify-between gap-2">
+                      <div className="mt-1.5 p-2 rounded bg-[#b85c5c]/15 border border-[#b85c5c]/40 text-[#e9bcbc] text-[11px] font-sans flex items-start justify-between gap-2">
                         <span>{item.errorMessage}</span>
                         <button
                           onClick={() => handleCopyText(item.errorMessage!, `err_${item.id}`)}
                           title="Copy error trace"
-                          className="p-1 rounded hover:bg-rose-900/40 shrink-0 text-rose-400"
+                          className="p-1 rounded hover:bg-[#b85c5c]/20 shrink-0 text-[#b85c5c]"
                         >
                           {copiedHash === `err_${item.id}` ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                         </button>
@@ -814,33 +814,33 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
         </div>
 
         {/* Modal Footer with Dynamic Phase-Aware CTA Lifecycle */}
-        <footer className="px-6 py-3.5 bg-slate-900/80 border-t border-slate-800 flex items-center justify-between gap-3 shrink-0">
+        <footer className="px-6 py-3.5 bg-[#1b2029]/90 border-t border-[#2c3442] flex items-center justify-between gap-3 shrink-0">
           <div>
             {!showResetConfirm ? (
               <button
                 type="button"
                 onClick={() => setShowResetConfirm(true)}
                 disabled={isProcessing}
-                className="text-xs font-mono text-slate-400 hover:text-rose-400 flex items-center gap-1.5 transition disabled:opacity-50"
+                className="text-xs font-mono text-[#9aa6b8] hover:text-[#b85c5c] flex items-center gap-1.5 transition disabled:opacity-50"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Reset Ingested Data</span>
+                <span>Reset Imported Data</span>
               </button>
             ) : (
               <div className="flex items-center gap-2">
-                <span className="text-xs font-mono text-rose-400">Clear all ingested graph data?</span>
+                <span className="text-xs font-mono text-[#b85c5c]">Clear all imported graph data?</span>
                 <button
                   type="button"
                   onClick={handleResetGraph}
                   disabled={isResetting}
-                  className="px-2.5 py-1 rounded bg-rose-950 border border-rose-700/60 text-rose-200 text-xs font-mono hover:bg-rose-900 transition"
+                  className="px-2.5 py-1 rounded bg-[#b85c5c]/20 border border-[#b85c5c]/50 text-[#f0d0d0] text-xs font-mono hover:bg-[#b85c5c]/30 transition"
                 >
                   {isResetting ? 'Clearing...' : 'Yes, Reset'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowResetConfirm(false)}
-                  className="px-2 py-1 text-xs text-slate-400 hover:text-white"
+                  className="px-2 py-1 text-xs text-[#9aa6b8] hover:text-[#e6ecf5]"
                 >
                   Cancel
                 </button>
@@ -855,14 +855,14 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-xs font-medium transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#181c24] border border-[#2c3442] text-[#cbd5e1] hover:text-white text-xs font-medium transition cursor-pointer"
                 >
                   Close
                 </button>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-4 py-2 rounded-xl bg-cyan-950/80 border border-cyan-500/60 hover:border-cyan-400 text-cyan-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-[0_0_12px_rgba(6,182,212,0.25)] active:scale-95 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#242b37] border border-[#7e97b0]/70 hover:border-[#cbd5e1] text-[#e6ecf5] hover:text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Select Files</span>
@@ -876,25 +876,25 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                 <button
                   type="button"
                   onClick={handleClearQueue}
-                  className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-xs font-medium transition cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-[#181c24] border border-[#2c3442] text-[#9aa6b8] hover:text-[#e6ecf5] text-xs font-medium transition cursor-pointer"
                 >
                   Clear Queue
                 </button>
                 <button
                   type="button"
                   onClick={() => appendFileInputRef.current?.click()}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-[#181c24] border border-[#2c3442] text-[#cbd5e1] hover:text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  <PlusCircle className="w-3.5 h-3.5 text-cyan-400" />
+                  <PlusCircle className="w-3.5 h-3.5 text-[#7e97b0]" />
                   <span>Add More Files</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleStartIngestion()}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition shadow-lg shadow-indigo-600/30 active:scale-95 cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-[#cbd5e1] hover:bg-[#e6ecf5] text-[#12151a] text-xs font-semibold flex items-center gap-2 transition active:scale-95 cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Ingest {telemetry.totalFiles} File(s) & Update Graph</span>
+                  <span>Import {telemetry.totalFiles} File(s) & Update Graph</span>
                 </button>
               </>
             )}
@@ -905,18 +905,18 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                 <button
                   type="button"
                   disabled
-                  className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-500 text-xs font-medium cursor-not-allowed opacity-50"
+                  className="px-4 py-2 rounded-xl bg-[#181c24] border border-[#2c3442] text-[#6b778a] text-xs font-medium cursor-not-allowed opacity-50"
                 >
                   Close
                 </button>
                 <button
                   type="button"
                   disabled
-                  className="px-5 py-2 rounded-xl bg-indigo-900/80 border border-indigo-500/50 text-indigo-200 text-xs font-semibold flex items-center gap-2 cursor-not-allowed opacity-90 shadow-inner"
+                  className="px-5 py-2 rounded-xl bg-[#242b37] border border-[#3a4557] text-[#cbd5e1] text-xs font-semibold flex items-center gap-2 cursor-not-allowed opacity-90 shadow-inner"
                 >
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#7e97b0]" />
                   <span>
-                    Ingesting {Math.min(telemetry.settledItems.length + 1, telemetry.totalFiles)}/
+                    Importing {Math.min(telemetry.settledItems.length + 1, telemetry.totalFiles)}/
                     {telemetry.totalFiles}...
                   </span>
                 </button>
@@ -929,7 +929,7 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-xs font-medium transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-[#181c24] border border-[#2c3442] text-[#9aa6b8] hover:text-[#e6ecf5] text-xs font-medium transition cursor-pointer"
                 >
                   Close
                 </button>
@@ -940,19 +940,19 @@ export const IngestionModal: React.FC<IngestionModalProps> = ({
                     if (fileClickTimerRef.current) clearTimeout(fileClickTimerRef.current);
                     fileClickTimerRef.current = setTimeout(() => fileInputRef.current?.click(), 50);
                   }}
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-850 border border-slate-700 text-slate-200 hover:text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-[#181c24] hover:bg-[#242b37] border border-[#343e4f] text-[#cbd5e1] hover:text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer"
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Ingest More Files</span>
+                  <RotateCcw className="w-3.5 h-3.5 text-[#7e97b0]" />
+                  <span>Import More Files</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleViewUpdatedGraph}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-lg shadow-emerald-600/30 flex items-center gap-2 transition active:scale-95 cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-[#6d9b85] hover:bg-[#7eb098] text-[#12151a] font-semibold text-xs flex items-center gap-2 transition active:scale-95 cursor-pointer"
                 >
                   <span>
                     View Updated Graph{' '}
-                    {telemetry.committedCount > 0 ? `(+${telemetry.totalExtractedNodes} nodes)` : ''}
+                    {telemetry.committedCount > 0 ? `(+${telemetry.totalExtractedNodes} notes)` : ''}
                   </span>
                   <ArrowRight className="w-4 h-4" />
                 </button>

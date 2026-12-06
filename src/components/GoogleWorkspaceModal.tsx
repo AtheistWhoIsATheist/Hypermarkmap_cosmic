@@ -352,37 +352,35 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Google Workspace Hub: Drive and Docs"
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#0d1015]/80 backdrop-blur-md animate-in fade-in duration-200"
         onClick={onClose}
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-4xl max-h-[92vh] bg-slate-950/95 border border-cyan-500/30 rounded-2xl shadow-[0_0_40px_rgba(6,182,212,0.2)] flex flex-col overflow-hidden text-slate-100"
+          className="w-full max-w-4xl max-h-[92vh] bg-[#181c24]/95 border border-[#b4c0d0]/22 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden text-[#e6ecf5]"
         >
           {/* Header */}
-          <header className="px-6 py-4 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between shrink-0">
+          <header className="px-6 py-4 bg-[#1b2029]/90 border-b border-[#b4c0d0]/14 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-cyan-600 to-indigo-600 p-[1px] flex items-center justify-center shadow-lg">
-                <div className="w-full h-full bg-slate-950 rounded-xl flex items-center justify-center text-cyan-400">
-                  <HardDrive className="w-5 h-5 text-cyan-400" />
-                </div>
+              <div className="w-10 h-10 rounded-xl bg-[#242b37] border border-[#b4c0d0]/28 flex items-center justify-center text-[#cbd5e1]">
+                <HardDrive className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="font-sans font-bold text-base text-slate-100 flex items-center gap-2">
+                <h2 className="font-sans font-semibold text-base text-[#e6ecf5] flex items-center gap-2">
                   <span>Google Workspace Integration</span>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-blue-400 px-2 py-0.5 rounded bg-blue-950/60 border border-blue-800/50">
+                  <span className="font-sans text-[11px] font-medium text-[#cbd5e1] px-2 py-0.5 rounded bg-[#242b37] border border-[#b4c0d0]/20">
                     Drive & Docs
                   </span>
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Browse Google Drive, ingest Google Docs into the Knowledge Graph, and export philosophical research dossiers.
+                <p className="text-xs text-[#9aa6b8] mt-0.5">
+                  Browse Google Drive, import Google Docs into the library, and export philosophical research dossiers.
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
               {user && (
-                <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-xs">
+                <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#242b37] border border-[#b4c0d0]/18 text-xs">
                   {user.photoURL ? (
                     <img
                       src={user.photoURL}
@@ -390,17 +388,17 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                       className="w-5 h-5 rounded-full"
                     />
                   ) : (
-                    <div className="w-5 h-5 rounded-full bg-cyan-900 text-[10px] flex items-center justify-center font-bold text-cyan-200">
+                    <div className="w-5 h-5 rounded-full bg-[#2c3442] text-[10px] flex items-center justify-center font-bold text-[#e6ecf5]">
                       {(user.displayName || user.email || 'U')[0].toUpperCase()}
                     </div>
                   )}
-                  <span className="text-slate-300 font-medium truncate max-w-[120px]">
+                  <span className="text-[#cbd5e1] font-medium truncate max-w-[120px]">
                     {user.displayName || user.email}
                   </span>
                   <button
                     onClick={handleLogout}
                     title="Sign Out"
-                    className="text-slate-400 hover:text-rose-400 ml-1 p-0.5 transition"
+                    className="text-[#9aa6b8] hover:text-[#e29b9b] ml-1 p-0.5 transition cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
@@ -410,7 +408,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
               <button
                 onClick={onClose}
                 aria-label="Close modal"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 border border-transparent hover:border-slate-700 transition"
+                className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] border border-transparent hover:border-[#b4c0d0]/20 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -418,44 +416,44 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
           </header>
 
           {/* Navigation Tabs */}
-          <div className="px-6 py-2.5 bg-slate-900/40 border-b border-slate-800 flex items-center justify-between gap-4 overflow-x-auto shrink-0">
+          <div className="px-6 py-2.5 bg-[#1b2029]/60 border-b border-[#b4c0d0]/14 flex items-center justify-between gap-4 overflow-x-auto shrink-0">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('drive')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer ${
                   activeTab === 'drive'
-                    ? 'bg-cyan-950 text-cyan-300 border border-cyan-600/50 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                    ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#b4c0d0]/32'
+                    : 'text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37]'
                 }`}
               >
-                <HardDrive className="w-3.5 h-3.5 text-cyan-400" />
+                <HardDrive className="w-3.5 h-3.5 text-[#cbd5e1]" />
                 <span>Google Drive Browser</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('export')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer ${
                   activeTab === 'export'
-                    ? 'bg-blue-950 text-blue-300 border border-blue-600/50 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                    ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#b4c0d0]/32'
+                    : 'text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37]'
                 }`}
               >
-                <FileText className="w-3.5 h-3.5 text-blue-400" />
-                <span>Export Graph to Google Docs</span>
+                <FileText className="w-3.5 h-3.5 text-[#7e97b0]" />
+                <span>Export Map to Google Docs</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('create')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition cursor-pointer ${
                   activeTab === 'create'
-                    ? 'bg-purple-950 text-purple-300 border border-purple-600/50 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                    ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#b4c0d0]/32'
+                    : 'text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37]'
                 }`}
               >
-                <Plus className="w-3.5 h-3.5 text-purple-400" />
+                <Plus className="w-3.5 h-3.5 text-[#c89b54]" />
                 <span>Create New Google Doc</span>
               </button>
             </div>
@@ -464,7 +462,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
               <button
                 onClick={fetchFiles}
                 disabled={isLoadingFiles}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition disabled:opacity-50"
+                className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition disabled:opacity-50 cursor-pointer"
                 title="Refresh Drive Files"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoadingFiles ? 'animate-spin' : ''}`} />
@@ -474,14 +472,14 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
 
           {/* Banner Notifications */}
           {fileActionSuccess && (
-            <div className="mx-6 mt-3 p-3 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs flex items-center justify-between animate-in fade-in">
+            <div className="mx-6 mt-3 p-3 rounded-lg bg-[#1e2c26] border border-[#6d9b85]/45 text-[#cfe4d9] text-xs flex items-center justify-between animate-in fade-in">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-[#6d9b85] shrink-0" />
                 <span>{fileActionSuccess}</span>
               </div>
               <button
                 onClick={() => setFileActionSuccess(null)}
-                className="text-emerald-400 hover:text-emerald-200 text-xs"
+                className="text-[#6d9b85] hover:text-[#e6ecf5] text-xs cursor-pointer"
               >
                 ✕
               </button>
@@ -489,14 +487,14 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
           )}
 
           {fileActionError && (
-            <div className="mx-6 mt-3 p-3 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs flex items-center justify-between animate-in fade-in">
+            <div className="mx-6 mt-3 p-3 rounded-lg bg-[#2a1c1e] border border-[#b85c5c]/45 text-[#e6b3b3] text-xs flex items-center justify-between animate-in fade-in">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-[#b85c5c] shrink-0" />
                 <span>{fileActionError}</span>
               </div>
               <button
                 onClick={() => setFileActionError(null)}
-                className="text-rose-400 hover:text-rose-200 text-xs"
+                className="text-[#b85c5c] hover:text-[#e6ecf5] text-xs cursor-pointer"
               >
                 ✕
               </button>
@@ -507,20 +505,20 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
           <div className="flex-1 overflow-y-auto p-6 space-y-6 overscroll-contain">
             {!hasToken ? (
               /* Signed Out State / Google Sign-in Call to Action */
-              <div className="p-8 rounded-2xl bg-slate-900/40 border border-slate-800 text-center flex flex-col items-center justify-center space-y-4">
-                <div className="w-16 h-16 rounded-2xl bg-cyan-950/60 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shadow-[0_0_20px_rgba(0,240,255,0.2)]">
+              <div className="p-8 rounded-2xl bg-[#1b2029] border border-[#b4c0d0]/16 text-center flex flex-col items-center justify-center space-y-4">
+                <div className="w-16 h-16 rounded-2xl bg-[#242b37] border border-[#b4c0d0]/28 flex items-center justify-center text-[#cbd5e1]">
                   <HardDrive className="w-8 h-8" />
                 </div>
                 <div className="max-w-md space-y-1.5">
-                  <h3 className="text-lg font-bold text-slate-100">Connect Google Drive & Google Docs</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    With permission from you, this application connects to your Google Drive to browse manuscripts,
-                    read Google Docs into the Nihiltheism Knowledge Graph, and export epistemic research dossiers.
+                  <h3 className="text-lg font-semibold text-[#e6ecf5]">Connect Google Drive & Google Docs</h3>
+                  <p className="text-xs text-[#9aa6b8] leading-relaxed">
+                    With your permission, this application connects to Google Drive to browse manuscripts,
+                    import Google Docs into your library, and export philosophical research dossiers.
                   </p>
                 </div>
 
                 {authError && (
-                  <p className="text-xs text-rose-400 bg-rose-950/50 px-3 py-1.5 rounded-lg border border-rose-900">
+                  <p className="text-xs text-[#e6b3b3] bg-[#2a1c1e] px-3 py-1.5 rounded-lg border border-[#b85c5c]/40">
                     {authError}
                   </p>
                 )}
@@ -557,10 +555,10 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                               key={chip.id}
                               type="button"
                               onClick={() => setFilterType(chip.id as any)}
-                              className={`px-2.5 py-1 rounded-md text-xs font-mono transition flex items-center gap-1.5 ${
+                              className={`px-2.5 py-1 rounded-md text-xs font-sans transition flex items-center gap-1.5 cursor-pointer ${
                                 active
-                                  ? 'bg-cyan-900/70 text-cyan-200 border border-cyan-500/50 shadow-sm'
-                                  : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800'
+                                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#b4c0d0]/32 font-medium'
+                                  : 'bg-[#1b2029] text-[#9aa6b8] hover:text-[#e6ecf5] border border-[#b4c0d0]/14'
                               }`}
                             >
                               <IconComp className="w-3 h-3" />
@@ -572,33 +570,33 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
 
                       {/* Search Bar */}
                       <div className="relative min-w-[200px]">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                        <Search className="w-3.5 h-3.5 text-[#9aa6b8] absolute left-3 top-2.5" />
                         <input
                           type="text"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search Drive files..."
-                          className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-900 border border-slate-800 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition"
+                          placeholder="Search Drive files…"
+                          className="w-full pl-9 pr-3 py-1.5 text-xs bg-[#1b2029] border border-[#b4c0d0]/18 rounded-lg text-[#e6ecf5] placeholder-[#6b778a] focus:outline-none focus:border-[#b4c0d0]/45 transition"
                         />
                       </div>
                     </div>
 
                     {/* Files List */}
                     {isLoadingFiles ? (
-                      <div className="p-12 text-center text-slate-400 flex flex-col items-center justify-center space-y-2">
-                        <RefreshCw className="w-6 h-6 animate-spin text-cyan-400" />
-                        <span className="text-xs font-mono">Querying Google Drive files...</span>
+                      <div className="p-12 text-center text-[#9aa6b8] flex flex-col items-center justify-center space-y-2">
+                        <RefreshCw className="w-6 h-6 animate-spin text-[#cbd5e1]" />
+                        <span className="text-xs font-sans">Loading Google Drive files…</span>
                       </div>
                     ) : files.length === 0 ? (
-                      <div className="p-10 rounded-xl bg-slate-900/40 border border-slate-800 text-center space-y-2">
-                        <FolderOpen className="w-8 h-8 text-slate-500 mx-auto" />
-                        <p className="text-xs text-slate-300 font-medium">No files found matching criteria</p>
-                        <p className="text-[11px] text-slate-500 font-mono">
+                      <div className="p-10 rounded-xl bg-[#1b2029] border border-[#b4c0d0]/16 text-center space-y-2">
+                        <FolderOpen className="w-8 h-8 text-[#6b778a] mx-auto" />
+                        <p className="text-xs text-[#cbd5e1] font-medium">No files found matching criteria</p>
+                        <p className="text-xs text-[#9aa6b8]">
                           Try switching filters or search terms, or create a new philosophical document in Google Docs.
                         </p>
                       </div>
                     ) : (
-                      <div className="border border-slate-800 rounded-xl overflow-hidden divide-y divide-slate-800/80 bg-slate-900/30">
+                      <div className="border border-[#b4c0d0]/16 rounded-xl overflow-hidden divide-y divide-[#b4c0d0]/12 bg-[#1b2029]">
                         {files.map((file) => {
                           const isDoc = file.mimeType === GOOGLE_DOCS_MIME;
                           const isIngesting = ingestingFileId === file.id;
@@ -606,30 +604,30 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                           return (
                             <div
                               key={file.id}
-                              className="p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-slate-800/30 transition group"
+                              className="p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 hover:bg-[#242b37]/60 transition group"
                             >
                               <div className="flex items-center gap-3 min-w-0">
                                 <div
                                   className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
                                     isDoc
-                                      ? 'bg-blue-950/80 text-blue-400 border-blue-500/40'
-                                      : 'bg-slate-900 text-cyan-400 border-slate-700'
+                                      ? 'bg-[#222b36] text-[#7e97b0] border-[#7e97b0]/40'
+                                      : 'bg-[#242b37] text-[#cbd5e1] border-[#b4c0d0]/20'
                                   }`}
                                 >
                                   {isDoc ? <FileText className="w-4 h-4" /> : <File className="w-4 h-4" />}
                                 </div>
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <span className="text-xs font-semibold text-slate-200 truncate group-hover:text-cyan-300 transition">
+                                    <span className="text-xs font-semibold text-[#e6ecf5] truncate group-hover:text-white transition">
                                       {file.name}
                                     </span>
                                     {isDoc && (
-                                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-950 text-blue-300 border border-blue-800/40">
+                                      <span className="text-[10px] font-sans px-1.5 py-0.5 rounded bg-[#222b36] text-[#cbd5e1] border border-[#7e97b0]/30">
                                         Google Doc
                                       </span>
                                     )}
                                   </div>
-                                  <div className="text-[10px] font-mono text-slate-500 flex items-center gap-2 mt-0.5">
+                                  <div className="text-[11px] font-sans text-[#9aa6b8] flex items-center gap-2 mt-0.5 tabular-nums">
                                     {file.modifiedTime && (
                                       <span>
                                         Modified: {new Date(file.modifiedTime).toLocaleDateString()}
@@ -643,20 +641,20 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                               </div>
 
                               <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                                {/* Ingest Action */}
+                                {/* Import Action */}
                                 <button
                                   type="button"
                                   onClick={() => handleIngestDriveFile(file)}
                                   disabled={isIngesting}
-                                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-emerald-300 bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-500/50 flex items-center gap-1.5 transition active:scale-95 disabled:opacity-50 cursor-pointer"
-                                  title="Ingest document content and build epistemic nodes"
+                                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#cfe4d9] bg-[#1e2c26] hover:bg-[#263830] border border-[#6d9b85]/45 flex items-center gap-1.5 transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                                  title="Import document content into the knowledge map"
                                 >
                                   {isIngesting ? (
                                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                                   ) : (
                                     <Upload className="w-3.5 h-3.5" />
                                   )}
-                                  <span>{isIngesting ? 'Ingesting...' : 'Ingest to Graph'}</span>
+                                  <span>{isIngesting ? 'Importing…' : 'Import to Map'}</span>
                                 </button>
 
                                 {/* Open Link */}
@@ -667,7 +665,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                                       href={safeDriveHref}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition"
+                                      className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition"
                                       title="Open in Google Drive / Docs"
                                     >
                                       <ExternalLink className="w-3.5 h-3.5" />
@@ -675,11 +673,11 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                                   ) : null;
                                 })()}
 
-                                {/* Delete / Trash Button (Triggers mandatory user confirmation) */}
+                                {/* Delete / Trash Button */}
                                 <button
                                   type="button"
                                   onClick={() => setFileToDelete(file)}
-                                  className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-950/40 transition cursor-pointer"
+                                  className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e29b9b] hover:bg-[#2a1c1e] transition cursor-pointer"
                                   title="Move file to Google Drive trash"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -696,45 +694,45 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                 {/* TAB 2: EXPORT KNOWLEDGE GRAPH TO GOOGLE DOCS */}
                 {activeTab === 'export' && (
                   <div className="space-y-5">
-                    <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800 space-y-3">
-                      <h4 className="text-xs font-semibold text-slate-200 flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-blue-400" />
-                        <span>Export Epistemic Dossier to Google Docs</span>
+                    <div className="p-4 rounded-xl bg-[#1b2029] border border-[#b4c0d0]/16 space-y-3">
+                      <h4 className="text-xs font-semibold text-[#e6ecf5] flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-[#7e97b0]" />
+                        <span>Export Research Dossier to Google Docs</span>
                       </h4>
-                      <p className="text-xs text-slate-400">
-                        This operation generates a new Google Doc in your Google Drive containing structured sections,
-                        philosophical stages, node definitions, verbatim textual citations, and dialectical relata.
+                      <p className="text-xs text-[#9aa6b8]">
+                        Generates a new Google Doc in your Google Drive containing structured sections,
+                        definitions, verbatim passages, and philosophical connections.
                       </p>
 
                       <div className="space-y-1.5 pt-2">
-                        <label className="text-[11px] font-mono text-slate-400 block">Document Title</label>
+                        <label className="text-xs font-medium text-[#cbd5e1] block">Document Title</label>
                         <input
                           type="text"
                           value={exportTitle}
                           onChange={(e) => setExportTitle(e.target.value)}
                           placeholder="e.g. Nihiltheism Research Dossier"
-                          className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                          className="w-full px-3 py-2 text-xs bg-[#12151a] border border-[#b4c0d0]/18 rounded-lg text-[#e6ecf5] placeholder-[#6b778a] focus:outline-none focus:border-[#b4c0d0]/45"
                         />
                       </div>
 
                       <div className="space-y-1.5 pt-2">
-                        <label className="text-[11px] font-mono text-slate-400 block">Export Scope</label>
+                        <label className="text-xs font-medium text-[#cbd5e1] block">Export Scope</label>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           {[
                             {
                               id: 'all',
-                              title: 'Complete Topology',
-                              desc: 'All baseline nodes and ingested documents'
+                              title: 'Complete Map',
+                              desc: 'All library notes and imported works'
                             },
                             {
                               id: 'ingested',
-                              title: 'Ingested Corpus Only',
-                              desc: 'Only documents uploaded via Ingestion engine'
+                              title: 'Imported Library Only',
+                              desc: 'Only uploaded documents and notes'
                             },
                             {
                               id: 'selected',
-                              title: 'Selected Node Dossier',
-                              desc: selectedNode ? `Focus: "${selectedNode.title}"` : 'Select a node on canvas first'
+                              title: 'Selected Note Dossier',
+                              desc: selectedNode ? `Focus: "${selectedNode.title}"` : 'Select a note on the map first'
                             }
                           ].map((option) => (
                             <button
@@ -742,14 +740,14 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                               type="button"
                               onClick={() => setExportScope(option.id as any)}
                               disabled={option.id === 'selected' && !selectedNode}
-                              className={`p-3 rounded-lg text-left border transition text-xs ${
+                              className={`p-3 rounded-lg text-left border transition text-xs cursor-pointer ${
                                 exportScope === option.id
-                                  ? 'bg-blue-950/70 text-blue-200 border-blue-500/50 shadow-sm'
-                                  : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                                  ? 'bg-[#2c3442] text-[#e6ecf5] border-[#b4c0d0]/38'
+                                  : 'bg-[#12151a] text-[#9aa6b8] border-[#b4c0d0]/14 hover:text-[#e6ecf5]'
                               } disabled:opacity-40`}
                             >
-                              <div className="font-semibold text-slate-200">{option.title}</div>
-                              <div className="text-[10px] text-slate-400 mt-1">{option.desc}</div>
+                              <div className="font-semibold text-[#e6ecf5]">{option.title}</div>
+                              <div className="text-[11px] text-[#9aa6b8] mt-1">{option.desc}</div>
                             </button>
                           ))}
                         </div>
@@ -760,14 +758,14 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                           type="button"
                           onClick={handleExportToGoogleDoc}
                           disabled={isExporting}
-                          className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 border border-blue-400/40 shadow-lg shadow-blue-900/30 flex items-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
+                          className="px-4 py-2 rounded-lg text-xs font-semibold text-[#e6ecf5] bg-[#2c3442] hover:bg-[#364052] border border-[#b4c0d0]/35 flex items-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
                         >
                           {isExporting ? (
                             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                           ) : (
                             <Share2 className="w-3.5 h-3.5" />
                           )}
-                          <span>{isExporting ? 'Creating Google Doc...' : 'Export to Google Docs'}</span>
+                          <span>{isExporting ? 'Creating Google Doc…' : 'Export to Google Docs'}</span>
                         </button>
 
                         {(() => {
@@ -777,7 +775,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                               href={safeExportHref}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-300 bg-emerald-950/70 border border-emerald-500/50 flex items-center gap-1.5 hover:bg-emerald-900/80 transition"
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#cfe4d9] bg-[#1e2c26] border border-[#6d9b85]/45 flex items-center gap-1.5 hover:bg-[#263830] transition"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>Open "{exportedDocLink.title}" in Docs</span>
@@ -791,24 +789,24 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
 
                 {/* TAB 3: CREATE NEW GOOGLE DOC */}
                 {activeTab === 'create' && (
-                  <div className="p-4 rounded-xl bg-slate-900/50 border border-slate-800 space-y-4">
-                    <h4 className="text-xs font-semibold text-slate-200 flex items-center gap-2">
-                      <Plus className="w-4 h-4 text-purple-400" />
+                  <div className="p-4 rounded-xl bg-[#1b2029] border border-[#b4c0d0]/16 space-y-4">
+                    <h4 className="text-xs font-semibold text-[#e6ecf5] flex items-center gap-2">
+                      <Plus className="w-4 h-4 text-[#c89b54]" />
                       <span>Create New Google Doc in Google Drive</span>
                     </h4>
-                    <p className="text-xs text-slate-400">
-                      Instantly initialize a new research draft or chapter manuscript in Google Docs. Once created, you
-                      can write your philosophical dialectic and ingest it back into this graph at any time.
+                    <p className="text-xs text-[#9aa6b8]">
+                      Initialize a new research draft or chapter manuscript in Google Docs. Once created, you
+                      can write your philosophical notes and import them back into this map at any time.
                     </p>
 
                     <div className="space-y-1.5 pt-1">
-                      <label className="text-[11px] font-mono text-slate-400 block">Manuscript Title</label>
+                      <label className="text-xs font-medium text-[#cbd5e1] block">Manuscript Title</label>
                       <input
                         type="text"
                         value={newDocTitle}
                         onChange={(e) => setNewDocTitle(e.target.value)}
                         placeholder="e.g. Chapter 18: The Trans-Nihiltheistic Turn"
-                        className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-purple-500"
+                        className="w-full px-3 py-2 text-xs bg-[#12151a] border border-[#b4c0d0]/18 rounded-lg text-[#e6ecf5] placeholder-[#6b778a] focus:outline-none focus:border-[#b4c0d0]/45"
                       />
                     </div>
 
@@ -817,14 +815,14 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                         type="button"
                         onClick={handleCreateNewDoc}
                         disabled={isCreatingDoc}
-                        className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-purple-600 hover:bg-purple-500 border border-purple-400/40 shadow-lg shadow-purple-900/30 flex items-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
+                        className="px-4 py-2 rounded-lg text-xs font-semibold text-[#e6ecf5] bg-[#2c3442] hover:bg-[#364052] border border-[#b4c0d0]/35 flex items-center gap-2 active:scale-95 disabled:opacity-50 cursor-pointer"
                       >
                         {isCreatingDoc ? (
                           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                         ) : (
                           <Plus className="w-3.5 h-3.5" />
                         )}
-                        <span>{isCreatingDoc ? 'Creating Doc...' : 'Create Google Doc'}</span>
+                        <span>{isCreatingDoc ? 'Creating Doc…' : 'Create Google Doc'}</span>
                       </button>
 
                       {(() => {
@@ -834,7 +832,7 @@ export const GoogleWorkspaceModal: React.FC<GoogleWorkspaceModalProps> = ({
                             href={safeCreatedHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-purple-300 bg-purple-950/70 border border-purple-500/50 flex items-center gap-1.5 hover:bg-purple-900/80 transition"
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#ead4ac] bg-[#2b2419] border border-[#c89b54]/45 flex items-center gap-1.5 hover:bg-[#362d1f] transition"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                             <span>Open "{createdDocLink.title}" in Docs</span>

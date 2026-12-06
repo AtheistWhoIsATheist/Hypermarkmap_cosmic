@@ -3,7 +3,7 @@
  *
  * Exports clean, unclipped, zero-UI-chrome artifacts directly from the active
  * graph geometry:
- *  - High-resolution SVG with radial orb glows, 4-point hub flares, cyan-to-violet
+ *  - High-resolution SVG with mineral orb glows, subtle hub flares, slate-to-steel
  *    cubic-bezier filaments, and XML-escaped typography (cosmic dark or transparent)
  *  - High-resolution 2x Retina PNG (cosmic dark or transparent)
  *  - Clean hierarchical Markdown outline
@@ -146,26 +146,26 @@ export function exportGraphToSvgString(
   lines.push(`  <title>${titleText}</title>`);
   lines.push('  <defs>');
   lines.push('    <radialGradient id="hm-bg" cx="50%" cy="48%" r="72%">');
-  lines.push('      <stop offset="0%" stop-color="#071122"/>');
-  lines.push('      <stop offset="55%" stop-color="#040812"/>');
-  lines.push('      <stop offset="100%" stop-color="#02040a"/>');
+  lines.push('      <stop offset="0%" stop-color="#1b2029"/>');
+  lines.push('      <stop offset="55%" stop-color="#151920"/>');
+  lines.push('      <stop offset="100%" stop-color="#12151a"/>');
   lines.push('    </radialGradient>');
-  lines.push('    <radialGradient id="hm-orb-cyan" cx="42%" cy="42%" r="58%">');
-  lines.push('      <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>');
-  lines.push('      <stop offset="35%" stop-color="#00f0ff" stop-opacity="0.92"/>');
-  lines.push('      <stop offset="68%" stop-color="#0284c7" stop-opacity="0.34"/>');
-  lines.push('      <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>');
+  lines.push('    <radialGradient id="hm-orb-primary" cx="42%" cy="42%" r="58%">');
+  lines.push('      <stop offset="0%" stop-color="#f4f7fb" stop-opacity="0.98"/>');
+  lines.push('      <stop offset="35%" stop-color="#cbd5e1" stop-opacity="0.90"/>');
+  lines.push('      <stop offset="68%" stop-color="#7e97b0" stop-opacity="0.32"/>');
+  lines.push('      <stop offset="100%" stop-color="#7e97b0" stop-opacity="0"/>');
   lines.push('    </radialGradient>');
-  lines.push('    <radialGradient id="hm-orb-violet" cx="42%" cy="42%" r="58%">');
-  lines.push('      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>');
-  lines.push('      <stop offset="38%" stop-color="#a78bfa" stop-opacity="0.9"/>');
-  lines.push('      <stop offset="70%" stop-color="#7c3aed" stop-opacity="0.3"/>');
-  lines.push('      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>');
+  lines.push('    <radialGradient id="hm-orb-secondary" cx="42%" cy="42%" r="58%">');
+  lines.push('      <stop offset="0%" stop-color="#f4f7fb" stop-opacity="0.94"/>');
+  lines.push('      <stop offset="38%" stop-color="#7e97b0" stop-opacity="0.88"/>');
+  lines.push('      <stop offset="70%" stop-color="#4e6175" stop-opacity="0.28"/>');
+  lines.push('      <stop offset="100%" stop-color="#4e6175" stop-opacity="0"/>');
   lines.push('    </radialGradient>');
   lines.push('    <linearGradient id="hm-filament" x1="0%" y1="0%" x2="100%" y2="100%">');
-  lines.push('      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.72"/>');
-  lines.push('      <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.58"/>');
-  lines.push('      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.72"/>');
+  lines.push('      <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.58"/>');
+  lines.push('      <stop offset="55%" stop-color="#7e97b0" stop-opacity="0.46"/>');
+  lines.push('      <stop offset="100%" stop-color="#9aa6b8" stop-opacity="0.54"/>');
   lines.push('    </linearGradient>');
   lines.push('  </defs>');
 
@@ -173,20 +173,20 @@ export function exportGraphToSvgString(
     lines.push(
       `  <rect x="${bounds.minX.toFixed(1)}" y="${bounds.minY.toFixed(1)}" width="${bounds.width.toFixed(1)}" height="${bounds.height.toFixed(1)}" fill="url(#hm-bg)"/>`
     );
-    // Faint concentric mandala rings centered on origin
-    lines.push('  <g fill="none" opacity="0.16">');
+    // Subtle concentric guide rings centered on origin
+    lines.push('  <g fill="none" opacity="0.14">');
     for (const ring of [265, 470, 690, 940]) {
-      lines.push(`    <circle cx="0" cy="0" r="${ring}" stroke="#00f0ff" stroke-width="0.9"/>`);
+      lines.push(`    <circle cx="0" cy="0" r="${ring}" stroke="#7e97b0" stroke-width="0.9"/>`);
     }
     lines.push('  </g>');
   }
 
-  // Layer 1: Sweeping cubic-bezier cyan-to-violet filaments
+  // Layer 1: Sweeping cubic-bezier mineral filaments
   lines.push('  <g fill="none" stroke-linecap="round">');
   for (const edge of renderedEdges) {
     const { cp1x, cp1y, cp2x, cp2y } = computeCosmicBezierControls(edge.sx, edge.sy, edge.tx, edge.ty);
     const strokeWidth = edge.highlighted ? '1.8' : '1.15';
-    const opacity = edge.highlighted ? '0.82' : '0.48';
+    const opacity = edge.highlighted ? '0.78' : '0.42';
     lines.push(
       `    <path d="M ${edge.sx.toFixed(1)} ${edge.sy.toFixed(1)} C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${edge.tx.toFixed(1)} ${edge.ty.toFixed(1)}" stroke="url(#hm-filament)" stroke-width="${strokeWidth}" opacity="${opacity}"/>`
     );
@@ -199,21 +199,21 @@ export function exportGraphToSvgString(
     const r = Math.max(4, node.radius || 9);
     const level = node.level ?? 0;
     const isHub = Boolean(node.isClusterHub || level <= 1);
-    const useCyan = isHub || level <= 1 || node.type === 'blockquote';
-    const gradId = useCyan ? 'hm-orb-cyan' : 'hm-orb-violet';
-    const haloR = r * (isHub ? 3.4 : 2.6);
+    const usePrimary = isHub || level <= 1 || node.type === 'blockquote';
+    const gradId = usePrimary ? 'hm-orb-primary' : 'hm-orb-secondary';
+    const haloR = r * (isHub ? 3.2 : 2.4);
 
     lines.push(`    <circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${haloR.toFixed(1)}" fill="url(#${gradId})"/>`);
     if (isHub) {
-      const flare = r * 2.8;
+      const flare = r * 2.4;
       lines.push(
-        `    <line x1="${(node.x - flare).toFixed(1)}" y1="${node.y.toFixed(1)}" x2="${(node.x + flare).toFixed(1)}" y2="${node.y.toFixed(1)}" stroke="#e0f7ff" stroke-width="1.2" opacity="0.52"/>`
+        `    <line x1="${(node.x - flare).toFixed(1)}" y1="${node.y.toFixed(1)}" x2="${(node.x + flare).toFixed(1)}" y2="${node.y.toFixed(1)}" stroke="#e6ecf5" stroke-width="1.1" opacity="0.38"/>`
       );
       lines.push(
-        `    <line x1="${node.x.toFixed(1)}" y1="${(node.y - flare).toFixed(1)}" x2="${node.x.toFixed(1)}" y2="${(node.y + flare).toFixed(1)}" stroke="#e0f7ff" stroke-width="1.2" opacity="0.52"/>`
+        `    <line x1="${node.x.toFixed(1)}" y1="${(node.y - flare).toFixed(1)}" x2="${node.x.toFixed(1)}" y2="${(node.y + flare).toFixed(1)}" stroke="#e6ecf5" stroke-width="1.1" opacity="0.38"/>`
       );
     }
-    lines.push(`    <circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${(r * 0.58).toFixed(1)}" fill="#ffffff" opacity="0.94"/>`);
+    lines.push(`    <circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="${(r * 0.58).toFixed(1)}" fill="#f4f7fb" opacity="0.92"/>`);
   }
   lines.push('  </g>');
 
@@ -282,9 +282,9 @@ export async function exportGraphToPngBlob(
       pixelHeight * 0.5,
       Math.max(pixelWidth, pixelHeight) * 0.85
     );
-    grad.addColorStop(0, '#071122');
-    grad.addColorStop(0.55, '#040812');
-    grad.addColorStop(1, '#02040a');
+    grad.addColorStop(0, '#1b2029');
+    grad.addColorStop(0.55, '#151920');
+    grad.addColorStop(1, '#12151a');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, pixelWidth, pixelHeight);
   }
@@ -334,8 +334,8 @@ export async function exportGraphToPngBlob(
     const isHub = Boolean(n.isClusterHub || (n.level ?? 0) <= 1);
     orbCache.drawOrb(ctx, n.x, n.y, {
       radius: Math.max(4, n.radius || 9),
-      coreColor: n.color || (isHub ? '#00f0ff' : '#a78bfa'),
-      haloColor: isHub ? '#00f0ff' : '#8b5cf6',
+      coreColor: n.color || (isHub ? '#cbd5e1' : '#7e97b0'),
+      haloColor: isHub ? '#cbd5e1' : '#7e97b0',
       isHub,
       state: n.isFolded ? 'collapsed' : 'normal',
     });

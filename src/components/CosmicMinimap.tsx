@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import type { PositionedVisualNode, ViewportCamera } from '../utils/graphSpatialEngine';
+import { SCHOLARLY_TOOLTIPS } from '../utils/scholarlyLabels';
 
 interface CosmicMinimapProps {
   nodes: PositionedVisualNode[];
@@ -21,7 +22,6 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
   const minimapCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDraggingRef = useRef(false);
 
-  // Compute bounding box of all nodes with safety margins
   const bounds = React.useMemo(() => {
     if (!nodes || nodes.length === 0) {
       return { minX: -600, maxX: 600, minY: -400, maxY: 400, width: 1200, height: 800 };
@@ -60,7 +60,6 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
     };
   }, [nodes]);
 
-  // Render Minimap
   useEffect(() => {
     const canvas = minimapCanvasRef.current;
     if (!canvas) return;
@@ -72,15 +71,15 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
 
     ctx.clearRect(0, 0, w, h);
 
-    // Deep cosmic background
+    // Smoky gunmetal backdrop
     const bgGrad = ctx.createLinearGradient(0, 0, w, h);
-    bgGrad.addColorStop(0, '#0B0E14');
-    bgGrad.addColorStop(1, '#121824');
+    bgGrad.addColorStop(0, '#12151a');
+    bgGrad.addColorStop(1, '#181c24');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // Grid lines
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+    // Subtle hairline grid
+    ctx.strokeStyle = 'rgba(180, 192, 208, 0.045)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 20; x < w; x += 20) {
@@ -93,7 +92,6 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
     }
     ctx.stroke();
 
-    // Scale world coordinates to minimap coordinates
     const scaleX = (w - 16) / bounds.width;
     const scaleY = (h - 16) / bounds.height;
     const mapScale = Math.min(scaleX, scaleY);
@@ -106,27 +104,27 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
       my: offsetY + (wy - bounds.minY) * mapScale
     });
 
-    // Draw nodes as dots
+    // Mineral note dots
     for (let i = 0; i < nodes.length; i++) {
       const node = nodes[i];
       if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) continue;
       const { mx, my } = worldToMap(node.x, node.y);
 
-      let dotColor = '#38bdf8'; // Cyan default
+      let dotColor = '#7e97b0';
       let dotR = 1.5;
 
       if (node.isClusterHub || node.nodeKind === 'document-hub') {
-        dotColor = '#34d399'; // Emerald
-        dotR = 3;
+        dotColor = '#6d9b85';
+        dotR = 2.8;
       } else if (node.nodeKind === 'section') {
-        dotColor = '#818cf8'; // Indigo
-        dotR = 2.2;
+        dotColor = '#cbd5e1';
+        dotR = 2.1;
       } else if (node.nodeKind === 'unresolved-reference') {
-        dotColor = '#fbbf24'; // Amber
+        dotColor = '#c89b54';
         dotR = 1.8;
-      } else if (node.color?.includes('#f43f5e')) {
-        dotColor = '#f43f5e'; // Rose
-        dotR = 2;
+      } else if (node.color?.includes('#b85c5c')) {
+        dotColor = '#b85c5c';
+        dotR = 1.9;
       }
 
       ctx.fillStyle = dotColor;
@@ -135,12 +133,11 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
       ctx.fill();
     }
 
-    // Draw Viewport Frustum Box
+    // Viewport rectangle
     const safeScale = Number.isFinite(viewport.scale) && viewport.scale > 0 ? viewport.scale : 0.85;
     const safeW = canvasWidth > 0 ? canvasWidth : 1000;
     const safeH = canvasHeight > 0 ? canvasHeight : 700;
 
-    // World coordinates of current screen viewport
     const viewWorldLeft = -viewport.x / safeScale;
     const viewWorldTop = -viewport.y / safeScale;
     const viewWorldRight = viewWorldLeft + safeW / safeScale;
@@ -154,19 +151,16 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
     const boxW = Math.max(8, Math.min(w - 4, bottomRight.mx - topLeft.mx));
     const boxH = Math.max(8, Math.min(h - 4, bottomRight.my - topLeft.my));
 
-    // Viewport box fill and glow border
-    ctx.fillStyle = 'rgba(0, 240, 255, 0.08)';
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.08)';
     ctx.fillRect(boxX, boxY, boxW, boxH);
 
-    ctx.strokeStyle = '#00f0ff';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.4;
     ctx.strokeRect(boxX, boxY, boxW, boxH);
 
-    // Corner accents
-    ctx.strokeStyle = '#34d399';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#c89b54';
+    ctx.lineWidth = 1.8;
     const arm = 3;
-    // Top-left
     ctx.beginPath();
     ctx.moveTo(boxX, boxY + arm);
     ctx.lineTo(boxX, boxY);
@@ -174,7 +168,6 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
     ctx.stroke();
   }, [nodes, viewport, canvasWidth, canvasHeight, bounds]);
 
-  // Handle click or drag on minimap to pan main viewport
   const handleMinimapInteraction = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
       const canvas = minimapCanvasRef.current;
@@ -195,7 +188,6 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
       const offsetX = 8 + (w - 16 - bounds.width * mapScale) / 2;
       const offsetY = 8 + (h - 16 - bounds.height * mapScale) / 2;
 
-      // Map click coordinate back to world coordinates
       const worldX = bounds.minX + (clickX - offsetX) / mapScale;
       const worldY = bounds.minY + (clickY - offsetY) / mapScale;
       if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) return;
@@ -207,15 +199,15 @@ export const CosmicMinimap: React.FC<CosmicMinimapProps> = ({
 
   return (
     <div
-      className={`relative rounded-xl overflow-hidden border border-white/10 shadow-[0_8px_24px_rgba(0,0,0,0.6)] bg-[#0B0E14]/90 backdrop-blur-md ${className}`}
-      title="Cosmic Minimap (Click or drag to navigate)"
+      className={`relative rounded-xl overflow-hidden border border-[#b4c0d0]/20 shadow-[0_10px_28px_rgba(0,0,0,0.52)] bg-[#181c24]/88 backdrop-blur-md ${className}`}
+      title={SCHOLARLY_TOOLTIPS.overviewMap}
     >
-      <div className="flex items-center justify-between px-2.5 py-1 bg-[#121824]/80 border-b border-white/10 text-[10px] font-mono text-slate-300">
-        <span className="flex items-center gap-1.5 text-cyan-300">
-          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-          Minimap
+      <div className="flex items-center justify-between px-2.5 py-1 bg-[#1b2029]/90 border-b border-[#b4c0d0]/12 text-[10px] font-sans text-[#9aa6b8]">
+        <span className="flex items-center gap-1.5 text-[#e6ecf5] font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#cbd5e1]" />
+          Overview Map
         </span>
-        <span className="text-slate-400 text-[9px]">{nodes.length} nodes</span>
+        <span className="text-[#6b778a] text-[10px]">{nodes.length.toLocaleString()} notes</span>
       </div>
       <canvas
         ref={minimapCanvasRef}
