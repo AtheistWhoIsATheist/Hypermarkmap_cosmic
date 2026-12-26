@@ -87,23 +87,29 @@ export interface PhilosopherChatDrawerProps {
   onFocusNode: (nodeId: string) => void;
   incomingCompanionPrompt?: IncomingCompanionPrompt | null;
   onConsumeCompanionPrompt?: () => void;
+  /** Embed directly inside the Right Sidebar instead of a floating overlay */
+  embedded?: boolean;
+  /** Controlled expanded state when embedded inside the Right Sidebar */
+  isExpanded?: boolean;
+  /** Toggle callback when embedded inside the Right Sidebar */
+  onToggleExpanded?: (nextExpanded: boolean) => void;
 }
 
 const ROLE_OPTIONS: Array<{ id: ScholarlyRoleId; label: string; hint: string }> = [
   {
     id: 'synthesis',
-    label: 'Synthesis',
+    label: 'Emergent Logos',
     hint: 'Constructive Nihiltheistic synthesis grounded in Journal314 & REN',
   },
   {
     id: 'critic',
-    label: 'Critic',
-    hint: 'Adversarial philosophical stress-testing, counter-arguments, and warrant review',
+    label: 'Apophatic Critic',
+    hint: 'Adversarial philosophical stress-testing, counter-arguments, and anchor review',
   },
   {
     id: 'cartographer',
     label: 'Cartographer',
-    hint: 'Map navigation, bridge concepts, unlinked notes, and next reading paths',
+    hint: 'Map navigation, bridge concepts, unlinked nodes, and next reading paths',
   },
 ];
 
@@ -167,10 +173,25 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
   onFocusNode,
   incomingCompanionPrompt = null,
   onConsumeCompanionPrompt,
+  embedded = false,
+  isExpanded,
+  onToggleExpanded,
 }) => {
   const initialPersisted = useMemo(() => loadPersistedChatState(), []);
 
-  const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [internalOpen, setInternalOpen] = useState<boolean>(false);
+  const isOpen = typeof isExpanded === 'boolean' ? isExpanded : internalOpen;
+  const setOpenState = useCallback(
+    (next: boolean) => {
+      if (onToggleExpanded) {
+        onToggleExpanded(next);
+      } else {
+        setInternalOpen(next);
+      }
+    },
+    [onToggleExpanded]
+  );
+
   const [messages, setMessages] = useState<PersistedChatMessage[]>(initialPersisted.messages);
   const [roleMode, setRoleMode] = useState<ScholarlyRoleId>(initialPersisted.roleMode);
   const [modelTier, setModelTier] = useState<ModelTierId>(initialPersisted.modelTier);
@@ -200,13 +221,13 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
   const lastPrefilledPromptRef = useRef<string>('');
   const lastConsumedPromptIdRef = useRef<string | null>(null);
 
-  // Open Companion and load verified evidence prompt without silently overwriting unrelated user drafts
+  // Open Companion and load verified testimony prompt without silently overwriting unrelated user drafts
   useEffect(() => {
     if (!incomingCompanionPrompt) return;
     if (incomingCompanionPrompt.id === lastConsumedPromptIdRef.current) return;
     lastConsumedPromptIdRef.current = incomingCompanionPrompt.id;
 
-    setIsOpen(true);
+    setOpenState(true);
     const currentTrimmed = draftRef.current.trim();
     const prevPrefillTrimmed = lastPrefilledPromptRef.current.trim();
 
@@ -227,7 +248,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       });
     }
     onConsumeCompanionPrompt?.();
-  }, [incomingCompanionPrompt, onConsumeCompanionPrompt]);
+  }, [incomingCompanionPrompt, onConsumeCompanionPrompt, setOpenState]);
 
   // Track viewport width for safe < 1320px spatial arbitration
   useEffect(() => {
@@ -637,7 +658,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      setIsOpen(false);
+      setOpenState(false);
     }
   }, []);
 
@@ -646,7 +667,7 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       e.stopPropagation();
       if (e.key === 'Escape') {
         e.preventDefault();
-        setIsOpen(false);
+        setOpenState(false);
         return;
       }
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -773,47 +794,564 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
   const modeDisplayLabel =
     activeMode === 'sqlite' ? 'Library' : activeMode === 'markdown' ? 'Markdown' : 'Sample';
 
-  // Collapsed Floating Launcher
-  if (!isOpen) {
+  // Embedded Right-Sidebar Philosophical Companion (zero floating canvas overlay)
+  if (embedded) {
     return (
-      <div
+      <section
         data-chat-drawer="true"
-        className={`fixed bottom-[4.5rem] right-4 ${shiftClass} ${motionClass}`}
+        aria-label="Philosophical Companion"
+        onKeyDown={handleDrawerKeyDown}
+        className="shrink-0 border-t border-white/[0.08] bg-[#181B20] text-[#E6E8EC] flex flex-col"
       >
-        <button
-          type="button"
-          onClick={() => {
-            setIsOpen(true);
-            window.setTimeout(() => textareaRef.current?.focus(), 60);
-          }}
-          aria-label="Open Philosophical Companion"
-          title={SCHOLARLY_TOOLTIPS.companionTrigger}
-          className="group flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#181c24]/90 hover:bg-[#242b37]/95 text-[#e6ecf5] border border-[#b4c0d0]/22 hover:border-[#cbd5e1]/45 backdrop-blur-[18px] shadow-[0_14px_38px_rgba(0,0,0,0.58)] transition-colors cursor-pointer"
-        >
-          <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#12151a] border border-[#c89b54]/45 font-serif text-[14px] font-semibold text-[#c89b54]">
-            Ω
-          </span>
-          <div className="flex flex-col items-start text-left">
-            <span className="text-[12px] font-semibold tracking-wide text-[#e6ecf5] leading-none">
-              Philosophical Companion
-            </span>
-            <span className="text-[10px] font-sans text-[#9aa6b8] leading-tight mt-0.5 max-w-[168px] truncate">
-              {selectedNode
-                ? selectedNode.title
-                : `${modeDisplayLabel} · ${totalNodeCount.toLocaleString()} notes`}
-            </span>
-          </div>
-          {messages.length > 0 && (
-            <span
-              title={SCHOLARLY_TOOLTIPS.companionBadge}
-              className="ml-0.5 px-1.5 py-0.5 rounded bg-[#242b37] border border-[#b4c0d0]/25 font-mono text-[10px] text-[#e6ecf5]"
-            >
-              {messages.length}
-            </span>
+        {/* Tactile Show/Hide Collapse Control Bar */}
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-[#181B20]">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !isOpen;
+              setOpenState(next);
+              if (next) {
+                window.setTimeout(() => textareaRef.current?.focus(), 140);
+              }
+            }}
+            aria-expanded={isOpen}
+            aria-label={isOpen ? 'Hide Companion' : 'Show Companion'}
+            className="flex-1 min-w-0 flex items-center justify-between gap-2.5 min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] transition-colors cursor-pointer text-left"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#111317] border border-[#c89b54]/40 font-serif text-[14px] font-semibold text-[#c89b54] shrink-0">
+                Ω
+              </span>
+              <div className="min-w-0">
+                <div className="text-[12px] font-semibold text-[#E6E8EC] leading-tight truncate">
+                  Philosophical Companion
+                </div>
+                <div className="text-[10.5px] text-[#949BA8] leading-tight truncate">
+                  {isOpen
+                    ? `${modeDisplayLabel}${activeMode === 'sqlite' && includeWikiVault ? ' + Vault' : ''}`
+                    : selectedNode
+                    ? `Inquiry ready · ${selectedNode.title}`
+                    : 'Expand for grounded inquiry'}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {messages.length > 0 && (
+                <span
+                  title={SCHOLARLY_TOOLTIPS.companionBadge}
+                  className="px-1.5 py-0.5 rounded bg-[#111317] border border-white/[0.08] font-mono text-[10px] text-[#E6E8EC]"
+                >
+                  {messages.length}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#E6E8EC]">
+                <span>{isOpen ? 'Hide Companion' : 'Show Companion'}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-[#949BA8] transition-transform duration-200 ${
+                    isOpen ? 'rotate-0' : 'rotate-180'
+                  }`}
+                />
+              </span>
+            </div>
+          </button>
+
+          {isOpen && (messages.length > 0 || errorBanner) && (
+            <div className="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleCopyMarkdown()}
+                disabled={messages.length === 0}
+                title="Copy conversation as Markdown"
+                aria-label="Copy conversation as Markdown"
+                className="p-2 rounded-lg text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#22262E] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                {copiedMarkdown ? (
+                  <Check className="w-3.5 h-3.5 text-[#6d9b85]" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportMarkdown}
+                disabled={messages.length === 0}
+                title="Export conversation (.md)"
+                aria-label="Export conversation as Markdown file"
+                className="p-2 rounded-lg text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#22262E] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleClearThread}
+                disabled={messages.length === 0 && !errorBanner}
+                title="Clear dialogue"
+                aria-label="Clear dialogue"
+                className="p-2 rounded-lg text-[#949BA8] hover:text-[#c89b54] hover:bg-[#22262E] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
           )}
-        </button>
-      </div>
+        </div>
+
+        {/* Smooth Cubic-Bezier Collapsible Companion Body (Zero Wasted Space When Collapsed) */}
+        <div
+          className="companion-collapse-shell"
+          data-expanded={isOpen ? 'true' : 'false'}
+          aria-hidden={!isOpen}
+        >
+          <div className="companion-collapse-inner flex flex-col border-t border-white/[0.08]">
+            {/* Compact Role & Reasoning Depth Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-white/[0.08] bg-[#181B20] shrink-0">
+              <div
+                role="group"
+                aria-label="Scholarly Role"
+                className="flex items-center rounded-lg bg-[#111317] p-0.5 border border-white/[0.08]"
+              >
+                {ROLE_OPTIONS.map((role) => {
+                  const active = roleMode === role.id;
+                  return (
+                    <button
+                      key={role.id}
+                      type="button"
+                      title={role.hint}
+                      onClick={() => setRoleMode(role.id)}
+                      className={`px-2 py-1 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#22262E] text-[#e6c88f] border border-[#c89b54]/35'
+                          : 'text-[#949BA8] hover:text-[#E6E8EC] border border-transparent'
+                      }`}
+                    >
+                      {role.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                role="group"
+                aria-label="Reasoning Depth"
+                className="flex items-center rounded-lg bg-[#111317] p-0.5 border border-white/[0.08]"
+              >
+                {MODEL_TIER_OPTIONS.map((tier) => {
+                  const active = modelTier === tier.id;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      title={tier.modelHint}
+                      onClick={() => setModelTier(tier.id)}
+                      className={`px-1.5 py-1 rounded-md font-sans text-[10px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#22262E] text-[#E6E8EC] border border-white/[0.16]'
+                          : 'text-[#949BA8] hover:text-[#E6E8EC] border border-transparent'
+                      }`}
+                    >
+                      {tier.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Active Anchor Strip */}
+            <div className="flex items-center justify-between gap-2 px-3.5 py-1.5 border-b border-white/[0.08] bg-[#111317]/80 text-[11px] shrink-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <BookOpen className="w-3.5 h-3.5 text-[#949BA8] shrink-0" />
+                {liveRetrieval ? (
+                  <span className="font-sans text-[11px] text-[#E6E8EC] truncate">
+                    Attested: {liveRetrieval.retrievedCount} notes · {liveRetrieval.quoteCount} testimonies
+                  </span>
+                ) : effectiveSelectedContext ? (
+                  <span className="text-[#E6E8EC] truncate" title={effectiveSelectedContext.label}>
+                    <span className="text-[#949BA8] text-[10px] mr-1">Anchor:</span>
+                    {effectiveSelectedContext.label}
+                  </span>
+                ) : (
+                  <span className="text-[#949BA8] truncate text-[11px]">
+                    {graphNodes.length.toLocaleString()} of {totalNodeCount.toLocaleString()} nodes active
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <div
+                  role="group"
+                  aria-label="Response Depth"
+                  className="flex items-center rounded bg-[#181B20] p-0.5 border border-white/[0.08]"
+                >
+                  {INTENSITY_OPTIONS.map((opt) => {
+                    const active = processingIntensity === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        title={opt.hint}
+                        onClick={() => setProcessingIntensity(opt.id)}
+                        className={`px-1.5 py-0.5 rounded text-[9.5px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#22262E] text-[#e6c88f] border border-[#c89b54]/35'
+                            : 'text-[#949BA8] hover:text-[#E6E8EC] border border-transparent'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {serializedContext.selectedNodeContext && (
+                  <label
+                    className="flex items-center gap-1 text-[10.5px] text-[#949BA8] shrink-0 cursor-pointer select-none"
+                    title="Anchor inquiry to the active node"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={includeSelectedNode}
+                      onChange={(e) => setIncludeSelectedNode(e.target.checked)}
+                      className="accent-[#cbd5e1] w-3 h-3 rounded cursor-pointer"
+                    />
+                    <span>Anchor</span>
+                  </label>
+                )}
+              </div>
+            </div>
+
+            {/* Scrollable Dialogue Feed (iOS Momentum Safe) */}
+            <div
+              ref={scrollContainerRef}
+              className="ios-scroll max-h-[34vh] min-h-[168px] overflow-y-auto px-3.5 py-3 space-y-3 bg-[#111317]"
+            >
+              {messages.length === 0 ? (
+                <div className="space-y-3 py-1">
+                  <div className="space-y-1">
+                    <p className="font-serif text-[14px] text-[#E6E8EC] leading-snug">
+                      {effectiveSelectedContext
+                        ? `Inquiring into “${effectiveSelectedContext.label}”`
+                        : 'Nihiltheistic Corpus Inquiry'}
+                    </p>
+                    <p className="text-[11.5px] leading-relaxed text-[#949BA8]">
+                      Explore cross-corpus resonances, test apophatic anchors, or summon attested testimonies from the 53-thinker canon.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#949BA8]">
+                      Suggested Inquiries
+                    </div>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {quickChips.slice(0, 3).map((chip) => (
+                        <button
+                          key={chip.id}
+                          type="button"
+                          disabled={isStreaming}
+                          onClick={() => void submitPrompt(chip.prompt)}
+                          className="text-left px-3 py-2 rounded-lg bg-[#181B20] hover:bg-[#22262E] border border-white/[0.08] text-[11.5px] text-[#E6E8EC] transition-colors cursor-pointer"
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                messages.map((msg) => {
+                  const isActiveStreamMsg = isStreaming && msg.id === streamingMessageId;
+                  if (msg.role === 'user') {
+                    return (
+                      <div key={msg.id} className="flex flex-col items-end space-y-1">
+                        {msg.focusedNodeLabel && (
+                          <span className="text-[10px] text-[#949BA8] max-w-[85%] truncate">
+                            Node: {msg.focusedNodeLabel}
+                          </span>
+                        )}
+                        <div className="max-w-[90%] px-3 py-2 rounded-xl bg-[#22262E] border border-white/[0.08] text-[12.5px] leading-relaxed text-[#E6E8EC] whitespace-pre-wrap break-words">
+                          {msg.content}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const citations: VerifiedCitation[] = msg.citedNodes || [];
+
+                  return (
+                    <article
+                      key={msg.id}
+                      className="space-y-2 pb-3 border-b border-white/[0.08] last:border-b-0"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#949BA8]">
+                        <span className="text-[#c89b54] uppercase tracking-wider">
+                          Ω · {msg.roleMode || roleMode}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {msg.stopped && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#c89b54]/15 border border-[#c89b54]/35 text-[#e6c88f] text-[9.5px]">
+                              [Stopped]
+                            </span>
+                          )}
+                          {typeof msg.retrievedCount === 'number' && (
+                            <span>
+                              {msg.retrievedCount} notes · {msg.quoteCount ?? 0} testimonies
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {msg.content ? (
+                        renderMessageBlocks(msg)
+                      ) : isActiveStreamMsg ? (
+                        <div className="flex items-center gap-2 py-1 text-[12px] text-[#949BA8]">
+                          <Loader2 className="w-3.5 h-3.5 text-[#E6E8EC] animate-spin shrink-0" />
+                          <span>
+                            {liveRetrieval
+                              ? `Synthesizing across ${liveRetrieval.retrievedCount} attested nodes…`
+                              : 'Retrieving corpus testimonies…'}
+                          </span>
+                        </div>
+                      ) : null}
+
+                      {isActiveStreamMsg && msg.content && (
+                        <div className="flex items-center gap-1.5 text-[10.5px] text-[#949BA8]">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          <span>Composing…</span>
+                        </div>
+                      )}
+
+                      {msg.fallbackNotice && (
+                        <div className="flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#c89b54]/10 border border-[#c89b54]/30 text-[11px] text-[#e6c88f]">
+                          <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                          <span>{msg.fallbackNotice}</span>
+                        </div>
+                      )}
+
+                      {msg.quoteAudit && msg.quoteAudit.unverifiedCount > 0 && (
+                        <div className="flex items-start gap-1.5 px-2.5 py-1 rounded-lg bg-[#c89b54]/10 border border-[#c89b54]/25 text-[10.5px] text-[#e6c88f]">
+                          <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                          <span>
+                            {msg.quoteAudit.unverifiedCount} quoted span
+                            {msg.quoteAudit.unverifiedCount === 1 ? '' : 's'} not matched verbatim in retrieved corpus.
+                          </span>
+                        </div>
+                      )}
+
+                      {citations.length > 0 && (
+                        <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-medium text-[#949BA8] mr-0.5">
+                            Cited Nodes:
+                          </span>
+                          {citations.map((cit) => (
+                            <button
+                              key={`${msg.id}_cit_${cit.id}`}
+                              type="button"
+                              onClick={() => onFocusNode(cit.id)}
+                              title={`Center ${cit.label}`}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#181B20] hover:bg-[#22262E] border border-white/[0.08] text-[11px] text-[#E6E8EC] transition-colors cursor-pointer"
+                            >
+                              <Compass className="w-3 h-3 text-[#c89b54] shrink-0" />
+                              <span className="max-w-[160px] truncate">{cit.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {!isActiveStreamMsg && (msg.groundingMode || msg.governanceReport) && (
+                        <div className="space-y-1.5 pt-0.5">
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-[#949BA8]">
+                            <span>
+                              Attested in: {formatGroundingLabel(msg.groundingMode)}
+                              {msg.governanceReport
+                                ? ` · ${msg.governanceReport.counterEvidenceCount} counter-witnesses`
+                                : ''}
+                            </span>
+                            {msg.governanceReport && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedGovernanceIds((prev) => ({
+                                    ...prev,
+                                    [msg.id]: !prev[msg.id],
+                                  }))
+                                }
+                                className="text-[#949BA8] hover:text-[#E6E8EC] cursor-pointer"
+                              >
+                                {expandedGovernanceIds[msg.id] ? 'Hide Checks' : 'Method Checks'}
+                              </button>
+                            )}
+                          </div>
+
+                          {msg.governanceReport && expandedGovernanceIds[msg.id] && (
+                            <div className="p-2.5 rounded-lg bg-[#181B20] border border-white/[0.08] space-y-1.5 text-[10px] font-mono text-[#949BA8]">
+                              <div className="flex items-center justify-between text-[#E6E8EC]">
+                                <span>{msg.governanceReport.primaryMethod}</span>
+                                <span className="text-[#c89b54]">{msg.governanceReport.processingIntensity}</span>
+                              </div>
+                              <div className="grid grid-cols-2 gap-1 pt-1 border-t border-white/[0.08]">
+                                {msg.governanceReport.completionGates.gates.map((g) => (
+                                  <div key={g.id} className="flex items-center justify-between gap-1 truncate">
+                                    <span className="truncate text-[#949BA8]">{g.id.split('_')[0]}</span>
+                                    <span
+                                      className={
+                                        g.status === 'SATISFIED'
+                                          ? 'text-[#6d9b85]'
+                                          : g.status === 'UNSATISFIED'
+                                          ? 'text-[#c89b54]'
+                                          : 'text-[#949BA8]'
+                                      }
+                                    >
+                                      {g.status === 'NOT_APPLICABLE' ? 'N/A' : g.status}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })
+              )}
+
+              {errorBanner && (
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-xl bg-[#b85c5c]/14 border border-[#b85c5c]/40 space-y-1.5"
+                >
+                  <div className="flex items-start gap-2 text-[12px] text-[#e8b4b4]">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <p className="leading-snug">{errorBanner.message}</p>
+                      {errorBanner.setupHint && (
+                        <p className="text-[11px] text-[#E6E8EC]/85">{errorBanner.setupHint}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setErrorBanner(null)}
+                      className="px-2 py-1 rounded-md text-[10.5px] text-[#949BA8] hover:text-[#E6E8EC] cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void submitPrompt(errorBanner.retryPrompt, { isRetry: true })}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[11px] font-medium text-[#E6E8EC] cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Retry</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Embedded Composer */}
+            <footer className="p-3 border-t border-white/[0.08] bg-[#181B20] shrink-0 space-y-2">
+              {pendingDraftConflict && (
+                <div
+                  role="status"
+                  className="rounded-lg bg-[#22262E] border border-[#c89b54]/45 px-2.5 py-2 space-y-1.5"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[10.5px] font-semibold text-[#E6E8EC]">
+                      Testimony prompt ready
+                      {pendingDraftConflict.targetTitle ? ` — ${pendingDraftConflict.targetTitle}` : ''}
+                    </div>
+                    <p className="text-[10px] text-[#949BA8] leading-snug mt-0.5">
+                      Your current draft was preserved. Replace it or append this inquiry prompt.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPendingDraftConflict(null)}
+                      className="px-2 py-1 rounded text-[10px] text-[#949BA8] hover:text-[#E6E8EC] cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextPrompt = pendingDraftConflict.prompt;
+                        setDraft((prev) => `${prev.trimEnd()}\n\n${nextPrompt}`);
+                        setPendingDraftConflict(null);
+                        textareaRef.current?.focus();
+                      }}
+                      className="px-2 py-1 rounded bg-[#181B20] hover:bg-[#2A2F3A] border border-white/[0.08] text-[10px] font-medium text-[#E6E8EC] cursor-pointer"
+                    >
+                      Append
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextPrompt = pendingDraftConflict.prompt;
+                        setDraft(nextPrompt);
+                        lastPrefilledPromptRef.current = nextPrompt;
+                        setPendingDraftConflict(null);
+                        textareaRef.current?.focus();
+                      }}
+                      className="px-2 py-1 rounded bg-[#c89b54]/20 hover:bg-[#c89b54]/30 border border-[#c89b54]/50 text-[10px] font-medium text-[#f3dfb8] cursor-pointer"
+                    >
+                      Replace Draft
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-end gap-2 rounded-xl bg-[#111317] border border-white/[0.08] focus-within:border-white/[0.22] px-2.5 py-1.5 transition-colors">
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  value={draft}
+                  disabled={isStreaming}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={handleComposerKeyDown}
+                  placeholder={
+                    effectiveSelectedContext
+                      ? `Inquire into “${effectiveSelectedContext.label.slice(0, 28)}”…`
+                      : 'Inquire across testimonies, resonances, or apophatic anchors…'
+                  }
+                  aria-label="Message the Philosophical Companion"
+                  className="flex-1 resize-none bg-transparent text-[13px] leading-snug text-[#E6E8EC] placeholder-[#949BA8]/70 focus:outline-none py-1.5 max-h-[112px]"
+                />
+
+                {isStreaming ? (
+                  <button
+                    type="button"
+                    onClick={handleStopStreaming}
+                    title="Stop streaming"
+                    aria-label="Stop streaming"
+                    className="flex items-center justify-center w-9 h-9 rounded-lg bg-[#c89b54]/20 hover:bg-[#c89b54]/32 border border-[#c89b54]/45 text-[#e6c88f] shrink-0 transition-colors cursor-pointer"
+                  >
+                    <Square className="w-3.5 h-3.5 fill-current" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void submitPrompt(draft)}
+                    disabled={!draft.trim()}
+                    title="Send inquiry (Enter)"
+                    aria-label="Send inquiry"
+                    className="flex items-center justify-center w-9 h-9 rounded-lg bg-[#22262E] hover:bg-[#2A2F3A] disabled:opacity-35 disabled:cursor-not-allowed border border-white/[0.12] text-[#E6E8EC] shrink-0 transition-colors cursor-pointer"
+                  >
+                    <ArrowUp className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </footer>
+          </div>
+        </div>
+      </section>
     );
+  }
+
+  // Legacy standalone fallback (unused in primary workspace where embedded right-sidebar mode is active)
+  if (!isOpen) {
+    return null;
   }
 
   return (
@@ -821,503 +1359,38 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
       data-chat-drawer="true"
       aria-label="JOURNAL314 Ω Philosophical Companion"
       onKeyDown={handleDrawerKeyDown}
-      className={`fixed bottom-[4.5rem] right-4 w-[min(410px,calc(100vw-2rem))] h-[min(540px,calc(100vh-11rem))] flex flex-col rounded-2xl bg-[#181c24]/92 backdrop-blur-[18px] border border-[#b4c0d0]/20 ${
-        rightPanelOpen && viewportWidth < 1320
-          ? 'shadow-[0_28px_84px_rgba(0,0,0,0.82)]'
-          : 'shadow-[0_24px_64px_-12px_rgba(0,0,0,0.72)]'
-      } text-[#e6ecf5] overflow-hidden ${shiftClass} ${motionClass}`}
+      className={`fixed bottom-[4.5rem] right-4 w-[min(410px,calc(100vw-2rem))] h-[min(540px,calc(100vh-11rem))] flex flex-col rounded-2xl bg-[#181B20]/95 backdrop-blur-[14px] border border-white/[0.08] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.72)] text-[#E6E8EC] overflow-hidden ${shiftClass} ${motionClass}`}
     >
-      {/* Top Header */}
-      <header className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#b4c0d0]/14 bg-[#1b2029]/95 shrink-0">
+      <header className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/[0.08] bg-[#22262E] shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#12151a] border border-[#c89b54]/45 font-serif text-[14px] font-semibold text-[#c89b54] shrink-0">
+          <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[#111317] border border-[#c89b54]/45 font-serif text-[14px] font-semibold text-[#c89b54] shrink-0">
             Ω
           </span>
-          <div className="min-w-0">
-            <h2 className="font-serif text-[13.5px] font-semibold tracking-wide text-[#e6ecf5] truncate leading-tight">
-              Ω Philosophical Companion
-            </h2>
-            <p className="font-sans text-[10.5px] text-[#9aa6b8] truncate leading-tight">
-              JOURNAL314 · {modeDisplayLabel}
-              {activeMode === 'sqlite' && includeWikiVault ? ' + Wiki Vault' : ''}
-            </p>
-          </div>
+          <h2 className="font-serif text-[13.5px] font-semibold text-[#E6E8EC] truncate">
+            Ω Philosophical Companion
+          </h2>
         </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleCopyMarkdown()}
-            disabled={messages.length === 0}
-            title="Copy conversation as Markdown"
-            aria-label="Copy conversation as Markdown"
-            className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            {copiedMarkdown ? (
-              <Check className="w-3.5 h-3.5 text-[#6d9b85]" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={handleExportMarkdown}
-            disabled={messages.length === 0}
-            title="Export conversation (.md)"
-            aria-label="Export conversation as Markdown file"
-            className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleClearThread}
-            disabled={messages.length === 0 && !errorBanner}
-            title="Clear dialogue"
-            aria-label="Clear dialogue"
-            className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#c89b54] hover:bg-[#242b37] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsOpen(false)}
-            title="Collapse Companion (Esc)"
-            aria-label="Collapse Companion"
-            className="p-1.5 rounded-lg text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition-colors cursor-pointer"
-          >
-            <ChevronDown className="w-4 h-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setOpenState(false)}
+          aria-label="Hide Companion"
+          className="p-1.5 rounded-lg text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#181B20] transition-colors cursor-pointer"
+        >
+          <ChevronDown className="w-4 h-4" />
+        </button>
       </header>
-
-      {/* Role & Model Tier Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#b4c0d0]/12 bg-[#181c24]/95 shrink-0">
-        <div
-          role="group"
-          aria-label="Scholarly Role"
-          className="flex items-center rounded-lg bg-[#12151a] p-0.5 border border-[#b4c0d0]/14"
-        >
-          {ROLE_OPTIONS.map((role) => {
-            const active = roleMode === role.id;
-            return (
-              <button
-                key={role.id}
-                type="button"
-                title={role.hint}
-                onClick={() => setRoleMode(role.id)}
-                className={`px-2 py-1 rounded-md text-[10.5px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#2c3442] text-[#e6c88f] border border-[#c89b54]/40'
-                    : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
-                }`}
-              >
-                {role.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div
-          role="group"
-          aria-label="Reasoning Depth"
-          className="flex items-center rounded-lg bg-[#12151a] p-0.5 border border-[#b4c0d0]/14"
-        >
-          {MODEL_TIER_OPTIONS.map((tier) => {
-            const active = modelTier === tier.id;
-            return (
-              <button
-                key={tier.id}
-                type="button"
-                title={tier.modelHint}
-                onClick={() => setModelTier(tier.id)}
-                className={`px-1.5 py-1 rounded-md font-sans text-[10px] font-medium transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#2c3442] text-[#e6ecf5] border border-[#cbd5e1]/40'
-                    : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
-                }`}
-              >
-                {tier.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Live Grounding Context Strip */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-1.5 border-b border-[#b4c0d0]/12 bg-[#1b2029]/90 text-[11px] shrink-0">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <BookOpen className="w-3.5 h-3.5 text-[#cbd5e1] shrink-0" />
-          {liveRetrieval ? (
-            <span className="font-sans text-[11px] text-[#e6ecf5] truncate">
-              Grounded: {liveRetrieval.retrievedCount} notes · {liveRetrieval.quoteCount} quotes
-            </span>
-          ) : effectiveSelectedContext ? (
-            <span className="text-[#e6ecf5] truncate" title={effectiveSelectedContext.label}>
-              <span className="text-[#9aa6b8] text-[10px] mr-1">Focus:</span>
-              {effectiveSelectedContext.label}
-              {effectiveSelectedContext.degree === 0 ? (
-                <span className="ml-1 text-[10px] text-[#c89b54]">(unlinked)</span>
-              ) : null}
-            </span>
-          ) : (
-            <span className="text-[#9aa6b8] truncate text-[11px]">
-              Visible map · {graphNodes.length.toLocaleString()} of {totalNodeCount.toLocaleString()} notes
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <div
-            role="group"
-            aria-label="Response Depth"
-            className="flex items-center rounded bg-[#12151a] p-0.5 border border-[#b4c0d0]/14"
-          >
-            {INTENSITY_OPTIONS.map((opt) => {
-              const active = processingIntensity === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  title={opt.hint}
-                  onClick={() => setProcessingIntensity(opt.id)}
-                  className={`px-1.5 py-0.5 rounded text-[9.5px] font-medium transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#2c3442] text-[#e6c88f] border border-[#c89b54]/35'
-                      : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {serializedContext.selectedNodeContext && (
-            <label
-              className="flex items-center gap-1 text-[10.5px] text-[#9aa6b8] shrink-0 cursor-pointer select-none"
-              title="Anchor answers to the currently selected note"
-            >
-              <input
-                type="checkbox"
-                checked={includeSelectedNode}
-                onChange={(e) => setIncludeSelectedNode(e.target.checked)}
-                className="accent-[#cbd5e1] w-3 h-3 rounded cursor-pointer"
-              />
-              <span>Focus</span>
-            </label>
-          )}
-        </div>
-      </div>
-
-      {/* Recessed Smoky Reading Well */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3 bg-[#12151a]/95"
+        className="ios-scroll flex-1 overflow-y-auto px-3.5 py-3 space-y-3 bg-[#111317]"
       >
-        {messages.length === 0 ? (
-          <div className="h-full flex flex-col justify-between py-2">
-            <div className="space-y-2">
-              <p className="font-serif text-[14px] text-[#e6ecf5] leading-snug">
-                {effectiveSelectedContext
-                  ? `Exploring “${effectiveSelectedContext.label}”`
-                  : 'Philosophical Library Inquiry'}
-              </p>
-              <p className="text-[12px] leading-relaxed text-[#9aa6b8]">
-                Ask for philosophical synthesis, counter-arguments from the 53-thinker Journal314 canon, or verified textual passages. Click any cited note to locate and inspect it directly on the map.
-              </p>
-            </div>
-
-            <div className="space-y-1.5 pt-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6b778a]">
-                Suggested Questions
-              </div>
-              <div className="grid grid-cols-1 gap-1.5">
-                {quickChips.map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    disabled={isStreaming}
-                    onClick={() => void submitPrompt(chip.prompt)}
-                    className="text-left px-2.5 py-2 rounded-lg bg-[#1b2029] hover:bg-[#242b37] border border-[#b4c0d0]/14 hover:border-[#cbd5e1]/35 text-[11.5px] text-[#d6e0ec] hover:text-[#e6ecf5] transition-colors cursor-pointer"
-                  >
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+        {messages.map((msg) => (
+          <div key={msg.id} className="text-[12.5px] text-[#E6E8EC]">
+            {msg.role === 'user' ? msg.content : renderMessageBlocks(msg)}
           </div>
-        ) : (
-          messages.map((msg) => {
-            const isActiveStreamMsg = isStreaming && msg.id === streamingMessageId;
-            if (msg.role === 'user') {
-              return (
-                <div key={msg.id} className="flex flex-col items-end space-y-1">
-                  {msg.focusedNodeLabel && (
-                    <span className="text-[10px] text-[#9aa6b8] max-w-[85%] truncate">
-                      Focused: {msg.focusedNodeLabel}
-                    </span>
-                  )}
-                  <div className="max-w-[88%] px-3 py-2 rounded-xl bg-[#242b37] border border-[#b4c0d0]/22 text-[12.5px] leading-relaxed text-[#e6ecf5] whitespace-pre-wrap break-words">
-                    {msg.content}
-                  </div>
-                </div>
-              );
-            }
-
-            const citations: VerifiedCitation[] = msg.citedNodes || [];
-
-            return (
-              <article
-                key={msg.id}
-                className="space-y-2 pb-3 border-b border-slate-400/10 last:border-b-0"
-              >
-                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#6b778a]">
-                  <span className="text-[#c89b54] uppercase tracking-wider">
-                    Ω · {msg.roleMode || roleMode}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {msg.stopped && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#c89b54]/15 border border-[#c89b54]/35 text-[#e6c88f] text-[9.5px]">
-                        [Stopped]
-                      </span>
-                    )}
-                    {typeof msg.retrievedCount === 'number' && (
-                      <span>
-                        {msg.retrievedCount} notes · {msg.quoteCount ?? 0} quotes
-                      </span>
-                    )}
-                    {msg.modelUsed && (
-                      <span className="text-[#9aa6b8]">{msg.modelUsed}</span>
-                    )}
-                  </div>
-                </div>
-
-                {msg.content ? (
-                  renderMessageBlocks(msg)
-                ) : isActiveStreamMsg ? (
-                  <div className="flex items-center gap-2 py-1 text-[12px] text-[#9aa6b8]">
-                    <Loader2 className="w-3.5 h-3.5 text-[#cbd5e1] animate-spin shrink-0" />
-                    <span>
-                      {liveRetrieval
-                        ? `Synthesizing across ${liveRetrieval.retrievedCount} retrieved notes…`
-                        : 'Retrieving library context & verified passages…'}
-                    </span>
-                  </div>
-                ) : null}
-
-                {isActiveStreamMsg && msg.content && (
-                  <div className="flex items-center gap-1.5 text-[10.5px] text-[#9aa6b8]">
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                    <span>Writing…</span>
-                  </div>
-                )}
-
-                {msg.fallbackNotice && (
-                  <div className="flex items-start gap-1.5 px-2 py-1.5 rounded-lg bg-[#c89b54]/10 border border-[#c89b54]/30 text-[11px] text-[#e6c88f]">
-                    <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    <span>{msg.fallbackNotice}</span>
-                  </div>
-                )}
-
-                {msg.quoteAudit && msg.quoteAudit.unverifiedCount > 0 && (
-                  <div className="flex items-start gap-1.5 px-2 py-1 rounded-lg bg-[#c89b54]/10 border border-[#c89b54]/25 text-[10.5px] text-[#e6c88f]">
-                    <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    <span>
-                      {msg.quoteAudit.unverifiedCount} quoted span
-                      {msg.quoteAudit.unverifiedCount === 1 ? '' : 's'} not matched verbatim in retrieved library.
-                    </span>
-                  </div>
-                )}
-
-                {citations.length > 0 && (
-                  <div className="pt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] font-medium text-[#6b778a] mr-0.5">
-                      Cited Notes:
-                    </span>
-                    {citations.map((cit) => (
-                      <button
-                        key={`${msg.id}_cit_${cit.id}`}
-                        type="button"
-                        onClick={() => onFocusNode(cit.id)}
-                        title={`Locate ${cit.label}`}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1b2029] hover:bg-[#242b37] border border-[#b4c0d0]/22 hover:border-[#cbd5e1]/45 text-[11px] text-[#e6ecf5] transition-colors cursor-pointer"
-                      >
-                        <Compass className="w-3 h-3 text-[#c89b54] shrink-0" />
-                        <span className="max-w-[160px] truncate">{cit.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {!isActiveStreamMsg && msg.governanceReport && !msg.governanceReport.firewallAudit.passed && (
-                  <div className="flex items-start gap-1.5 px-2 py-1.5 rounded-lg bg-[#c89b54]/12 border border-[#c89b54]/35 text-[10.5px] text-[#e6c88f]">
-                    <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    <span>{msg.governanceReport.firewallAudit.summary}</span>
-                  </div>
-                )}
-
-                {!isActiveStreamMsg && (msg.groundingMode || msg.governanceReport) && (
-                  <div className="space-y-1.5 pt-0.5">
-                    <div className="flex items-center justify-between gap-2 text-[10px] text-[#6b778a]">
-                      <span>
-                        Grounded in: {formatGroundingLabel(msg.groundingMode)}
-                        {msg.governanceReport
-                          ? ` · ${msg.governanceReport.counterEvidenceCount} counter-witnesses`
-                          : ''}
-                      </span>
-                      {msg.governanceReport && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedGovernanceIds((prev) => ({
-                              ...prev,
-                              [msg.id]: !prev[msg.id],
-                            }))
-                          }
-                          className="text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
-                        >
-                          {expandedGovernanceIds[msg.id] ? 'Hide Checks' : 'Method Checks'}
-                        </button>
-                      )}
-                    </div>
-
-                    {msg.governanceReport && expandedGovernanceIds[msg.id] && (
-                      <div className="p-2 rounded-lg bg-[#1b2029] border border-[#b4c0d0]/16 space-y-1.5 text-[10px] font-mono text-[#9aa6b8]">
-                        <div className="flex items-center justify-between text-[#e6ecf5]">
-                          <span>{msg.governanceReport.primaryMethod}</span>
-                          <span className="text-[#c89b54]">{msg.governanceReport.processingIntensity}</span>
-                        </div>
-                        <div className="text-[#6b778a]">
-                          Active modules: {msg.governanceReport.activatedModules.join(', ')}
-                        </div>
-                        {msg.governanceReport.firewallAudit.violations.length > 0 && (
-                          <div className="space-y-1 pt-1 border-t border-[#b4c0d0]/12 text-[#e6c88f]">
-                            {msg.governanceReport.firewallAudit.violations.map((v, idx) => (
-                              <div key={idx}>
-                                [{v.axiomRef}] {v.code}: {v.remediation}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        <div className="pt-1 border-t border-[#b4c0d0]/12 grid grid-cols-2 gap-1">
-                          {msg.governanceReport.completionGates.gates.map((g) => (
-                            <div key={g.id} className="flex items-center justify-between gap-1 truncate">
-                              <span className="truncate text-[#9aa6b8]">{g.id.split('_')[0]}</span>
-                              <span
-                                className={
-                                  g.status === 'SATISFIED'
-                                    ? 'text-[#6d9b85]'
-                                    : g.status === 'UNSATISFIED'
-                                    ? 'text-[#c89b54]'
-                                    : 'text-[#6b778a]'
-                                }
-                              >
-                                {g.status === 'NOT_APPLICABLE' ? 'N/A' : g.status}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </article>
-            );
-          })
-        )}
-
-        {/* Structured Error Banner with Retry */}
-        {errorBanner && (
-          <div
-            role="alert"
-            className="p-2.5 rounded-xl bg-[#b85c5c]/14 border border-[#b85c5c]/40 space-y-1.5"
-          >
-            <div className="flex items-start gap-2 text-[12px] text-[#e8b4b4]">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="space-y-1 min-w-0 flex-1">
-                <p className="leading-snug">{errorBanner.message}</p>
-                {errorBanner.setupHint && (
-                  <p className="text-[11px] text-[#e6ecf5]/85">{errorBanner.setupHint}</p>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setErrorBanner(null)}
-                className="px-2 py-1 rounded-md text-[10.5px] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
-              >
-                Dismiss
-              </button>
-              <button
-                type="button"
-                onClick={() => void submitPrompt(errorBanner.retryPrompt, { isRetry: true })}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#242b37] hover:bg-[#2c3442] border border-[#b4c0d0]/25 text-[11px] font-medium text-[#e6ecf5] cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Retry</span>
-              </button>
-            </div>
-          </div>
-        )}
+        ))}
       </div>
-
-      {/* Sticky Composer */}
-      <footer className="p-2.5 border-t border-[#b4c0d0]/14 bg-[#1b2029]/95 shrink-0 space-y-2">
-        {pendingDraftConflict && (
-          <div
-            role="status"
-            className="rounded-lg bg-[#242b37] border border-[#c89b54]/45 px-2.5 py-2 space-y-1.5"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-[10.5px] font-semibold text-[#e6ecf5]">
-                  Passage prompt ready
-                  {pendingDraftConflict.targetTitle ? ` — ${pendingDraftConflict.targetTitle}` : ''}
-                </div>
-                <p className="text-[10px] text-[#9aa6b8] leading-snug mt-0.5">
-                  Your current draft was preserved. Replace it or append the verified passage prompt.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-1.5">
-              <button
-                type="button"
-                onClick={() => setPendingDraftConflict(null)}
-                className="px-2 py-1 rounded text-[10px] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
-              >
-                Dismiss
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextPrompt = pendingDraftConflict.prompt;
-                  setDraft((prev) => `${prev.trimEnd()}\n\n${nextPrompt}`);
-                  setPendingDraftConflict(null);
-                  textareaRef.current?.focus();
-                }}
-                className="px-2 py-1 rounded bg-[#1b2029] hover:bg-[#2c3442] border border-[#b4c0d0]/22 text-[10px] font-medium text-[#e6ecf5] cursor-pointer"
-              >
-                Append
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextPrompt = pendingDraftConflict.prompt;
-                  setDraft(nextPrompt);
-                  lastPrefilledPromptRef.current = nextPrompt;
-                  setPendingDraftConflict(null);
-                  textareaRef.current?.focus();
-                }}
-                className="px-2 py-1 rounded bg-[#c89b54]/20 hover:bg-[#c89b54]/30 border border-[#c89b54]/50 text-[10px] font-medium text-[#f3dfb8] cursor-pointer"
-              >
-                Replace Draft
-              </button>
-            </div>
-          </div>
-        )}
-        <div className="flex items-end gap-2 rounded-xl bg-[#12151a] border border-[#b4c0d0]/20 focus-within:border-[#cbd5e1]/55 px-2.5 py-1.5 transition-colors">
+      <footer className="p-2.5 border-t border-white/[0.08] bg-[#181B20] shrink-0">
+        <div className="flex items-end gap-2 rounded-xl bg-[#111317] border border-white/[0.08] px-2.5 py-1.5">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -1325,41 +1398,19 @@ export const PhilosopherChatDrawer: React.FC<PhilosopherChatDrawerProps> = ({
             disabled={isStreaming}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleComposerKeyDown}
-            placeholder={
-              effectiveSelectedContext
-                ? `Ask about “${effectiveSelectedContext.label.slice(0, 32)}”, compare thinkers, or test a warrant…`
-                : 'Ask a philosophical question, compare thinkers, or test a warrant…'
-            }
+            placeholder="Inquire across the corpus…"
             aria-label="Message the Philosophical Companion"
-            className="flex-1 resize-none bg-transparent text-[12.5px] leading-snug text-[#e6ecf5] placeholder-[#6b778a] focus:outline-none py-1 max-h-[112px]"
+            className="flex-1 resize-none bg-transparent text-[12.5px] leading-snug text-[#E6E8EC] placeholder-[#949BA8] focus:outline-none py-1 max-h-[112px]"
           />
-
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={handleStopStreaming}
-              title="Stop streaming (keeps partial reply)"
-              aria-label="Stop streaming"
-              className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#c89b54]/20 hover:bg-[#c89b54]/32 border border-[#c89b54]/45 text-[#e6c88f] shrink-0 transition-colors cursor-pointer"
-            >
-              <Square className="w-3.5 h-3.5 fill-current" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void submitPrompt(draft)}
-              disabled={!draft.trim()}
-              title="Send message (Enter)"
-              aria-label="Send message"
-              className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#242b37] hover:bg-[#2c3442] disabled:opacity-35 disabled:cursor-not-allowed border border-[#cbd5e1]/35 text-[#e6ecf5] shrink-0 transition-colors cursor-pointer"
-            >
-              <ArrowUp className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-        <div className="flex items-center justify-between px-1 pt-1 text-[9.5px] text-[#6b778a]">
-          <span>Enter: Send · Shift+Enter: Newline · Esc: Collapse</span>
-          <span>Source-verified citations</span>
+          <button
+            type="button"
+            onClick={() => void submitPrompt(draft)}
+            disabled={!draft.trim()}
+            aria-label="Send inquiry"
+            className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#22262E] text-[#E6E8EC] shrink-0 cursor-pointer"
+          >
+            <ArrowUp className="w-4 h-4" />
+          </button>
         </div>
       </footer>
     </section>

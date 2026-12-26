@@ -68,12 +68,16 @@ import type {
   PhilovoidIntelligenceOverview,
 } from '../../shared/philovoidTypes';
 import {
+  CANONICAL_NIHILTHEISM_LEXICON,
+  detectNihiltheismModalityTags,
   formatAuthorityLayer,
   formatNodeRole,
   formatRelationLabel as formatScholarlyRelation,
+  sanitizePhilosophicalProse,
   SCHOLARLY_TOOLTIPS,
   useResolvedNodeTitles,
 } from '../utils/scholarlyLabels';
+import { useDrawerSlideGesture } from '../utils/gestureController';
 
 export type RightPanelTab = 'inspect' | 'insights' | 'audit' | 'governance';
 export type InsightsSubTab = 'brokers' | 'communities' | 'gaps' | 'bias';
@@ -304,7 +308,7 @@ export function getRelationTone(edgeType: string): RelationTone {
 }
 
 const RELATION_TONE_CLASSES: Record<RelationTone, string> = {
-  outline: 'bg-[#242b37] text-[#9aa6b8] border border-[rgba(154,166,184,0.22)]',
+  outline: 'bg-[#22262E] text-[#949BA8] border border-white/[0.08]',
   tension: 'bg-[#2a241b] text-[#c89b54] border border-[rgba(200,155,84,0.32)]',
   contradict: 'bg-[#2c1f22] text-[#b85c5c] border border-[rgba(184,92,92,0.34)]',
   support: 'bg-[#1f2933] text-[#7e97b0] border border-[rgba(126,151,176,0.32)]',
@@ -343,15 +347,15 @@ export function buildCompanionPromptFromEvidence(input: {
     lines.push(metaParts.join(' · '));
   }
 
-  const cleanSpan = (input.spanText || '').trim();
+  const cleanSpan = sanitizePhilosophicalProse(input.spanText || '');
   if (cleanSpan) {
     lines.push('');
-    lines.push(`Verified Source Passage:\n"${cleanSpan.slice(0, 900)}"`);
+    lines.push(`Primary Testimony:\n"${cleanSpan.slice(0, 900)}"`);
   }
 
   lines.push('');
   lines.push(
-    'Examine this passage, clarify key distinctions, and identify supporting warrants, tensions, or defeaters relative to the current note.'
+    'Examine this testimony, clarify key distinctions, and identify apophatic anchors, resonances, or counter-witnesses relative to the current node.'
   );
   return lines.join('\n');
 }
@@ -373,17 +377,19 @@ export interface EvidenceInsightsPanelProps {
   onSelectEdge: (edge: KgEdgeRecord) => void;
   onAskCompanion?: (payload: AskCompanionPayload) => void;
   onAfterRebuild: () => void;
+  /** Embedded Philosophical Companion rendered cleanly inside the right sidebar */
+  companionSlot?: React.ReactNode;
 }
 
 const STATUS_STYLE_MAP: Record<string, { label: string; cls: string }> = {
-  textual: { label: 'Grounded', cls: 'text-[#6d9b85]' },
+  textual: { label: CANONICAL_NIHILTHEISM_LEXICON.attested, cls: 'text-[#6d9b85]' },
   inferential: { label: 'Philosophical Inference', cls: 'text-[#7e97b0]' },
   editorial: { label: 'Editorial Note', cls: 'text-[#b59a72]' },
   disputed: { label: 'Active Tension', cls: 'text-[#c89b54]' },
 };
 
 const TAB_SUBTITLES: Record<RightPanelTab, string> = {
-  inspect: SCHOLARLY_TOOLTIPS.tabSources,
+  inspect: CANONICAL_NIHILTHEISM_LEXICON.testimoniesSubtitle,
   insights: SCHOLARLY_TOOLTIPS.tabSynthesis,
   audit: SCHOLARLY_TOOLTIPS.tabWarrants,
   governance: SCHOLARLY_TOOLTIPS.tabRevisions,
@@ -413,6 +419,7 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
   onSelectEdge,
   onAskCompanion,
   onAfterRebuild,
+  companionSlot,
 }) => {
   const [insightsSubTab, setInsightsSubTab] = useState<InsightsSubTab>('brokers');
   const [spanContext, setSpanContext] = useState<KgSpanContextResponse | null>(null);
@@ -421,6 +428,13 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [edgeTechOpen, setEdgeTechOpen] = useState(false);
   const [nodeTechOpen, setNodeTechOpen] = useState(false);
+  const [spanCoordsOpen, setSpanCoordsOpen] = useState(false);
+
+  const { dragOffsetPx, isDragging, touchHandlers } = useDrawerSlideGesture({
+    direction: 'right',
+    enabled: isOpen,
+    onDismiss: onClose,
+  });
 
   // Non-destructive presentation-layer filtering & tab state
   const [hideEmptyHeadings, setHideEmptyHeadings] = useState<boolean>(true);
@@ -895,139 +909,168 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
     ? resolvedEndpointTitles.get(selectedDiscourseEdge.to)?.title || 'External Reference'
     : '';
 
+  const activeModalityTags = detectNihiltheismModalityTags({
+    title: selectedKgNode?.label || selectedEdgeToTitle || selectedEdgeFromTitle,
+    part: selectedKgNode?.part_label,
+    stage: selectedKgNode?.thematic_cross_cut,
+    tradition: selectedKgNode?.tradition_label,
+    text: spanContext?.exact_text || selectedKgNode?.subtitle || selectedKgEdge?.warrant,
+  });
+
   return (
     <aside
-      aria-label="Sources, Synthesis, Warrants, and Proposed Revisions"
-      className="fixed top-0 right-0 z-40 h-full w-full max-w-[456px] border-l border-[rgba(180,192,208,0.14)] text-[#e6ecf5] flex flex-col shadow-[-16px_0_42px_rgba(0,0,0,0.55)]"
+      aria-label="Testimonies, Emergent Logos, Apophatic Anchors, and Densification"
+      {...touchHandlers}
+      className="fixed top-0 right-0 z-50 h-full w-full max-w-[464px] border-l border-white/[0.08] text-[#E6E8EC] flex flex-col shadow-[-16px_0_42px_rgba(8,10,14,0.62)]"
       style={{
-        backgroundColor: 'rgba(24, 28, 36, 0.94)',
+        backgroundColor: 'rgba(24, 27, 32, 0.94)',
         backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
+        transform: dragOffsetPx > 0 ? `translate3d(${dragOffsetPx}px, 0, 0)` : undefined,
+        transition: isDragging ? 'none' : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
-      {/* Top Tab Bar */}
-      <div className="px-3.5 pt-3 pb-2.5 border-b border-[rgba(180,192,208,0.14)] bg-[#161a22]/95 space-y-2 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <div role="tablist" aria-label="Research drawer views" className="flex items-center gap-1 flex-wrap">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'inspect'}
-              title={SCHOLARLY_TOOLTIPS.tabSources}
-              onClick={() => onTabChange('inspect')}
-              className={`px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] ${
-                activeTab === 'inspect'
-                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
-                  : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
-              }`}
-            >
-              Sources &amp; Passages
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'insights'}
-              title={SCHOLARLY_TOOLTIPS.tabSynthesis}
-              onClick={() => onTabChange('insights')}
-              className={`px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] ${
-                activeTab === 'insights'
-                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
-                  : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
-              }`}
-            >
-              Synthesis
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'audit'}
-              title={SCHOLARLY_TOOLTIPS.tabWarrants}
-              onClick={() => onTabChange('audit')}
-              className={`px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] ${
-                activeTab === 'audit'
-                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(184,198,216,0.44)]'
-                  : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
-              }`}
-            >
-              Warrants
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'governance'}
-              title={SCHOLARLY_TOOLTIPS.tabRevisions}
-              onClick={() => onTabChange('governance')}
-              className={`px-2 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c89b54] ${
-                activeTab === 'governance'
-                  ? 'bg-[#2c3442] text-[#e6ecf5] border border-[rgba(200,155,84,0.42)]'
-                  : 'text-[#9aa6b8] hover:text-[#e6ecf5] border border-transparent'
-              }`}
-            >
-              Revisions
-            </button>
+      {/* Two-Row Mobile-Safe Header (Row 1: Title + Close, Row 2: Horizontally Scrollable Tabs) */}
+      <div className="border-b border-white/[0.08] bg-[#181B20] shrink-0">
+        {/* Row 1: Compact Drawer Title + Accessible 44x44 Close Button */}
+        <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
+          <div className="min-w-0 flex items-center gap-2.5">
+            <span className="w-1.5 h-5 rounded-full bg-[#c89b54]/70 shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <h2 className="font-serif text-[15px] font-semibold tracking-wide text-[#E6E8EC] leading-tight truncate">
+                Nihiltheism Inquiry
+              </h2>
+              <p className="text-[11px] text-[#949BA8] leading-snug truncate">
+                {TAB_SUBTITLES[activeTab]}
+              </p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close research panel"
-            className="p-1.5 rounded-md text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8]"
+            aria-label="Close inquiry sidebar"
+            className="w-10 h-10 -mr-1.5 rounded-xl flex items-center justify-center text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#22262E] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#949BA8]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-[11px] text-[#9aa6b8] leading-snug px-0.5">
-          {TAB_SUBTITLES[activeTab]}
-        </p>
+        {/* Row 2: Clean, Evenly Spaced, Horizontally Scrollable Non-Clipping Tab Strip */}
+        <div
+          role="tablist"
+          aria-label="Inquiry sections"
+          data-horizontal-scroll="true"
+          className="ios-tab-strip flex items-center gap-1 overflow-x-auto px-3.5 pb-3"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'inspect'}
+            title={CANONICAL_NIHILTHEISM_LEXICON.testimoniesSubtitle}
+            onClick={() => onTabChange('inspect')}
+            className={`min-h-[36px] px-2.5 py-1.5 text-[11.5px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#949BA8] ${
+              activeTab === 'inspect'
+                ? 'bg-[#22262E] text-[#E6E8EC] border border-white/[0.16]'
+                : 'text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#22262E]/50 border border-transparent'
+            }`}
+          >
+            {CANONICAL_NIHILTHEISM_LEXICON.tabTestimonies}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'insights'}
+            title={SCHOLARLY_TOOLTIPS.tabSynthesis}
+            onClick={() => onTabChange('insights')}
+            className={`min-h-[36px] px-2.5 py-1.5 text-[11.5px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#949BA8] ${
+              activeTab === 'insights'
+                ? 'bg-[#22262E] text-[#E6E8EC] border border-white/[0.16]'
+                : 'text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#22262E]/50 border border-transparent'
+            }`}
+          >
+            {CANONICAL_NIHILTHEISM_LEXICON.tabEmergentLogos}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'audit'}
+            title={SCHOLARLY_TOOLTIPS.tabWarrants}
+            onClick={() => onTabChange('audit')}
+            className={`min-h-[36px] px-2.5 py-1.5 text-[11.5px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#949BA8] ${
+              activeTab === 'audit'
+                ? 'bg-[#22262E] text-[#E6E8EC] border border-white/[0.16]'
+                : 'text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#22262E]/50 border border-transparent'
+            }`}
+          >
+            {CANONICAL_NIHILTHEISM_LEXICON.tabApophaticAnchors}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'governance'}
+            title={SCHOLARLY_TOOLTIPS.tabRevisions}
+            onClick={() => onTabChange('governance')}
+            className={`min-h-[36px] px-2.5 py-1.5 text-[11.5px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c89b54] ${
+              activeTab === 'governance'
+                ? 'bg-[#22262E] text-[#E6E8EC] border border-[rgba(200,155,84,0.42)]'
+                : 'text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#22262E]/50 border border-transparent'
+            }`}
+          >
+            {CANONICAL_NIHILTHEISM_LEXICON.tabDensification}
+          </button>
+        </div>
       </div>
 
-      {/* Sources Header Filter Strip: Non-Destructive Hide Empty Headings Toggle */}
+      {/* Testimonies Filter Strip: Conceal Unresolved Nodes Toggle */}
       {activeTab === 'inspect' && (
-        <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-[rgba(180,192,208,0.12)] bg-[#151922] text-xs shrink-0">
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-white/[0.08] bg-[#111317]/80 text-xs shrink-0">
           <button
             type="button"
             role="switch"
             aria-checked={hideEmptyHeadings}
             onClick={() => setHideEmptyHeadings((prev) => !prev)}
-            className="inline-flex items-center gap-2 text-[#cbd5e1] hover:text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] rounded px-1 py-0.5"
+            className="inline-flex items-center gap-2.5 min-h-[34px] text-[#E6E8EC] hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#949BA8] rounded px-1 py-0.5"
           >
             <span
               className={`inline-flex items-center justify-center w-7 h-4 rounded-full transition-colors border ${
                 hideEmptyHeadings
-                  ? 'bg-[#2c3442] border-[rgba(184,198,216,0.44)]'
-                  : 'bg-[#1b2029] border-[rgba(180,192,208,0.18)]'
+                  ? 'bg-[#22262E] border-white/[0.24]'
+                  : 'bg-[#181B20] border-white/[0.10]'
               }`}
             >
               <span
                 className={`block w-2.5 h-2.5 rounded-full transition-transform ${
                   hideEmptyHeadings
-                    ? 'translate-x-1.5 bg-[#e6ecf5]'
-                    : '-translate-x-1.5 bg-[#6b778a]'
+                    ? 'translate-x-1.5 bg-[#E6E8EC]'
+                    : '-translate-x-1.5 bg-[#949BA8]'
                 }`}
               />
             </span>
-            <span className="font-medium tracking-wide">Hide Empty Headings</span>
+            <span className="font-medium tracking-wide">
+              {CANONICAL_NIHILTHEISM_LEXICON.concealUnresolved}
+            </span>
           </button>
 
-          <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[11px] text-[#9aa6b8] whitespace-nowrap shrink-0">
+          <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[11px] text-[#949BA8] whitespace-nowrap shrink-0">
             {hideEmptyHeadings ? (
-              <EyeOff className="w-3 h-3 text-[#6b778a]" />
+              <EyeOff className="w-3 h-3 text-[#949BA8]" />
             ) : (
-              <Eye className="w-3 h-3 text-[#9aa6b8]" />
+              <Eye className="w-3 h-3 text-[#E6E8EC]" />
             )}
             <span>
               {totalStubCount > 0
                 ? hideEmptyHeadings
-                  ? `${totalStubCount} hidden`
-                  : `${totalStubCount} stubs shown`
-                : '0 stubs'}
+                  ? `${totalStubCount} Unattested concealed`
+                  : `${totalStubCount} Unattested shown`
+                : '0 Unattested'}
             </span>
           </span>
         </div>
       )}
 
-      {/* Scrollable Panel Body */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-5">
+      {/* Scrollable Panel Body (iOS Momentum Scroll Safe, Generous 20px Card Separation) */}
+      <div className="ios-scroll flex-1 overflow-y-auto px-4 py-5 space-y-5 bg-[#111317]/60">
         {/* ================================================================ */}
         {/* TAB 1: SOURCES & PASSAGES                                        */}
         {/* ================================================================ */}
@@ -1079,66 +1122,83 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
 
             {/* Selected Substantive Philosophical Link (Edge Inspector) */}
             {selectedKgEdge && (
-              <section className="space-y-3 border border-[rgba(180,192,208,0.14)] rounded-lg p-4 bg-[#1b2029]">
+              <section className="space-y-4 border border-white/[0.08] rounded-xl p-4 sm:p-5 bg-[#181B20]">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span
-                    className={`px-2 py-0.5 rounded text-[11px] font-medium whitespace-nowrap ${
+                    className={`px-2.5 py-0.5 rounded-md text-[11px] font-medium whitespace-nowrap ${
                       RELATION_TONE_CLASSES[getRelationTone(selectedKgEdge.type)]
                     }`}
                   >
                     {formatRelationLabel(selectedKgEdge.type)}
                   </span>
-                  <span className={`text-[11px] font-medium ${STATUS_STYLE_MAP[selectedKgEdge.status]?.cls || 'text-[#9aa6b8]'}`}>
+                  <span className={`text-[11px] font-medium ${STATUS_STYLE_MAP[selectedKgEdge.status]?.cls || 'text-[#949BA8]'}`}>
                     {STATUS_STYLE_MAP[selectedKgEdge.status]?.label || formatAuthorityLayer(selectedKgEdge.status)}
                   </span>
                 </div>
 
                 {/* Resolved Source Title -> Target Title */}
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <button
                     type="button"
                     onClick={() => onFocusNode(selectedKgEdge.from)}
-                    className="text-left text-[15px] font-serif font-semibold text-[#e6ecf5] hover:underline cursor-pointer block leading-snug"
+                    className="text-left text-[16px] font-serif font-semibold text-[#E6E8EC] hover:underline cursor-pointer block leading-snug"
                   >
                     {selectedEdgeFromTitle}
                   </button>
-                  <div className="text-[11px] text-[#9aa6b8] pl-2">
+                  <div className="text-[11px] text-[#949BA8] pl-2">
                     → {formatRelationLabel(selectedKgEdge.type)}
                   </div>
                   <button
                     type="button"
                     onClick={() => onFocusNode(selectedKgEdge.to)}
-                    className="text-left text-[15px] font-serif font-semibold text-[#e6ecf5] hover:underline cursor-pointer block leading-snug"
+                    className="text-left text-[16px] font-serif font-semibold text-[#E6E8EC] hover:underline cursor-pointer block leading-snug"
                   >
                     {selectedEdgeToTitle}
                   </button>
                 </div>
 
+                {activeModalityTags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {activeModalityTags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2 py-0.5 rounded bg-[#22262E] border border-white/[0.08] text-[10.5px] font-medium text-[#949BA8]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
                 {selectedKgEdge.warrant && (
-                  <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] space-y-1">
-                    <div className="text-[11px] font-medium text-[#b59a72]">Supporting Rationale</div>
-                    <p className="text-xs text-[#d5dee9] leading-relaxed">{selectedKgEdge.warrant}</p>
+                  <div className="pt-3 border-t border-white/[0.08] space-y-1.5">
+                    <div className="text-[11px] font-medium text-[#b59a72]">Apophatic Anchor</div>
+                    <p className="text-xs text-[#E6E8EC]/90 leading-relaxed">
+                      {sanitizePhilosophicalProse(selectedKgEdge.warrant)}
+                    </p>
                   </div>
                 )}
 
                 {selectedKgEdge.scope_note && (
-                  <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] space-y-1">
+                  <div className="pt-3 border-t border-white/[0.08] space-y-1.5">
                     <div className="text-[11px] font-medium text-[#c89b54]">
                       Comparative Scope Note
                     </div>
-                    <p className="text-xs text-[#d5dee9] leading-relaxed">{selectedKgEdge.scope_note}</p>
+                    <p className="text-xs text-[#E6E8EC]/90 leading-relaxed">
+                      {sanitizePhilosophicalProse(selectedKgEdge.scope_note)}
+                    </p>
                   </div>
                 )}
 
-                {/* Direct Focus & Ask Companion Actions on Active Link */}
-                <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] flex items-center gap-2">
+                {/* Direct Center Node & Engage Inquiry Actions */}
+                <div className="pt-3 border-t border-white/[0.08] flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => onFocusNode(selectedKgEdge.to)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[11.5px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Crosshair className="w-3 h-3 text-[#9aa6b8]" />
-                    <span>Focus Target</span>
+                    <Crosshair className="w-3.5 h-3.5 text-[#949BA8]" />
+                    <span>{CANONICAL_NIHILTHEISM_LEXICON.centerNode}</span>
                   </button>
                   {onAskCompanion && (
                     <button
@@ -1154,45 +1214,49 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                           charEnd: spanContext?.end ?? selectedKgEdge.evidence[0]?.end ?? null,
                         });
                       }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(200,155,84,0.34)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#22262E] hover:bg-[#2A2F3A] border border-[rgba(200,155,84,0.34)] text-[11.5px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <MessageSquare className="w-3 h-3 text-[#c89b54]" />
-                      <span>Ask Companion</span>
+                      <MessageSquare className="w-3.5 h-3.5 text-[#c89b54]" />
+                      <span>{CANONICAL_NIHILTHEISM_LEXICON.engageInquiry}</span>
                     </button>
                   )}
                 </div>
 
-                {/* Collapsed Technical Footer for Link */}
-                <div className="pt-1 border-t border-[rgba(180,192,208,0.1)]">
+                {/* Collapsed Corpus Coordinates Accordion */}
+                <div className="pt-2 border-t border-white/[0.08]">
                   <button
                     type="button"
                     onClick={() => setEdgeTechOpen((v) => !v)}
                     aria-expanded={edgeTechOpen}
-                    className="w-full flex items-center justify-between py-1 text-[11px] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+                    className="w-full flex items-center justify-between py-1 text-[11px] text-[#949BA8] hover:text-[#E6E8EC] cursor-pointer"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <ChevronRight className={`w-3 h-3 transition-transform ${edgeTechOpen ? 'rotate-90' : ''}`} />
-                      <span>Source &amp; Technical Details</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <ChevronRight className={`w-3.5 h-3.5 transition-transform ${edgeTechOpen ? 'rotate-90' : ''}`} />
+                      <span>{CANONICAL_NIHILTHEISM_LEXICON.corpusCoordinates}</span>
                     </span>
-                    <span className="font-mono text-[10.5px] text-[#6b778a]">
-                      {Math.round(selectedKgEdge.confidence * 100)}% · {selectedKgEdge.layer === 'wiki_vault' ? 'Wiki Vault' : 'Journal314'}
+                    <span className="text-[10.5px] text-[#949BA8]">
+                      {selectedKgEdge.layer === 'wiki_vault' ? 'Wiki Vault' : 'Journal314'}
                     </span>
                   </button>
                   {edgeTechOpen && (
-                    <div className="mt-1.5 p-2.5 rounded bg-[#161a22] border border-[rgba(180,192,208,0.12)] font-mono text-[10.5px] text-[#9aa6b8] space-y-1">
+                    <div className="mt-2 p-3 rounded-lg bg-[#111317] border border-white/[0.08] font-mono text-[10.5px] text-[#949BA8] space-y-1.5">
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#6b778a]">Schema</span>
-                        <span>v{selectedKgEdge.schema}</span>
+                        <span>Attestation Confidence</span>
+                        <span className="text-[#E6E8EC] tabular-nums">{Math.round(selectedKgEdge.confidence * 100)}%</span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#6b778a]">Link ID</span>
-                        <span className="truncate">{selectedKgEdge.id}</span>
+                        <span>Schema</span>
+                        <span className="text-[#E6E8EC]">v{selectedKgEdge.schema}</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span>Link ID</span>
+                        <span className="truncate text-[#E6E8EC]">{selectedKgEdge.id}</span>
                       </div>
                       <div className="flex justify-end pt-1">
                         <button
                           type="button"
                           onClick={() => void handleCopyVerified(selectedKgEdge.id, 'edge-id')}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-[#e6ecf5] cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[#E6E8EC] cursor-pointer"
                         >
                           {copiedKey === 'edge-id' ? <Check className="w-3 h-3 text-[#6d9b85]" /> : <Copy className="w-3 h-3" />}
                           <span>{copiedKey === 'edge-id' ? 'Copied' : 'Copy ID'}</span>
@@ -1204,31 +1268,48 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
               </section>
             )}
 
-            {/* Selected Note Overview */}
+            {/* Selected Node Overview (De-Congested Header Card) */}
             {selectedKgNode && !selectedKgEdge && !selectedDiscourseEdge && (
-              <section className="space-y-3 border border-[rgba(180,192,208,0.14)] rounded-lg p-4 bg-[#1b2029]">
+              <section className="space-y-4 border border-white/[0.08] rounded-xl p-4 sm:p-5 bg-[#181B20]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#242b37] border border-[rgba(180,192,208,0.2)] text-[11px] font-medium text-[#cbd5e1]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#22262E] border border-white/[0.08] text-[11px] font-medium text-[#E6E8EC]">
                     <span>{KG_NODE_TYPE_PALETTE[selectedKgNode.type]?.shape}</span>
                     <span>{formatNodeRole(selectedKgNode.type)}</span>
                   </span>
-                  <span className="text-[11px] text-[#9aa6b8] tabular-nums">
+                  <span className="text-[11px] text-[#949BA8] tabular-nums">
                     {selectedKgNode.degree} direct {selectedKgNode.degree === 1 ? 'link' : 'links'}
                   </span>
                 </div>
 
-                <h2 className="text-[18px] font-serif font-semibold text-[#e6ecf5] leading-snug">
-                  {selectedKgNode.label}
-                </h2>
-                {selectedKgNode.subtitle && (
-                  <p className="text-[13px] text-[#b5c0cf] leading-relaxed">{selectedKgNode.subtitle}</p>
+                <div className="space-y-2">
+                  <h2 className="text-[19px] font-serif font-semibold text-[#E6E8EC] leading-snug">
+                    {selectedKgNode.label}
+                  </h2>
+                  {selectedKgNode.subtitle && (
+                    <p className="text-[13px] text-[#949BA8] leading-relaxed">
+                      {sanitizePhilosophicalProse(selectedKgNode.subtitle)}
+                    </p>
+                  )}
+                </div>
+
+                {activeModalityTags.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {activeModalityTags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="px-2 py-0.5 rounded bg-[#22262E] border border-white/[0.08] text-[10.5px] font-medium text-[#949BA8]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
                 )}
 
                 {(selectedKgNode.part_label ||
                   selectedKgNode.tradition_label ||
                   selectedKgNode.chamber_label ||
                   selectedKgNode.thematic_cross_cut) && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9aa6b8]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#949BA8]">
                     {[
                       selectedKgNode.part_label,
                       selectedKgNode.tradition_label,
@@ -1238,52 +1319,81 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                       .filter(Boolean)
                       .map((item, idx) => (
                         <React.Fragment key={idx}>
-                          {idx > 0 && <span aria-hidden="true" className="text-[#6b778a]">·</span>}
+                          {idx > 0 && <span aria-hidden="true" className="text-[#949BA8]/50">·</span>}
                           <span>{item}</span>
                         </React.Fragment>
                       ))}
                   </div>
                 )}
 
-                {/* Collapsed Technical Details Accordion for Selected Note */}
-                <div className="pt-2 border-t border-[rgba(180,192,208,0.12)]">
+                {/* Direct Node Actions */}
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onFocusNode(selectedKgNode.id)}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[11.5px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Crosshair className="w-3.5 h-3.5 text-[#949BA8]" />
+                    <span>{CANONICAL_NIHILTHEISM_LEXICON.centerNode}</span>
+                  </button>
+                  {onAskCompanion && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerAskCompanionForSpan({
+                          targetNodeId: selectedKgNode.id,
+                          targetTitle: selectedKgNode.label,
+                          relationshipLabel: formatNodeRole(selectedKgNode.type),
+                          spanText: spanContext?.exact_text || selectedKgNode.subtitle || '',
+                          sourceFilename: spanContext?.filename || null,
+                          charStart: spanContext?.start ?? null,
+                          charEnd: spanContext?.end ?? null,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#22262E] hover:bg-[#2A2F3A] border border-[rgba(200,155,84,0.34)] text-[11.5px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-[#c89b54]" />
+                      <span>{CANONICAL_NIHILTHEISM_LEXICON.engageInquiry}</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Collapsed Corpus Coordinates Accordion for Selected Node */}
+                <div className="pt-2.5 border-t border-white/[0.08]">
                   <button
                     type="button"
                     onClick={() => setNodeTechOpen((v) => !v)}
                     aria-expanded={nodeTechOpen}
-                    className="w-full flex items-center justify-between text-[11px] text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+                    className="w-full flex items-center justify-between text-[11px] text-[#949BA8] hover:text-[#E6E8EC] cursor-pointer"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <ChevronRight className={`w-3 h-3 transition-transform ${nodeTechOpen ? 'rotate-90' : ''}`} />
-                      <span>Source &amp; Technical Details</span>
-                    </span>
-                    <span className="font-mono text-[10.5px] text-[#6b778a] tabular-nums">
-                      Bridge {selectedKgNode.betweenness.toFixed(3)} · Cluster {selectedKgNode.clustering.toFixed(2)}
+                    <span className="inline-flex items-center gap-1.5">
+                      <ChevronRight className={`w-3.5 h-3.5 transition-transform ${nodeTechOpen ? 'rotate-90' : ''}`} />
+                      <span>{CANONICAL_NIHILTHEISM_LEXICON.corpusCoordinates}</span>
                     </span>
                   </button>
 
                   {nodeTechOpen && (
-                    <div className="mt-2 p-2.5 rounded bg-[#161a22] border border-[rgba(180,192,208,0.12)] font-mono text-[10.5px] text-[#9aa6b8] space-y-1.5">
+                    <div className="mt-2.5 p-3 rounded-lg bg-[#111317] border border-white/[0.08] font-mono text-[10.5px] text-[#949BA8] space-y-1.5">
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#6b778a]">Direct Links</span>
-                        <span className="text-[#e6ecf5] tabular-nums">{selectedKgNode.degree}</span>
+                        <span>Direct Links</span>
+                        <span className="text-[#E6E8EC] tabular-nums">{selectedKgNode.degree}</span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#6b778a]">Bridge Centrality</span>
-                        <span className="text-[#e6ecf5] tabular-nums">{selectedKgNode.betweenness.toFixed(4)}</span>
+                        <span>Bridge Centrality</span>
+                        <span className="text-[#E6E8EC] tabular-nums">{selectedKgNode.betweenness.toFixed(4)}</span>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <span className="text-[#6b778a]">Neighborhood Density</span>
-                        <span className="text-[#e6ecf5] tabular-nums">{selectedKgNode.clustering.toFixed(3)}</span>
+                        <span>Neighborhood Density</span>
+                        <span className="text-[#E6E8EC] tabular-nums">{selectedKgNode.clustering.toFixed(3)}</span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[rgba(180,192,208,0.1)]">
-                        <span className="text-[#6b778a] truncate" title={selectedKgNode.id}>
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.08]">
+                        <span className="truncate" title={selectedKgNode.id}>
                           ID: {selectedKgNode.id}
                         </span>
                         <button
                           type="button"
                           onClick={() => void handleCopyVerified(selectedKgNode.id, 'node-id')}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-[#e6ecf5] cursor-pointer shrink-0"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[#E6E8EC] cursor-pointer shrink-0"
                         >
                           {copiedKey === 'node-id' ? <Check className="w-3 h-3 text-[#6d9b85]" /> : <Copy className="w-3 h-3" />}
                           <span>{copiedKey === 'node-id' ? 'Copied' : 'Copy ID'}</span>
@@ -1295,19 +1405,19 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
               </section>
             )}
 
-            {/* Verified Verbatim Source Passage + Context Window */}
+            {/* Primary Testimony Reading Card (Clean Sanitized Prose, Corpus Coordinates Collapsed by Default) */}
             {(spanLoading || spanContext || spanError) && (
-              <section className="space-y-2.5 border border-[rgba(180,192,208,0.14)] rounded-lg p-4 bg-[#1b2029]">
+              <section className="space-y-3.5 border border-white/[0.08] rounded-xl p-4 sm:p-5 bg-[#22262E]">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#6d9b85]">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Verified Source Passage</span>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#6d9b85]">
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
+                    <span>{CANONICAL_NIHILTHEISM_LEXICON.primaryTestimony}</span>
                   </div>
                   {spanContext && (
                     <button
                       type="button"
                       onClick={() => handleCopyVerified(spanContext.exact_text, 'primary-span')}
-                      className="px-2.5 py-1 text-[11px] font-mono rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-[#e6ecf5] flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-1 text-[11px] rounded-md bg-[#181B20] hover:bg-[#111317] border border-white/[0.08] text-[#E6E8EC] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       {copiedKey === 'primary-span' ? (
                         <>
@@ -1325,38 +1435,66 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                 </div>
 
                 {spanLoading && (
-                  <p className="text-xs font-mono text-[#9aa6b8]">Loading verified passage from source…</p>
+                  <p className="text-xs text-[#949BA8]">Retrieving attested testimony from corpus…</p>
                 )}
                 {spanError && <p className="text-xs text-[#b85c5c]">{spanError}</p>}
 
                 {spanContext && !spanLoading && (
                   <>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono tabular-nums text-[#9aa6b8]">
-                      <span>{spanContext.filename}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        Chars {spanContext.start.toLocaleString()}–{spanContext.end.toLocaleString()}
-                      </span>
-                      {spanContext.excerpted_fragment && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-[#c89b54]">Excerpted verbatim</span>
-                        </>
-                      )}
-                    </div>
-
                     {spanContext.heading_path.length > 0 && (
-                      <div className="text-[11px] text-[#9aa6b8] leading-snug">
-                        {spanContext.heading_path.join(' › ')}
+                      <div className="text-[11.5px] text-[#949BA8] leading-snug">
+                        {spanContext.heading_path.map((seg) => sanitizePhilosophicalProse(seg)).join(' › ')}
                       </div>
                     )}
 
-                    <div className="p-3 rounded-md bg-[#141820] border border-[rgba(180,192,208,0.12)] text-xs font-serif leading-relaxed whitespace-pre-wrap break-words text-[#9aa6b8]">
-                      <span>{spanContext.context_before}</span>
-                      <mark className="bg-[#2c3442] text-[#e6ecf5] px-1 py-0.5 rounded-sm">
-                        {spanContext.exact_text}
+                    <blockquote className="p-3.5 rounded-lg bg-[#111317] border border-white/[0.08] text-[13.5px] font-serif leading-relaxed whitespace-pre-wrap break-words text-[#949BA8]">
+                      {spanContext.context_before && (
+                        <span>{sanitizePhilosophicalProse(spanContext.context_before, { preserveParagraphs: true })} </span>
+                      )}
+                      <mark className="bg-[#22262E] text-[#E6E8EC] px-1 py-0.5 rounded-sm">
+                        {sanitizePhilosophicalProse(spanContext.exact_text, { preserveParagraphs: true })}
                       </mark>
-                      <span>{spanContext.context_after}</span>
+                      {spanContext.context_after && (
+                        <span> {sanitizePhilosophicalProse(spanContext.context_after, { preserveParagraphs: true })}</span>
+                      )}
+                    </blockquote>
+
+                    {/* Collapsed-by-default Corpus Coordinates (file path, offsets, match provenance) */}
+                    <div className="pt-1 border-t border-white/[0.08]">
+                      <button
+                        type="button"
+                        onClick={() => setSpanCoordsOpen((v) => !v)}
+                        aria-expanded={spanCoordsOpen}
+                        className="w-full flex items-center justify-between py-1 text-[11px] text-[#949BA8] hover:text-[#E6E8EC] cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <ChevronRight className={`w-3.5 h-3.5 transition-transform ${spanCoordsOpen ? 'rotate-90' : ''}`} />
+                          <span>{CANONICAL_NIHILTHEISM_LEXICON.corpusCoordinates}</span>
+                        </span>
+                      </button>
+
+                      {spanCoordsOpen && (
+                        <div className="mt-2 p-2.5 rounded-lg bg-[#111317] border border-white/[0.08] font-mono text-[10.5px] text-[#949BA8] space-y-1">
+                          <div className="flex justify-between gap-2">
+                            <span>Source File</span>
+                            <span className="text-[#E6E8EC] truncate max-w-[230px]" title={spanContext.filename}>
+                              {spanContext.filename}
+                            </span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span>Character Range</span>
+                            <span className="text-[#E6E8EC] tabular-nums">
+                              {spanContext.start.toLocaleString()}–{spanContext.end.toLocaleString()}
+                            </span>
+                          </div>
+                          {spanContext.excerpted_fragment && (
+                            <div className="flex justify-between gap-2">
+                              <span>Provenance</span>
+                              <span className="text-[#c89b54]">Verbatim corpus slice</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </>
                 )}
@@ -1414,7 +1552,7 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                         onClick={() => setHideEmptyHeadings(false)}
                         className="text-xs font-medium text-[#c89b54] hover:underline cursor-pointer"
                       >
-                        Show {evidencePartition.hiddenEdgeCount} hidden heading stub
+                        Reveal {evidencePartition.hiddenEdgeCount} Unattested node
                         {evidencePartition.hiddenEdgeCount === 1 ? '' : 's'}
                       </button>
                     )}
@@ -1425,26 +1563,28 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                       const isSelectedCard = selectedKgEdge?.id === item.edge.id;
                       const cardKey = `edge_${item.edge.id}`;
                       const isAsking = askingCardKey === cardKey;
-                      const snippet = item.previewQuote?.text || item.otherNode?.subtitle || null;
+                      const snippet = sanitizePhilosophicalProse(
+                        item.previewQuote?.text || item.otherNode?.subtitle || ''
+                      );
                       const statusMeta = STATUS_STYLE_MAP[item.edge.status];
 
                       return (
                         <article
                           key={item.edge.id}
-                          className={`rounded-lg bg-[#1b2029] border transition-colors ${
+                          className={`rounded-xl bg-[#181B20] border transition-colors ${
                             isSelectedCard
                               ? 'border-[rgba(200,155,84,0.48)]'
-                              : 'border-[rgba(180,192,208,0.14)] hover:border-[rgba(154,166,184,0.35)]'
+                              : 'border-white/[0.08] hover:border-white/[0.16]'
                           }`}
                         >
-                          {/* Dedicated Clickable Card Body Button (avoids nested interactive controls) */}
+                          {/* Dedicated Clickable Card Body Button */}
                           <button
                             type="button"
                             onClick={() => {
                               setSelectedSpanOverride(null);
                               onSelectEdge(item.edge);
                             }}
-                            className="w-full text-left p-3 space-y-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8] rounded-t-lg"
+                            className="w-full text-left p-3.5 space-y-2 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#949BA8] rounded-t-xl"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span
@@ -1454,38 +1594,38 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                               >
                                 {item.relationLabel}
                               </span>
-                              <div className="flex items-center gap-1.5 text-[11px] text-[#9aa6b8] whitespace-nowrap shrink-0">
+                              <div className="flex items-center gap-1.5 text-[11px] text-[#949BA8] whitespace-nowrap shrink-0">
                                 {item.isStub && !hideEmptyHeadings && (
-                                  <span className="text-[#c89b54]">Stub</span>
+                                  <span className="text-[#c89b54]">Unattested</span>
                                 )}
                                 <span>{item.otherRole}</span>
-                                <span aria-hidden="true" className="text-[#6b778a]">·</span>
-                                <span className={statusMeta?.cls || 'text-[#9aa6b8]'}>
+                                <span aria-hidden="true" className="text-[#949BA8]/50">·</span>
+                                <span className={statusMeta?.cls || 'text-[#949BA8]'}>
                                   {statusMeta?.label || formatAuthorityLayer(item.edge.status)}
                                 </span>
                               </div>
                             </div>
 
-                            <h3 className="text-[13.5px] font-medium text-[#e6ecf5] leading-snug break-words">
+                            <h3 className="text-[14px] font-medium text-[#E6E8EC] leading-snug break-words">
                               {item.otherLabel}
                             </h3>
 
                             {snippet && (
-                              <p className="text-xs text-[#9aa6b8] leading-relaxed line-clamp-2">
+                              <p className="text-xs text-[#949BA8] leading-relaxed line-clamp-2">
                                 {snippet}
                               </p>
                             )}
                           </button>
 
-                          {/* Compact Uncluttered Footer Action Bar */}
-                          <div className="px-3 py-2 border-t border-[rgba(180,192,208,0.1)] bg-[#161a22]/80 rounded-b-lg flex items-center justify-end gap-2">
+                          {/* Clean Footer Action Bar */}
+                          <div className="px-3.5 py-2.5 border-t border-white/[0.08] bg-[#111317]/75 rounded-b-xl flex items-center justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => onFocusNode(item.otherId)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.16)] hover:border-[rgba(184,198,216,0.4)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8]"
+                              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-md bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[11px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#949BA8]"
                             >
-                              <Crosshair className="w-3 h-3 text-[#9aa6b8]" />
-                              <span>Focus</span>
+                              <Crosshair className="w-3 h-3 text-[#949BA8]" />
+                              <span>{CANONICAL_NIHILTHEISM_LEXICON.centerNode}</span>
                             </button>
                             <button
                               type="button"
@@ -1500,10 +1640,10 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                                   item.previewQuote
                                 );
                               }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(200,155,84,0.3)] hover:border-[rgba(200,155,84,0.52)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c89b54]"
+                              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-md bg-[#22262E] hover:bg-[#2A2F3A] border border-[rgba(200,155,84,0.3)] hover:border-[rgba(200,155,84,0.52)] text-[11px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#c89b54]"
                             >
                               <MessageSquare className="w-3 h-3 text-[#c89b54]" />
-                              <span>{isAsking ? 'Loading…' : 'Ask Companion'}</span>
+                              <span>{isAsking ? 'Loading…' : CANONICAL_NIHILTHEISM_LEXICON.engageInquiry}</span>
                             </button>
                           </div>
                         </article>
@@ -1514,26 +1654,29 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
               </section>
             )}
 
-            {/* Attached Verified Passages */}
+            {/* Attached Attested Testimonies */}
             {selectedKgNode && quotePartition.visibleQuotes.length > 0 && (
-              <section className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs text-[#9aa6b8]">
-                  <span className="font-medium text-[#e6ecf5]">Verified Excerpts</span>
+              <section className="space-y-3">
+                <div className="flex items-center justify-between text-xs text-[#949BA8]">
+                  <span className="font-medium text-[#E6E8EC]">Attested Testimonies</span>
                   <span className="font-mono tabular-nums">{quotePartition.visibleQuotes.length}</span>
                 </div>
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {quotePartition.visibleQuotes.map((q) => {
                     const isActiveSpan = selectedSpanOverride?.key === `quote_${q.id}`;
                     const targetNodeId = q.node_id || selectedKgNode.id;
-                    const headingLeaf = q.heading_path[q.heading_path.length - 1] || selectedKgNode.label;
+                    const headingLeaf = sanitizePhilosophicalProse(
+                      q.heading_path[q.heading_path.length - 1] || selectedKgNode.label
+                    );
+                    const cleanQuoteText = sanitizePhilosophicalProse(q.text);
 
                     return (
                       <article
                         key={q.id}
-                        className={`rounded-lg bg-[#1b2029] border transition-colors ${
+                        className={`rounded-xl bg-[#181B20] border transition-colors ${
                           isActiveSpan
                             ? 'border-[rgba(200,155,84,0.48)]'
-                            : 'border-[rgba(180,192,208,0.14)] hover:border-[rgba(154,166,184,0.35)]'
+                            : 'border-white/[0.08] hover:border-white/[0.16]'
                         }`}
                       >
                         <button
@@ -1546,22 +1689,21 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                               key: `quote_${q.id}`,
                             });
                           }}
-                          className="w-full text-left p-3 space-y-1.5 cursor-pointer rounded-t-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8]"
+                          className="w-full text-left p-3.5 space-y-2 cursor-pointer rounded-t-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#949BA8]"
                         >
-                          <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-[#9aa6b8]">
-                            <span className="truncate">{headingLeaf}</span>
-                            <span className="shrink-0 text-[#6b778a]">
-                              {q.start.toLocaleString()}–{q.end.toLocaleString()}
-                            </span>
+                          <div className="text-[11px] font-medium text-[#949BA8] truncate">
+                            {headingLeaf}
                           </div>
-                          <p className="text-xs font-serif text-[#e6ecf5] leading-relaxed">{q.text}</p>
+                          <p className="text-[13px] font-serif text-[#E6E8EC] leading-relaxed">
+                            {cleanQuoteText}
+                          </p>
                         </button>
 
-                        <div className="px-3 py-2 border-t border-[rgba(180,192,208,0.1)] bg-[#161a22]/80 rounded-b-lg flex items-center justify-between gap-2">
+                        <div className="px-3.5 py-2.5 border-t border-white/[0.08] bg-[#111317]/75 rounded-b-xl flex items-center justify-between gap-2">
                           <button
                             type="button"
                             onClick={() => void handleCopyVerified(q.text, q.id)}
-                            className="text-[11px] font-mono text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+                            className="text-[11px] font-mono text-[#949BA8] hover:text-[#E6E8EC] cursor-pointer"
                           >
                             {copiedKey === q.id ? 'Copied' : 'Copy'}
                           </button>
@@ -1570,10 +1712,10 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                             <button
                               type="button"
                               onClick={() => onFocusNode(targetNodeId)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.16)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-md bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[11px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap"
                             >
-                              <Crosshair className="w-3 h-3 text-[#9aa6b8]" />
-                              <span>Focus</span>
+                              <Crosshair className="w-3 h-3 text-[#949BA8]" />
+                              <span>{CANONICAL_NIHILTHEISM_LEXICON.centerNode}</span>
                             </button>
                             <button
                               type="button"
@@ -1582,17 +1724,17 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                                 triggerAskCompanionForSpan({
                                   targetNodeId,
                                   targetTitle: headingLeaf,
-                                  relationshipLabel: 'Verified Passage',
+                                  relationshipLabel: CANONICAL_NIHILTHEISM_LEXICON.primaryTestimony,
                                   spanText: q.text,
                                   sourceFilename: spanContext?.filename || null,
                                   charStart: q.start,
                                   charEnd: q.end,
                                 });
                               }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(200,155,84,0.3)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45"
+                              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-md bg-[#22262E] hover:bg-[#2A2F3A] border border-[rgba(200,155,84,0.3)] text-[11px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45"
                             >
                               <MessageSquare className="w-3 h-3 text-[#c89b54]" />
-                              <span>Ask Companion</span>
+                              <span>{CANONICAL_NIHILTHEISM_LEXICON.engageInquiry}</span>
                             </button>
                           </div>
                         </div>
@@ -1603,20 +1745,20 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
               </section>
             )}
 
-            {/* Full-Text Passage Search — Seamless with Hide Empty Headings Filter */}
-            <section className="space-y-2.5 pt-3 border-t border-[rgba(180,192,208,0.14)]">
+            {/* Full-Text Testimony Search */}
+            <section className="space-y-3 pt-4 border-t border-white/[0.08]">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="fts5-span-search-input"
-                  className="text-xs font-medium text-[#e6ecf5] block"
+                  className="text-xs font-medium text-[#E6E8EC] block"
                 >
-                  Search Source Passages
+                  Search Corpus Testimonies
                 </label>
                 {spanSearchHits.length > 0 && (
-                  <span className="text-[11px] font-mono tabular-nums text-[#9aa6b8]">
+                  <span className="text-[11px] font-mono tabular-nums text-[#949BA8]">
                     {searchPartition.visibleHits.length} shown
                     {hideEmptyHeadings && searchPartition.hiddenSearchCount > 0
-                      ? ` · ${searchPartition.hiddenSearchCount} hidden`
+                      ? ` · ${searchPartition.hiddenSearchCount} Unattested concealed`
                       : ''}
                   </span>
                 )}
@@ -1635,36 +1777,40 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                   value={spanSearchQuery}
                   onChange={(e) => setSpanSearchQuery(e.target.value)}
                   placeholder="Search exact words or phrases across texts..."
-                  className="flex-1 px-3 py-1.5 rounded-md bg-[#161a22] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] placeholder-[#6b778a] focus:outline-none focus:border-[rgba(184,198,216,0.44)]"
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#181B20] border border-white/[0.08] text-xs text-[#E6E8EC] placeholder-[#949BA8]/70 focus:outline-none focus:border-white/[0.22]"
                 />
                 <button
                   type="submit"
-                  aria-label="Search passages"
-                  className="px-3 py-1.5 rounded-md bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.18)] text-xs text-[#e6ecf5] cursor-pointer whitespace-nowrap"
+                  aria-label="Search testimonies"
+                  className="px-3.5 py-2 rounded-lg bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-xs text-[#E6E8EC] cursor-pointer whitespace-nowrap"
                 >
                   <Search className="w-3.5 h-3.5" />
                 </button>
               </form>
 
               {spanSearchLoading && (
-                <p className="text-xs font-mono text-[#9aa6b8]">Searching indexed passages…</p>
+                <p className="text-xs text-[#949BA8]">Searching indexed testimonies…</p>
               )}
 
               {searchPartition.visibleHits.length > 0 && (
-                <div className="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
+                <div className="ios-scroll space-y-3 max-h-80 overflow-y-auto pr-0.5">
                   {searchPartition.visibleHits.map((hit, idx) => {
                     const hitKey = `hit_${hit.quote_id || idx}`;
                     const isActiveHit = selectedSpanOverride?.key === hitKey;
-                    const hitHeading = hit.heading_path.slice(-2).join(' › ') || hit.filename || 'Verified Passage';
-                    const hitTitle = hit.heading_path[hit.heading_path.length - 1] || hit.filename || 'Verified Passage';
+                    const hitHeading = sanitizePhilosophicalProse(
+                      hit.heading_path.slice(-2).join(' › ') || 'Attested Testimony'
+                    );
+                    const hitTitle = sanitizePhilosophicalProse(
+                      hit.heading_path[hit.heading_path.length - 1] || 'Attested Testimony'
+                    );
 
                     return (
                       <article
                         key={hitKey}
-                        className={`rounded-lg bg-[#1b2029] border transition-colors ${
+                        className={`rounded-xl bg-[#181B20] border transition-colors ${
                           isActiveHit
                             ? 'border-[rgba(200,155,84,0.48)]'
-                            : 'border-[rgba(180,192,208,0.14)] hover:border-[rgba(154,166,184,0.35)]'
+                            : 'border-white/[0.08] hover:border-white/[0.16]'
                         }`}
                       >
                         <button
@@ -1677,26 +1823,25 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                               key: hitKey,
                             });
                           }}
-                          className="w-full text-left p-2.5 space-y-1.5 cursor-pointer rounded-t-lg focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9aa6b8]"
+                          className="w-full text-left p-3 space-y-1.5 cursor-pointer rounded-t-xl focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#949BA8]"
                         >
-                          <div className="text-[11px] font-mono tabular-nums text-[#9aa6b8] flex items-center justify-between gap-2">
-                            <span className="truncate">{hitHeading}</span>
-                            <span className="shrink-0 text-[#6b778a]">
-                              {hit.start}–{hit.end}
-                            </span>
+                          <div className="text-[11px] font-medium text-[#949BA8] truncate">
+                            {hitHeading}
                           </div>
-                          <p className="text-xs font-serif text-[#e6ecf5] leading-relaxed">{hit.text}</p>
+                          <p className="text-[13px] font-serif text-[#E6E8EC] leading-relaxed">
+                            {sanitizePhilosophicalProse(hit.text)}
+                          </p>
                         </button>
 
-                        <div className="px-2.5 py-1.5 border-t border-[rgba(180,192,208,0.1)] bg-[#161a22]/80 rounded-b-lg flex items-center justify-end gap-2">
+                        <div className="px-3 py-2 border-t border-white/[0.08] bg-[#111317]/75 rounded-b-xl flex items-center justify-end gap-2">
                           {hit.node_id && (
                             <button
                               type="button"
                               onClick={() => onFocusNode(hit.node_id!)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.16)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+                              className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-md bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[11px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap"
                             >
-                              <Crosshair className="w-3 h-3 text-[#9aa6b8]" />
-                              <span>Focus</span>
+                              <Crosshair className="w-3 h-3 text-[#949BA8]" />
+                              <span>{CANONICAL_NIHILTHEISM_LEXICON.centerNode}</span>
                             </button>
                           )}
                           <button
@@ -1706,17 +1851,17 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                               triggerAskCompanionForSpan({
                                 targetNodeId: hit.node_id,
                                 targetTitle: hitTitle,
-                                relationshipLabel: 'Search Match',
+                                relationshipLabel: 'Corpus Match',
                                 spanText: hit.text,
                                 sourceFilename: hit.filename,
                                 charStart: hit.start,
                                 charEnd: hit.end,
                               });
                             }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(200,155,84,0.3)] text-[11px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45"
+                            className="inline-flex items-center gap-1.5 min-h-[32px] px-2.5 py-1 rounded-md bg-[#22262E] hover:bg-[#2A2F3A] border border-[rgba(200,155,84,0.3)] text-[11px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45"
                           >
                             <MessageSquare className="w-3 h-3 text-[#c89b54]" />
-                            <span>Ask Companion</span>
+                            <span>{CANONICAL_NIHILTHEISM_LEXICON.engageInquiry}</span>
                           </button>
                         </div>
                       </article>
@@ -1966,8 +2111,8 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
                     <span>Epistemic Grounding Overview</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="px-3 py-2.5 rounded-lg border border-[rgba(109,155,133,0.3)] bg-[#1b2029] flex items-center justify-between">
-                      <span className="text-[#6d9b85] font-medium">Grounded</span>
+                    <div className="px-3 py-2.5 rounded-lg border border-[rgba(109,155,133,0.3)] bg-[#181B20] flex items-center justify-between">
+                      <span className="text-[#6d9b85] font-medium">{CANONICAL_NIHILTHEISM_LEXICON.attested}</span>
                       <span className="font-mono tabular-nums text-[#e6ecf5]">
                         {(auditReport.layer_a_edges_by_status.textual || 0).toLocaleString()}
                       </span>
@@ -2563,6 +2708,9 @@ export const EvidenceInsightsPanel: React.FC<EvidenceInsightsPanelProps> = ({
           </div>
         )}
       </div>
+
+      {/* Embedded Right-Sidebar Philosophical Companion Dock */}
+      {companionSlot}
     </aside>
   );
 };

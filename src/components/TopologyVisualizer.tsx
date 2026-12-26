@@ -34,7 +34,8 @@ import {
   Activity,
   PlusCircle,
   Download,
-  Network
+  Network,
+  MessageSquare
 } from 'lucide-react';
 import {
   MARKMAP_EPITEMIC_TOPOLOGY,
@@ -119,6 +120,7 @@ import {
   type NormalizedTreeDocument
 } from '../utils/hypermarkmapEngine';
 import {
+  CANONICAL_NIHILTHEISM_LEXICON,
   cleanFragmentHeading,
   formatAuthorityLayer,
   formatNodeRole,
@@ -127,6 +129,13 @@ import {
   MINERAL_CANVAS_PALETTE,
   SCHOLARLY_TOOLTIPS
 } from '../utils/scholarlyLabels';
+import {
+  computePinchTransform,
+  isTapGesture,
+  stepPanInertia,
+  useDrawerSlideGesture,
+  type Point2D
+} from '../utils/gestureController';
 import type {
   KgDiscourseEdgeRecord,
   KgEdgeRecord,
@@ -278,10 +287,35 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   const viewportRef = useRef(viewport);
   viewportRef.current = viewport;
 
-  // Dragging and interaction refs
+  // Dragging, multi-touch pinch/pan, and inertial glide refs
   const isDraggingRef = useRef(false);
   const dragDistanceRef = useRef(0);
   const lastMousePosRef = useRef({ x: 0, y: 0 });
+  const activePointersRef = useRef<Map<number, Point2D>>(new Map());
+  const wasMultiTouchRef = useRef(false);
+  const velocityRef = useRef<{ vx: number; vy: number; lastTs: number }>({
+    vx: 0,
+    vy: 0,
+    lastTs: 0
+  });
+  const inertiaRafRef = useRef<number | null>(null);
+
+  const cancelPanInertia = useCallback(() => {
+    if (inertiaRafRef.current !== null) {
+      cancelAnimationFrame(inertiaRafRef.current);
+      inertiaRafRef.current = null;
+    }
+    velocityRef.current = { vx: 0, vy: 0, lastTs: 0 };
+  }, []);
+
+  useEffect(() => () => cancelPanInertia(), [cancelPanInertia]);
+
+  const leftDrawerSlide = useDrawerSlideGesture({
+    direction: 'left',
+    enabled: isMobile && sidebarOpen,
+    onDismiss: () => setSidebarOpen(false),
+    dismissThresholdPx: 72
+  });
 
   // Interactive UI State
   const [searchQuery, setSearchQuery] = useState('');
@@ -417,13 +451,33 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   const [showIsolatedNodes, setShowIsolatedNodes] = useState<boolean>(true);
   const [nodeSizeMetric, setNodeSizeMetric] = useState<NodeSizeMetric>('degree');
   const [expandedCommunityIds, setExpandedCommunityIds] = useState<Set<number>>(new Set());
-  const [legendOpen, setLegendOpen] = useState<boolean>(true);
+  const [legendOpen, setLegendOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [quickUploadStatus, setQuickUploadStatus] = useState<string | null>(null);
   const quickFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Right Evidence / Structural Insights / Audit Ledger Drawer State
+  // Right Evidence / Emergent Logos / Apophatic Anchors / Densification Drawer State
   const [evidencePanelOpen, setEvidencePanelOpen] = useState<boolean>(false);
   const [evidencePanelTab, setEvidencePanelTab] = useState<RightPanelTab>('inspect');
+  const [companionExpanded, setCompanionExpanded] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('journal314_companion_expanded_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const handleToggleCompanionExpanded = useCallback((next: boolean) => {
+    setCompanionExpanded(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem('journal314_companion_expanded_v1', next ? 'true' : 'false');
+      } catch {
+        // Ignore storage errors in restricted browsing contexts
+      }
+    }
+  }, []);
   const [selectedKgNode, setSelectedKgNode] = useState<KgNodeRecord | null>(null);
   const [selectedKgEdge, setSelectedKgEdge] = useState<KgEdgeRecord | null>(null);
   const [selectedDiscourseEdge, setSelectedDiscourseEdge] = useState<KgDiscourseEdgeRecord | null>(null);
@@ -1486,14 +1540,40 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     return extras.length > 0 ? [...base, ...extras] : base;
   }, [kgPayload?.quotes, fetchedKgNodeDetail]);
 
-  // Mouse & Gesture Handlers with Defensive Checks
-  // Mouse & Gesture Handlers with Space-to-pan & GPU Dampening
+  // Cross-Platform Mouse, Touch Pan, Inertial Glide & Two-Finger Pinch Gesture Handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0 && e.button !== 1) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragDistanceRef.current = 0;
-    isDraggingRef.current = true;
-    lastMousePosRef.current = { x: e.clientX, y: e.clientY };
+    if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+    cancelPanInertia();
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture error if pointer was already released
+    }
+
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const localPoint: Point2D = rect
+      ? { x: e.clientX - rect.left, y: e.clientY - rect.top }
+      : { x: e.clientX, y: e.clientY };
+
+    activePointersRef.current.set(e.pointerId, localPoint);
+
+    if (activePointersRef.current.size === 1) {
+      dragDistanceRef.current = 0;
+      wasMultiTouchRef.current = false;
+      isDraggingRef.current = true;
+      lastMousePosRef.current = { x: e.clientX, y: e.clientY };
+      velocityRef.current = { vx: 0, vy: 0, lastTs: performance.now() };
+    } else if (activePointersRef.current.size >= 2) {
+      // Two-finger pinch/pan begins; suppress tap/click on release
+      wasMultiTouchRef.current = true;
+      isDraggingRef.current = true;
+      dragDistanceRef.current = 999;
+      velocityRef.current = { vx: 0, vy: 0, lastTs: 0 };
+      setHoveredNodeId(null);
+      setHoverScreenPos(null);
+    }
+
     if (canvasRef.current) {
       canvasRef.current.style.cursor = 'grabbing';
     }
@@ -1503,64 +1583,158 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
 
-    if (isDraggingRef.current) {
-      const dx = e.clientX - lastMousePosRef.current.x;
-      const dy = e.clientY - lastMousePosRef.current.y;
-      dragDistanceRef.current += Math.hypot(dx, dy);
-      lastMousePosRef.current = { x: e.clientX, y: e.clientY };
+    const localPoint: Point2D = {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    };
 
-      setViewport((prev) => ({
-        ...prev,
-        x: Number.isFinite(prev.x + dx) ? prev.x + dx : prev.x,
-        y: Number.isFinite(prev.y + dy) ? prev.y + dy : prev.y
-      }));
-    } else {
-      if (isSpaceHeldRef.current) {
-        if (canvasRef.current) canvasRef.current.style.cursor = 'grab';
+    if (activePointersRef.current.has(e.pointerId)) {
+      const prevMap = activePointersRef.current;
+
+      // Two-finger midpoint-anchored Euclidean pinch zoom + simultaneous pan
+      if (prevMap.size >= 2) {
+        const entries = Array.from(prevMap.entries());
+        const [idA, prevA] = entries[0];
+        const [idB, prevB] = entries[1];
+
+        const nextA = idA === e.pointerId ? localPoint : prevA;
+        const nextB = idB === e.pointerId ? localPoint : prevB;
+
+        prevMap.set(e.pointerId, localPoint);
+        wasMultiTouchRef.current = true;
+        dragDistanceRef.current = 999;
+
+        setViewport((prev) =>
+          computePinchTransform(prev, prevA, prevB, nextA, nextB)
+        );
         return;
       }
-      // Hover detection for 1-hop Ego-Network Spotlight
-      const canvasX = e.clientX - rect.left;
-      const canvasY = e.clientY - rect.top;
-      const vp = viewportRef.current;
-      const safeScale = Number.isFinite(vp.scale) && vp.scale > 0 ? vp.scale : 0.85;
-      const safeX = Number.isFinite(vp.x) ? vp.x : 0;
-      const safeY = Number.isFinite(vp.y) ? vp.y : 0;
-      const worldX = (canvasX - safeX) / safeScale;
-      const worldY = (canvasY - safeY) / safeScale;
 
-      let hitId: string | null = null;
-      const currentNodes = transitionStateRef.current.positionedNodes;
-      for (let i = currentNodes.length - 1; i >= 0; i--) {
-        const node = currentNodes[i];
-        const hitRadius = Math.max(node.radius || 12, 16);
-        const dist = Math.hypot(node.x - worldX, node.y - worldY);
-        if (dist <= hitRadius) {
-          hitId = node.id;
-          break;
-        }
+      // Single-pointer 1:1 pan tracking (Desktop drag or 1-finger touch pan)
+      prevMap.set(e.pointerId, localPoint);
+      if (isDraggingRef.current) {
+        const dx = e.clientX - lastMousePosRef.current.x;
+        const dy = e.clientY - lastMousePosRef.current.y;
+        dragDistanceRef.current += Math.hypot(dx, dy);
+        lastMousePosRef.current = { x: e.clientX, y: e.clientY };
+
+        const now = performance.now();
+        const dt = Math.max(4, now - (velocityRef.current.lastTs || now - 16));
+        const frameScale = 16 / dt;
+        velocityRef.current = {
+          vx: velocityRef.current.vx * 0.4 + dx * frameScale * 0.6,
+          vy: velocityRef.current.vy * 0.4 + dy * frameScale * 0.6,
+          lastTs: now
+        };
+
+        setViewport((prev) => ({
+          ...prev,
+          x: Number.isFinite(prev.x + dx) ? prev.x + dx : prev.x,
+          y: Number.isFinite(prev.y + dy) ? prev.y + dy : prev.y
+        }));
+        return;
       }
+    }
 
-      if (hitId) {
-        setHoverScreenPos({ x: canvasX, y: canvasY });
-      } else if (hoveredNodeIdRef.current !== null) {
-        setHoverScreenPos(null);
+    // Hover detection (mouse/pen only) for 1-hop Ego-Network Spotlight
+    if (e.pointerType === 'touch') return;
+    if (isSpaceHeldRef.current) {
+      if (canvasRef.current) canvasRef.current.style.cursor = 'grab';
+      return;
+    }
+
+    const canvasX = localPoint.x;
+    const canvasY = localPoint.y;
+    const vp = viewportRef.current;
+    const safeScale = Number.isFinite(vp.scale) && vp.scale > 0 ? vp.scale : 0.85;
+    const safeX = Number.isFinite(vp.x) ? vp.x : 0;
+    const safeY = Number.isFinite(vp.y) ? vp.y : 0;
+    const worldX = (canvasX - safeX) / safeScale;
+    const worldY = (canvasY - safeY) / safeScale;
+
+    let hitId: string | null = null;
+    const currentNodes = transitionStateRef.current.positionedNodes;
+    for (let i = currentNodes.length - 1; i >= 0; i--) {
+      const node = currentNodes[i];
+      const hitRadius = Math.max(node.radius || 12, 16);
+      const dist = Math.hypot(node.x - worldX, node.y - worldY);
+      if (dist <= hitRadius) {
+        hitId = node.id;
+        break;
       }
+    }
 
-      if (hitId !== hoveredNodeIdRef.current) {
-        setHoveredNodeId(hitId);
-        if (canvasRef.current) {
-          canvasRef.current.style.cursor = hitId ? 'pointer' : 'grab';
-        }
+    if (hitId) {
+      setHoverScreenPos({ x: canvasX, y: canvasY });
+    } else if (hoveredNodeIdRef.current !== null) {
+      setHoverScreenPos(null);
+    }
+
+    if (hitId !== hoveredNodeIdRef.current) {
+      setHoveredNodeId(hitId);
+      if (canvasRef.current) {
+        canvasRef.current.style.cursor = hitId ? 'pointer' : 'grab';
       }
     }
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    isDraggingRef.current = false;
+    activePointersRef.current.delete(e.pointerId);
+
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore release errors
+      }
     }
+
+    // If one finger remains after a pinch, smoothly transition back to 1-finger pan
+    if (activePointersRef.current.size === 1) {
+      const remaining = Array.from(activePointersRef.current.values())[0];
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (remaining && rect) {
+        lastMousePosRef.current = {
+          x: remaining.x + rect.left,
+          y: remaining.y + rect.top
+        };
+      }
+      isDraggingRef.current = true;
+      return;
+    }
+
+    isDraggingRef.current = false;
+
+    // Apply subtle inertial glide on touch/mouse release if user dragged past tap threshold
+    if (
+      !reducedMotionRef.current &&
+      !wasMultiTouchRef.current &&
+      !isTapGesture(dragDistanceRef.current)
+    ) {
+      const ageMs = performance.now() - velocityRef.current.lastTs;
+      let vx = ageMs < 90 ? Math.max(-42, Math.min(42, velocityRef.current.vx)) : 0;
+      let vy = ageMs < 90 ? Math.max(-42, Math.min(42, velocityRef.current.vy)) : 0;
+
+      if (Math.hypot(vx, vy) > 1.2) {
+        const glideStep = () => {
+          const next = stepPanInertia(vx, vy, 0.9, 0.35);
+          if (!next.active) {
+            inertiaRafRef.current = null;
+            return;
+          }
+          vx = next.nextVx;
+          vy = next.nextVy;
+          setViewport((prev) => ({
+            ...prev,
+            x: Number.isFinite(prev.x + next.dx) ? prev.x + next.dx : prev.x,
+            y: Number.isFinite(prev.y + next.dy) ? prev.y + next.dy : prev.y
+          }));
+          inertiaRafRef.current = requestAnimationFrame(glideStep);
+        };
+        inertiaRafRef.current = requestAnimationFrame(glideStep);
+      }
+    }
+
     if (canvasRef.current) {
       canvasRef.current.style.cursor = isSpaceHeldRef.current
         ? 'grab'
@@ -1573,6 +1747,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   // GPU-accelerated smooth wheel dampening with clamped scale range: 0.1x to 4.0x
   const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault();
+    cancelPanInertia();
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
 
@@ -1594,7 +1769,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         scale: newScale
       };
     });
-  }, []);
+  }, [cancelPanInertia]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1953,7 +2128,13 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   ]);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (dragDistanceRef.current > 4 || isSpaceHeldRef.current) return;
+    if (
+      !isTapGesture(dragDistanceRef.current) ||
+      wasMultiTouchRef.current ||
+      isSpaceHeldRef.current
+    ) {
+      return;
+    }
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
 
@@ -3074,7 +3255,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full min-h-screen overflow-hidden select-none font-sans bg-[#12151a] ${
+      className={`relative w-full h-full min-h-screen overflow-hidden select-none font-sans bg-[#111317] text-[#E6E8EC] ${
         isFullscreen ? 'fixed inset-0 z-50' : 'w-full h-full'
       }`}
       style={{
@@ -3088,65 +3269,72 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
       {isMobile && sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-30 bg-[#12151a]/80 backdrop-blur-sm transition-opacity"
+          className="fixed inset-0 z-30 bg-[#111317]/80 backdrop-blur-sm transition-opacity"
           aria-hidden="true"
         />
       )}
 
       {/* 1. Collapsible Smoky Gunmetal Left Sidebar */}
       <aside
+        {...(isMobile ? leftDrawerSlide.touchHandlers : {})}
         className={`
           ${
             isMobile
-              ? `fixed inset-y-0 left-0 z-40 w-[320px] max-w-[85vw] shadow-2xl transition-transform duration-250 ease-in-out ${
-                  sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-                }`
+              ? `fixed inset-y-0 left-0 z-40 w-[320px] max-w-[85vw] shadow-2xl ${
+                  leftDrawerSlide.isDragging ? '' : 'transition-transform duration-250 ease-in-out'
+                } ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`
               : `relative z-20 h-full overflow-hidden transition-all duration-250 ease-in-out ${
                   sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
                 }`
           }
-          flex flex-col bg-[#181c24]/92 backdrop-blur-md border-r border-[#b4c0d0]/16 text-[#e6ecf5]
+          flex flex-col bg-[#181B20]/94 backdrop-blur-[14px] border-r border-white/[0.08] text-[#E6E8EC]
         `}
-        style={!isMobile ? { width: 'var(--sidebar-width, 320px)' } : undefined}
+        style={
+          !isMobile
+            ? { width: 'var(--sidebar-width, 320px)' }
+            : leftDrawerSlide.dragOffsetPx !== 0
+            ? { transform: `translate3d(${leftDrawerSlide.dragOffsetPx}px, 0, 0)` }
+            : undefined
+        }
       >
         <div className="w-[320px] min-w-[320px] h-full flex flex-col overflow-hidden">
           {/* Sidebar Header */}
-          <div className="p-4 border-b border-[#b4c0d0]/14 bg-[#1b2029]/95 flex flex-col gap-1.5 flex-shrink-0">
+          <div className="p-4 border-b border-white/[0.08] bg-[#22262E]/90 flex flex-col gap-1.5 flex-shrink-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-[#242b37] border border-[#c89b54]/40 flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-[#181B20] border border-[#c89b54]/40 flex items-center justify-center">
                   <Sparkles className="w-4 h-4 text-[#c89b54]" />
                 </div>
                 <div>
-                  <h1 className="text-sm font-serif font-semibold tracking-wide text-[#e6ecf5]">
+                  <h1 className="text-sm font-serif font-semibold tracking-wide text-[#E6E8EC]">
                     JOURNAL314 Ω
                   </h1>
-                  <p className="text-[10.5px] text-[#9aa6b8] tracking-wide">
+                  <p className="text-[10.5px] text-[#949BA8] tracking-wide">
                     Nihiltheistic Hypermap
                   </p>
                 </div>
               </div>
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#242b37] border border-[#b4c0d0]/18 text-[#9aa6b8]">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#181B20] border border-white/[0.08] text-[#949BA8]">
                 v2.6 Ω
               </span>
             </div>
           </div>
 
           {/* Sticky Search */}
-          <div className="p-3 border-b border-[#b4c0d0]/14 bg-[#181c24]/90 backdrop-blur-sm flex-shrink-0">
+          <div className="p-3 border-b border-white/[0.08] bg-[#181B20]/90 backdrop-blur-sm flex-shrink-0">
             <div className="relative w-full">
-              <Search className="w-3.5 h-3.5 text-[#9aa6b8] absolute left-3 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-[#949BA8] absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search concepts, thinkers, or passages..."
-                className="w-full rounded-xl pl-8 pr-7 py-1.5 text-xs text-[#e6ecf5] placeholder-[#6b778a] border border-[#b4c0d0]/18 transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-[#cbd5e1]/60 bg-[#12151a] hover:border-[#b4c0d0]/30"
+                placeholder="Search concepts, thinkers, or testimonies..."
+                className="w-full rounded-xl pl-8 pr-7 py-1.5 text-xs text-[#E6E8EC] placeholder-[#949BA8]/70 border border-white/[0.08] transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-[#cbd5e1]/60 bg-[#111317] hover:border-white/[0.16]"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-2.5 text-[#9aa6b8] hover:text-[#e6ecf5]"
+                  className="absolute right-2.5 top-2.5 text-[#949BA8] hover:text-[#E6E8EC]"
                   title="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -3158,7 +3346,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                 <span className="text-[#c89b54]">{searchMatchCount} matching notes</span>
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="text-[#9aa6b8] hover:text-[#e6ecf5] underline cursor-pointer"
+                  className="text-[#949BA8] hover:text-[#E6E8EC] underline cursor-pointer"
                 >
                   Reset
                 </button>
@@ -3167,7 +3355,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           </div>
 
           {/* Scrollable Workspace Controls */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-5 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-5 custom-scrollbar ios-scroll">
             {/* Section 1: Graph View */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-[11px] font-semibold tracking-wider uppercase text-[#9aa6b8]">
@@ -3377,42 +3565,69 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
                     </button>
                   </div>
 
-                  {/* Quick Open Sources / Synthesis / Warrants Panel */}
-                  <div className="grid grid-cols-3 gap-1 text-[10.5px]">
+                  {/* Quick Open Canonical Nihiltheism Inquiry Tabs & Right-Sidebar Companion */}
+                  <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
                     <button
                       type="button"
                       onClick={() => {
                         setEvidencePanelTab('inspect');
                         setEvidencePanelOpen(true);
+                        if (isMobile) setSidebarOpen(false);
                       }}
                       title={SCHOLARLY_TOOLTIPS.tabSources}
-                      className="py-1.5 px-1.5 rounded-lg border border-[#b4c0d0]/16 bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] transition cursor-pointer whitespace-nowrap"
+                      className="py-1.5 px-2 rounded-lg border border-white/[0.08] bg-[#22262E] hover:bg-[#2a303a] text-[#E6E8EC] transition cursor-pointer whitespace-nowrap text-center"
                     >
-                      Sources
+                      {CANONICAL_NIHILTHEISM_LEXICON.tabTestimonies}
                     </button>
                     <button
                       type="button"
                       onClick={() => {
                         setEvidencePanelTab('insights');
                         setEvidencePanelOpen(true);
+                        if (isMobile) setSidebarOpen(false);
                       }}
                       title={SCHOLARLY_TOOLTIPS.tabSynthesis}
-                      className="py-1.5 px-1.5 rounded-lg border border-[#b4c0d0]/16 bg-[#242b37] hover:bg-[#2c3442] text-[#e6ecf5] transition cursor-pointer whitespace-nowrap"
+                      className="py-1.5 px-2 rounded-lg border border-white/[0.08] bg-[#22262E] hover:bg-[#2a303a] text-[#E6E8EC] transition cursor-pointer whitespace-nowrap text-center"
                     >
-                      Synthesis
+                      {CANONICAL_NIHILTHEISM_LEXICON.tabEmergentLogos}
                     </button>
                     <button
                       type="button"
                       onClick={() => {
                         setEvidencePanelTab('audit');
                         setEvidencePanelOpen(true);
+                        if (isMobile) setSidebarOpen(false);
                       }}
                       title={SCHOLARLY_TOOLTIPS.tabWarrants}
-                      className="py-1.5 px-1.5 rounded-lg border border-[#b4c0d0]/16 bg-[#242b37] hover:bg-[#2c3442] text-[#6d9b85] transition cursor-pointer whitespace-nowrap"
+                      className="py-1.5 px-2 rounded-lg border border-white/[0.08] bg-[#22262E] hover:bg-[#2a303a] text-[#6d9b85] transition cursor-pointer whitespace-nowrap text-center"
                     >
-                      Warrants
+                      {CANONICAL_NIHILTHEISM_LEXICON.tabApophaticAnchors}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEvidencePanelTab('governance');
+                        setEvidencePanelOpen(true);
+                        if (isMobile) setSidebarOpen(false);
+                      }}
+                      title={SCHOLARLY_TOOLTIPS.tabRevisions}
+                      className="py-1.5 px-2 rounded-lg border border-white/[0.08] bg-[#22262E] hover:bg-[#2a303a] text-[#c89b54] transition cursor-pointer whitespace-nowrap text-center"
+                    >
+                      {CANONICAL_NIHILTHEISM_LEXICON.tabDensification}
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEvidencePanelOpen(true);
+                      handleToggleCompanionExpanded(true);
+                      if (isMobile) setSidebarOpen(false);
+                    }}
+                    className="w-full py-2 px-3 rounded-lg border border-[#c89b54]/30 bg-[#22262E] hover:bg-[#2a303a] text-[#E6E8EC] text-[11px] font-medium flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 text-[#c89b54]" />
+                    Open Inquiry &amp; Philosophical Companion
+                  </button>
                 </div>
               )}
 
@@ -3909,30 +4124,32 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
         </div>
       </aside>
 
-      {/* 2. Sleek Boundary Toggle Button */}
-      <button
-        type="button"
-        onClick={() => setSidebarOpen((prev) => !prev)}
-        className="absolute top-4 z-40 w-8 h-8 rounded-full bg-[#181c24]/95 hover:bg-[#242b37] border border-[#b4c0d0]/28 text-[#e6ecf5] flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-md transition-all duration-200 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#cbd5e1]/40"
-        style={{
-          left: isMobile
-            ? (sidebarOpen ? 'calc(320px - 14px)' : '14px')
-            : (sidebarOpen ? 'calc(var(--sidebar-width, 320px) - 16px)' : '16px'),
-          transition: 'left 250ms cubic-bezier(0.4, 0, 0.2, 1)'
-        }}
-        title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-        aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-      >
-        <ChevronRight
-          className={`w-4 h-4 transition-transform duration-250 ${sidebarOpen ? 'rotate-180' : ''}`}
-        />
-      </button>
+      {/* 2. Sleek Boundary Toggle Button (hidden on mobile while a right drawer covers the viewport) */}
+      {!(isMobile && (evidencePanelOpen || drawerOpen)) && (
+        <button
+          type="button"
+          onClick={() => setSidebarOpen((prev) => !prev)}
+          className="absolute top-4 z-40 w-8 h-8 rounded-full bg-[#181B20]/95 hover:bg-[#22262E] border border-white/[0.14] text-[#E6E8EC] flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.45)] backdrop-blur-[14px] transition-all duration-200 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#cbd5e1]/40"
+          style={{
+            left: isMobile
+              ? (sidebarOpen ? 'calc(320px - 14px)' : '14px')
+              : (sidebarOpen ? 'calc(var(--sidebar-width, 320px) - 16px)' : '16px'),
+            transition: 'left 250ms cubic-bezier(0.4, 0, 0.2, 1)'
+          }}
+          title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+          aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+        >
+          <ChevronRight
+            className={`w-4 h-4 transition-transform duration-250 ${sidebarOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
+      )}
 
       {/* 3. Main Graph Canvas Viewport Wrapper (CSS Containment strictly enforced for 60fps) */}
       <main
         ref={canvasContainerRef}
         style={{ contain: 'strict' }}
-        className="relative w-full h-full overflow-hidden bg-[#12151a]"
+        className="relative w-full h-full overflow-hidden bg-[#111317]"
       >
         {/* Full-Viewport Cosmic Canvas */}
         <canvas
@@ -4328,12 +4545,27 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
 
         {/* Floating Quick Viewport Dock (Bottom-Right) */}
         <div className="absolute bottom-5 right-5 z-20 flex items-center gap-2">
+          {!evidencePanelOpen && (
+            <button
+              type="button"
+              onClick={() => {
+                setEvidencePanelOpen(true);
+              }}
+              className="px-3 py-2.5 rounded-xl bg-[#181B20]/92 text-[#E6E8EC] border border-white/[0.08] hover:border-[#c89b54]/40 hover:bg-[#22262E] backdrop-blur-[14px] transition active:scale-95 cursor-pointer shadow-lg flex items-center gap-1.5 text-xs font-medium"
+              title="Open Inquiry Sidebar & Philosophical Companion"
+              aria-label="Open Inquiry Sidebar"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-[#c89b54]" />
+              <span>Inquiry</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() =>
               setViewport((v) => ({ ...v, scale: Math.min(4.0, (Number.isFinite(v.scale) ? v.scale : 0.85) * 1.2) }))
             }
-            className="p-2.5 rounded-xl bg-[#181c24]/90 text-[#cbd5e1] border border-[#b4c0d0]/22 hover:border-[#b4c0d0]/45 hover:bg-[#242b37] hover:text-[#e6ecf5] backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#181B20]/92 text-[#E6E8EC] border border-white/[0.08] hover:border-white/[0.2] hover:bg-[#22262E] backdrop-blur-[14px] transition active:scale-95 cursor-pointer shadow-lg"
             title="Zoom In (+)"
             aria-label="Zoom in"
           >
@@ -4345,7 +4577,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             onClick={() =>
               setViewport((v) => ({ ...v, scale: Math.max(0.1, (Number.isFinite(v.scale) ? v.scale : 0.85) * 0.8) }))
             }
-            className="p-2.5 rounded-xl bg-[#181c24]/90 text-[#cbd5e1] border border-[#b4c0d0]/22 hover:border-[#b4c0d0]/45 hover:bg-[#242b37] hover:text-[#e6ecf5] backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#181B20]/92 text-[#E6E8EC] border border-white/[0.08] hover:border-white/[0.2] hover:bg-[#22262E] backdrop-blur-[14px] transition active:scale-95 cursor-pointer shadow-lg"
             title="Zoom Out (-)"
             aria-label="Zoom out"
           >
@@ -4355,7 +4587,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           <button
             type="button"
             onClick={handleResetView}
-            className="p-2.5 rounded-xl bg-[#181c24]/90 text-[#cbd5e1] border border-[#b4c0d0]/22 hover:border-[#b4c0d0]/45 hover:bg-[#242b37] hover:text-[#e6ecf5] backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#181B20]/92 text-[#E6E8EC] border border-white/[0.08] hover:border-white/[0.2] hover:bg-[#22262E] backdrop-blur-[14px] transition active:scale-95 cursor-pointer shadow-lg"
             title="Fit All (Home)"
             aria-label="Fit All"
           >
@@ -4365,7 +4597,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           <button
             type="button"
             onClick={handleToggleFullscreen}
-            className="p-2.5 rounded-xl bg-[#181c24]/90 text-[#cbd5e1] border border-[#b4c0d0]/22 hover:border-[#b4c0d0]/45 hover:bg-[#242b37] hover:text-[#e6ecf5] backdrop-blur-md transition active:scale-95 cursor-pointer shadow-lg"
+            className="p-2.5 rounded-xl bg-[#181B20]/92 text-[#E6E8EC] border border-white/[0.08] hover:border-white/[0.2] hover:bg-[#22262E] backdrop-blur-[14px] transition active:scale-95 cursor-pointer shadow-lg"
             title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
             aria-label="Toggle Fullscreen"
           >
@@ -4460,7 +4692,7 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           }
         />
 
-        {/* Evidence Inspector, Structural Insights & Audit Ledger Panel */}
+        {/* Right-Sidebar Nihiltheism Inquiry Drawer with Embedded Philosophical Companion */}
         <EvidenceInsightsPanel
           isOpen={evidencePanelOpen}
           activeTab={evidencePanelTab}
@@ -4481,6 +4713,8 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
             void handleFocusNodeFromChat(nodeId);
           }}
           onAskCompanion={(payload: AskCompanionPayload) => {
+            setEvidencePanelOpen(true);
+            handleToggleCompanionExpanded(true);
             setPendingCompanionPrompt({
               id: `evidence_ask_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
               prompt: payload.prompt,
@@ -4501,37 +4735,40 @@ export const TopologyVisualizer: React.FC<TopologyVisualizerProps> = ({
           onAfterRebuild={() => {
             setKgReloadTick((t) => t + 1);
           }}
-        />
-
-        {/* Floating JOURNAL314 Ω — Nihiltheistic Philosophical Companion Drawer */}
-        <PhilosopherChatDrawer
-          selectedNode={selectedNode}
-          selectedKgNode={selectedKgNode}
-          graphNodes={layoutTree}
-          graphEdges={bundledEdges}
-          allKgQuotes={mergedKgQuotes}
-          activeMode={corpusSourceMode}
-          includeWikiVault={includeWikiVault}
-          includeLayerB={includeLayerB}
-          showIsolatedNodes={showIsolatedNodes}
-          activeCollapseDepth={activeCollapseDepth}
-          searchQuery={searchQuery}
-          totalNodeCount={
-            corpusSourceMode === 'sqlite'
-              ? kgPayload?.counts.total_nodes_in_store ?? layoutTree.length
-              : corpusSourceMode === 'markdown'
-              ? liveTreeDoc.totalNodes
-              : layoutTree.length
+          companionSlot={
+            <PhilosopherChatDrawer
+              embedded
+              isExpanded={companionExpanded}
+              onToggleExpanded={handleToggleCompanionExpanded}
+              selectedNode={selectedNode}
+              selectedKgNode={selectedKgNode}
+              graphNodes={layoutTree}
+              graphEdges={bundledEdges}
+              allKgQuotes={mergedKgQuotes}
+              activeMode={corpusSourceMode}
+              includeWikiVault={includeWikiVault}
+              includeLayerB={includeLayerB}
+              showIsolatedNodes={showIsolatedNodes}
+              activeCollapseDepth={activeCollapseDepth}
+              searchQuery={searchQuery}
+              totalNodeCount={
+                corpusSourceMode === 'sqlite'
+                  ? kgPayload?.counts.total_nodes_in_store ?? layoutTree.length
+                  : corpusSourceMode === 'markdown'
+                  ? liveTreeDoc.totalNodes
+                  : layoutTree.length
+              }
+              coreBackboneCount={kgPayload?.counts.core_nodes_in_store}
+              verifiedQuoteCount={kgPayload?.counts.verified_quotes}
+              rightPanelOpen={drawerOpen || evidencePanelOpen}
+              reducedMotion={reducedMotion}
+              onFocusNode={(nodeId) => {
+                void handleFocusNodeFromChat(nodeId);
+              }}
+              incomingCompanionPrompt={pendingCompanionPrompt}
+              onConsumeCompanionPrompt={() => setPendingCompanionPrompt(null)}
+            />
           }
-          coreBackboneCount={kgPayload?.counts.core_nodes_in_store}
-          verifiedQuoteCount={kgPayload?.counts.verified_quotes}
-          rightPanelOpen={drawerOpen || evidencePanelOpen}
-          reducedMotion={reducedMotion}
-          onFocusNode={(nodeId) => {
-            void handleFocusNodeFromChat(nodeId);
-          }}
-          incomingCompanionPrompt={pendingCompanionPrompt}
-          onConsumeCompanionPrompt={() => setPendingCompanionPrompt(null)}
         />
       </main>
     </div>

@@ -95,8 +95,12 @@ export const CosmicFloatingHUD: React.FC<CosmicFloatingHUDProps> = ({
   isLiveMarkdownOpen = false,
   onToggleLiveMarkdown,
 }) => {
-  const [isHudExpanded, setIsHudExpanded] = useState(true);
-  const [showMinimap, setShowMinimap] = useState(true);
+  const [isHudExpanded, setIsHudExpanded] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [showMinimap, setShowMinimap] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [showLayoutSliders, setShowLayoutSliders] = useState(false);
   const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
 

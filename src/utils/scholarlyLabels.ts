@@ -15,18 +15,18 @@ import { useEffect, useMemo, useState } from 'react';
 // ============================================================================
 
 export const MINERAL_CANVAS_PALETTE = {
-  backdrop: '#12151a',
-  panelGlass: 'rgba(24, 28, 36, 0.82)',
-  panelSolid: '#181c24',
-  surfaceElevated: '#1b2029',
-  surfaceInteractive: '#242b37',
-  surfaceActive: '#2c3442',
-  borderSubtle: 'rgba(180, 192, 208, 0.14)',
-  borderActive: 'rgba(184, 198, 216, 0.44)',
+  backdrop: '#111317',
+  panelGlass: 'rgba(24, 27, 32, 0.88)',
+  panelSolid: '#181B20',
+  surfaceElevated: '#22262E',
+  surfaceInteractive: '#262B35',
+  surfaceActive: '#2E3440',
+  borderSubtle: 'rgba(255, 255, 255, 0.08)',
+  borderActive: 'rgba(255, 255, 255, 0.18)',
 
-  textPrimary: '#e6ecf5',
-  textSecondary: '#9aa6b8',
-  textMuted: '#6b778a',
+  textPrimary: '#E6E8EC',
+  textSecondary: '#949BA8',
+  textMuted: '#6E7583',
 
   // Mineral node accents (zero purple/violet/magenta/indigo/neon-cyan)
   thinker: '#cbd5e1',
@@ -40,26 +40,48 @@ export const MINERAL_CANVAS_PALETTE = {
   outerLeaf: '#708096',
 
   // Canvas edges
-  edgeRest: 'rgba(154, 166, 184, 0.22)',
-  edgeResting: 'rgba(154, 166, 184, 0.22)',
-  edgeHover: 'rgba(226, 232, 240, 0.72)',
-  edgeDimmed: 'rgba(154, 166, 184, 0.07)',
+  edgeRest: 'rgba(148, 155, 168, 0.22)',
+  edgeResting: 'rgba(148, 155, 168, 0.22)',
+  edgeHover: 'rgba(230, 232, 236, 0.72)',
+  edgeDimmed: 'rgba(148, 155, 168, 0.07)',
   edgeInferential: 'rgba(126, 151, 176, 0.48)',
   edgeEditorial: 'rgba(181, 154, 114, 0.52)',
   edgeDisputed: '#c89b54',
   edgeDefeater: '#b85c5c',
-  edgeCooccurrence: 'rgba(148, 163, 184, 0.28)',
+  edgeCooccurrence: 'rgba(148, 155, 168, 0.28)',
 
   // Leaf states
-  leafHover: '#cbd5e1',
+  leafHover: '#E6E8EC',
   leafResting: '#708096',
 
   // Canvas readable label pills
-  labelBackdrop: 'rgba(18, 21, 26, 0.86)',
-  labelStroke: 'rgba(180, 192, 208, 0.20)',
-  labelPillBg: 'rgba(18, 21, 26, 0.86)',
-  labelPillBorder: 'rgba(180, 192, 208, 0.20)',
+  labelBackdrop: 'rgba(17, 19, 23, 0.88)',
+  labelStroke: 'rgba(255, 255, 255, 0.10)',
+  labelPillBg: 'rgba(17, 19, 23, 0.88)',
+  labelPillBorder: 'rgba(255, 255, 255, 0.10)',
 } as const;
+
+export const CANONICAL_NIHILTHEISM_LEXICON = {
+  tabTestimonies: 'Testimonies',
+  tabEmergentLogos: 'Emergent Logos',
+  tabApophaticAnchors: 'Apophatic Anchors',
+  tabDensification: 'Densification',
+  testimoniesSubtitle: 'Direct phenomenological testimonies and cross-corpus resonances.',
+  trajectoryThread: 'Trajectory Thread',
+  attested: 'Attested',
+  concealUnresolved: 'Conceal Unresolved Nodes',
+  centerNode: 'Center Node',
+  engageInquiry: 'Engage Inquiry',
+  primaryTestimony: 'Primary Testimony',
+  corpusCoordinates: 'Corpus Coordinates',
+} as const;
+
+export type NihiltheismModalityTag =
+  | 'Worldly Nihilism'
+  | 'Transcendent Nihilism'
+  | 'Apophatic Imperative'
+  | 'Purgatorial Fire'
+  | 'Emergent Logos';
 
 // ============================================================================
 // 2. Plain-English Philosophical Vocabulary Formatters
@@ -144,21 +166,21 @@ const RELATION_LABELS: Record<string, string> = {
   APPEARS_IN: 'Appears In',
   ATTRIBUTED_TO: 'Attributed To',
   TRANSLATED_BY: 'Translated By',
-  DEVELOPS: 'Outline Branch',
+  DEVELOPS: 'Trajectory Thread',
   CONTAINS: 'Contains',
-  CHILD_OF: 'Outline Child',
+  CHILD_OF: 'Trajectory Thread',
   PART_OF: 'Part Of',
-  HAS_CHILD: 'Outline Branch',
-  PARENT_OF: 'Outline Parent',
-  SUBHEADING_OF: 'Outline Subheading',
-  SECTION_OF: 'Outline Section',
-  NESTED_IN: 'Nested Outline',
-  OUTLINE_BRANCH: 'Outline Branch',
+  HAS_CHILD: 'Trajectory Thread',
+  PARENT_OF: 'Trajectory Thread',
+  SUBHEADING_OF: 'Trajectory Thread',
+  SECTION_OF: 'Trajectory Thread',
+  NESTED_IN: 'Trajectory Thread',
+  OUTLINE_BRANCH: 'Trajectory Thread',
   CO_OCCURS: 'Co-Occurrence',
   CO_OCCURRENCE: 'Co-Occurrence',
-  STRUCTURAL: 'Outline Branch',
+  STRUCTURAL: 'Trajectory Thread',
   SEMANTIC: 'Related Theme',
-  HIERARCHICAL: 'Outline Branch',
+  HIERARCHICAL: 'Trajectory Thread',
   CITATION: 'Cites',
   TENSION: 'In Tension With',
   DEFEATS: 'Counterargument',
@@ -193,18 +215,19 @@ const AUTHORITY_LAYER_MAP: Record<string, string> = {
   CANONICAL: 'Approved Canon',
   REJECTED: 'Dismissed',
   DISMISSED: 'Dismissed',
-  TEXTUAL: 'Grounded',
+  TEXTUAL: 'Attested',
   INFERENTIAL: 'Philosophical Inference',
   EDITORIAL: 'Editorial Note',
   DISPUTED: 'Active Tension',
-  UNFALSIFIED: 'Grounded',
+  UNFALSIFIED: 'Attested',
   FALSIFIED_BY_COUNTEREXAMPLE: 'Counterargument Present',
   OPEN: 'Active Tension',
   DISSOLVED: 'Resolved',
   REFORMULATED: 'Refined',
-  DIRECTLY_ATTESTED: 'Grounded',
-  STRONGLY_SUPPORTED: 'Grounded',
-  SUPPORTED: 'Grounded',
+  DIRECTLY_ATTESTED: 'Attested',
+  STRONGLY_SUPPORTED: 'Attested',
+  SUPPORTED: 'Attested',
+  SOURCE_EXPLICIT: 'Attested',
   PLAUSIBLE: 'Needs Citation',
   UNDERDETERMINED: 'Needs Citation',
   NEEDS_CITATION: 'Needs Citation',
@@ -359,12 +382,134 @@ export function cleanFragmentHeading(
   const polished =
     stripped.length < 64 && stripped.endsWith(':')
       ? stripped.slice(0, -1).trim()
-      : rejoined;
+      : sanitizePhilosophicalProse(rejoined, { preserveParagraphs: true });
 
   return {
     text: polished,
     isRedundantEcho: false,
   };
+}
+
+/**
+ * Presentation-layer prose sanitizer for Primary Testimonies and passage excerpts.
+ * Removes raw Markdown artifacts (**, *", "*, stray *, leading - / # / > bullets,
+ * wiki-link syntax, inline code ticks) without modifying any underlying SQLite records.
+ */
+export function sanitizePhilosophicalProse(
+  raw?: string | null,
+  options?: { preserveParagraphs?: boolean }
+): string {
+  if (!raw) return '';
+  const preserveParagraphs = options?.preserveParagraphs ?? false;
+
+  const lines = String(raw)
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => {
+      let cleaned = line
+        // Strip leading markdown headings, blockquotes, and bullet markers
+        .replace(/^\s{0,6}(?:#{1,6}\s+|>\s*|[-*•+]\s+)/g, '')
+        // Strip markdown wiki-links [[Target|Display]] or [[Target]]
+        .replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, '$2')
+        .replace(/\[\[([^\]]+)\]\]/g, '$1')
+        // Strip markdown links [Display](url)
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        // Strip bold/italic emphasis wrappers
+        .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/__([^_]+)__/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        // Strip italic emphasis markers around words or quoted phrases (*"text"*, *text*)
+        .replace(/(^|[\s([{"'“‘])\*+(?=[^\s*])/g, '$1')
+        .replace(/(?<=[^\s*])\*+(?=$|[\s.,;:!?)\]}"'”’—–-])/g, '')
+        // Clean any lingering standalone ** or * tokens
+        .replace(/\*{2,}/g, '')
+        .replace(/(^|\s)\*(\s|$)/g, '$1$2')
+        // Collapse repeated inline whitespace
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+
+      // Remove stray leading/trailing emphasis underscores
+      cleaned = cleaned
+        .replace(/(^|[\s([{"'“‘])_+(?=[^\s_])/g, '$1')
+        .replace(/(?<=[^\s_])_+(?=$|[\s.,;:!?)\]}"'”’—–-])/g, '');
+
+      return cleaned;
+    });
+
+  if (preserveParagraphs) {
+    return lines
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  return lines.filter(Boolean).join(' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+/**
+ * Detects applicable canonical Nihiltheism modality / stage badges from a node's
+ * title, part, stage, tradition, or excerpt text. Returns at most 2 concise tags.
+ */
+export function detectNihiltheismModalityTags(input: {
+  title?: string | null;
+  part?: string | null;
+  stage?: string | null;
+  tradition?: string | null;
+  text?: string | null;
+}): NihiltheismModalityTag[] {
+  const primaryText = [input.title, input.stage, input.part, input.tradition]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  const bodyText = (input.text || '').toLowerCase();
+
+  if (!primaryText && !bodyText) return [];
+
+  const rules: Array<{ tag: NihiltheismModalityTag; pattern: RegExp }> = [
+    {
+      tag: 'Apophatic Imperative',
+      pattern: /\bapophatic\b|\bvia negativa\b|\bkenosis\b|\bkenotic\b|\bunsayable\b|\bgelassenheit\b/,
+    },
+    {
+      tag: 'Transcendent Nihilism',
+      pattern: /\btranscendent nihilism\b|\bgroundless ground\b|\bdivine nothingness\b|\bsunyata\b|\bśūnyatā\b|\bungrund\b/,
+    },
+    {
+      tag: 'Purgatorial Fire',
+      pattern: /\bpurgatorial\b|\bdark night\b|\bdesolation\b|\baffliction\b|\bdescent\b|\bfire\b/,
+    },
+    {
+      tag: 'Emergent Logos',
+      pattern: /\bemergent logos\b|\brebirth\b|\bsynthesis\b|\bconvergence\b|\btransfiguration\b/,
+    },
+    {
+      tag: 'Worldly Nihilism',
+      pattern: /\bworldly nihilism\b|\bexistential collapse\b|\bdisenchantment\b|\bmeaninglessness\b/,
+    },
+  ];
+
+  const tags: NihiltheismModalityTag[] = [];
+  const push = (tag: NihiltheismModalityTag) => {
+    if (!tags.includes(tag) && tags.length < 2) {
+      tags.push(tag);
+    }
+  };
+
+  // Pass 1: Prioritize explicit matches in the node's title, stage, part, or tradition
+  for (const rule of rules) {
+    if (primaryText && rule.pattern.test(primaryText)) {
+      push(rule.tag);
+    }
+  }
+  // Pass 2: Fill remaining slot(s) from testimony/body prose
+  for (const rule of rules) {
+    if (bodyText && rule.pattern.test(bodyText)) {
+      push(rule.tag);
+    }
+  }
+
+  return tags;
 }
 
 // ============================================================================
@@ -728,20 +873,20 @@ export const SCHOLARLY_TOOLTIPS = {
   reducedMotion: 'Minimize camera and cluster animations for calmer reading.',
   overviewMap: 'Click or drag on the miniature map to pan across the full canvas.',
 
-  // Right Panel Tabs
-  tabSources: 'Exact excerpts and textual links supporting this note.',
-  tabSynthesis: 'Emerging patterns, cross-thinker parallels, and synthesis opportunities.',
-  tabWarrants: 'Critical review of supporting grounds, counterarguments, and missing citations.',
-  tabRevisions: 'Suggested notes, edits, and links awaiting your approval.',
+  // Right Panel Tabs (Canonical Nihiltheism Lexicon)
+  tabSources: 'Direct phenomenological testimonies and cross-corpus resonances.',
+  tabSynthesis: 'Emergent Logos: structural patterns, cross-thinker resonances, and synthesis bridges.',
+  tabWarrants: 'Apophatic Anchors: supporting grounds, active tensions, and corpus attestation.',
+  tabRevisions: 'Densification: proposed notes, refinements, and links awaiting your confirmation.',
 
   // Companion
-  companionLauncher: 'Open your philosophical dialogue partner grounded in the active map.',
-  companionTrigger: 'Open your philosophical dialogue partner grounded in the active map.',
-  companionBadge: 'Number of messages in your current dialogue session.',
+  companionLauncher: 'Open your philosophical dialogue partner embedded in the right sidebar.',
+  companionTrigger: 'Open your philosophical dialogue partner embedded in the right sidebar.',
+  companionBadge: 'Number of messages in your current inquiry session.',
 } as const;
 
 // ============================================================================
-// 6. Banned Engineering Jargon Audit List (for automated verification)
+// 6. Banned Engineering Jargon & Retired Lexicon Audit List
 // ============================================================================
 
 export const BANNED_UI_STRINGS: ReadonlyArray<string> = [
@@ -773,4 +918,12 @@ export const BANNED_UI_STRINGS: ReadonlyArray<string> = [
   'Canonical Space',
   'Legacy Import Modal',
   'Navigation HUD',
+  'Sources & Passages',
+  'Hide Empty Headings',
+  '0 stubs',
+  'Focus Target',
+  'Ask Companion',
+  'Verified Source Passage',
+  'Source & Technical Details',
+  'Outline Branch',
 ];

@@ -1,15 +1,19 @@
 /**
- * JOURNAL314 Ω³ — Smoky Gunmetal & Mineral Stylesheet
- * Translucent gunmetal glassmorphism, soft obsidian radial vignette,
- * refined dark scrollbars, and .graph-tooltip styling.
+ * JOURNAL314 Ω³ — Deep Gunmetal & Matte Obsidian Stylesheet
+ * Translucent gunmetal glassmorphism (blur 14px), crisp 1px hairlines,
+ * refined dark scrollbars, and quiet scholarly visual hierarchy.
  */
 
 :root {
-  --atlas-void: #12151a;
-  --atlas-glass: rgba(24, 28, 36, 0.84);
-  --atlas-glass-solid: rgba(24, 28, 36, 0.94);
-  --atlas-hairline: rgba(180, 192, 208, 0.16);
-  --atlas-hairline-strong: rgba(180, 192, 208, 0.28);
+  --atlas-void: #111317;
+  --atlas-surface: #181B20;
+  --atlas-elevated: #22262E;
+  --atlas-glass: rgba(24, 27, 32, 0.88);
+  --atlas-glass-solid: rgba(24, 27, 32, 0.96);
+  --atlas-hairline: rgba(255, 255, 255, 0.08);
+  --atlas-hairline-strong: rgba(255, 255, 255, 0.16);
+  --atlas-text-primary: #E6E8EC;
+  --atlas-text-secondary: #949BA8;
   --atlas-steel: #7e97b0;
   --atlas-slate: #cbd5e1;
   --atlas-gold: #c89b54;
@@ -23,13 +27,14 @@
   width: 100vw;
   height: 100vh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: radial-gradient(
     ellipse 78% 72% at 46% 52%,
-    #1b2029 0%,
-    #161a21 48%,
-    #12151a 100%
+    #181B20 0%,
+    #14171C 52%,
+    #111317 100%
   );
-  color: #e6ecf5;
+  color: #E6E8EC;
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -38,15 +43,17 @@
 }
 
 .atlas-glass {
-  background: rgba(24, 28, 36, 0.84);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-color: rgba(180, 192, 208, 0.16);
+  background: rgba(24, 27, 32, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .atlas-glass-solid {
-  background: rgba(24, 28, 36, 0.94);
-  border-color: rgba(180, 192, 208, 0.22);
+  background: rgba(24, 27, 32, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .atlas-topbar {
@@ -56,7 +63,7 @@
   right: 0;
   z-index: 30;
   height: 52px;
-  border-bottom: 1px solid rgba(180, 192, 208, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -71,7 +78,7 @@
   bottom: 0;
   width: min(410px, 92vw);
   z-index: 25;
-  border-left: 1px solid rgba(180, 192, 208, 0.18);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: -18px 0 42px rgba(8, 10, 14, 0.55);
   display: flex;
   flex-direction: column;
@@ -81,63 +88,63 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 7px;
-  border: 1px solid rgba(180, 192, 208, 0.18);
-  background: rgba(27, 32, 41, 0.78);
-  color: #9aa6b8;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(34, 38, 46, 0.82);
+  color: #949BA8;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   cursor: pointer;
 }
 
 .atlas-icon-btn:hover {
-  background: rgba(36, 43, 55, 0.94);
-  border-color: rgba(180, 192, 208, 0.36);
-  color: #e6ecf5;
+  background: rgba(42, 47, 57, 0.96);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #E6E8EC;
 }
 
 .atlas-icon-btn-active {
-  background: rgba(44, 52, 66, 0.92);
-  border-color: rgba(180, 192, 208, 0.42);
-  color: #e6ecf5;
+  background: rgba(46, 52, 64, 0.94);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #E6E8EC;
 }
 
 .atlas-control-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
+  height: 32px;
   padding: 0 10px;
   border-radius: 7px;
-  border: 1px solid rgba(180, 192, 208, 0.18);
-  background: rgba(27, 32, 41, 0.78);
-  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(34, 38, 46, 0.82);
+  color: #CBD5E1;
   font-size: 11.5px;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   cursor: pointer;
 }
 
 .atlas-control-chip:hover {
-  background: rgba(36, 43, 55, 0.94);
-  border-color: rgba(180, 192, 208, 0.36);
-  color: #e6ecf5;
+  background: rgba(42, 47, 57, 0.96);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #E6E8EC;
 }
 
 .atlas-control-chip-active {
-  background: rgba(44, 52, 66, 0.92);
-  border-color: rgba(180, 192, 208, 0.42);
-  color: #e6ecf5;
+  background: rgba(46, 52, 64, 0.94);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #E6E8EC;
 }
 
 /* Override floating tooltip to match smoky gunmetal HUD */
 .scene-tooltip,
 .graph-tooltip {
-  background: rgba(24, 28, 36, 0.94) !important;
-  border: 1px solid rgba(180, 192, 208, 0.24) !important;
+  background: rgba(24, 27, 32, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
   border-radius: 8px !important;
   padding: 7px 10px !important;
-  color: #e6ecf5 !important;
+  color: #E6E8EC !important;
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif !important;
   font-size: 11.5px !important;
   line-height: 1.4 !important;
@@ -153,19 +160,18 @@
 }
 
 .atlas-scroll::-webkit-scrollbar-track {
-  background: rgba(18, 21, 26, 0.45);
+  background: rgba(17, 19, 23, 0.45);
 }
 
 .atlas-scroll::-webkit-scrollbar-thumb {
-  background: rgba(180, 192, 208, 0.24);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 3px;
 }
 
 .atlas-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(180, 192, 208, 0.42);
+  background: rgba(255, 255, 255, 0.26);
 }
 
-/* Loading orb ring (gentle slow rotation, strictly gunmetal & slate) */
 @keyframes atlas-orbit-spin {
   from {
     transform: rotate(0deg);

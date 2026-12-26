@@ -31,12 +31,16 @@ import type { EpistemicTopologyNode } from '../types';
 import type { GraphEdge, SourceDocument } from '../types/graph';
 import type { BundledVisualEdge } from '../utils/graphSpatialEngine';
 import {
+  CANONICAL_NIHILTHEISM_LEXICON,
   cleanFragmentHeading,
+  detectNihiltheismModalityTags,
   formatAuthorityLayer,
   formatNodeRole,
   formatRelationLabel,
+  sanitizePhilosophicalProse,
   useResolvedNodeTitles,
 } from '../utils/scholarlyLabels';
+import { useDrawerSlideGesture } from '../utils/gestureController';
 
 type InspectorNode = EpistemicTopologyNode & {
   isClusterHub?: boolean;
@@ -383,6 +387,12 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
     };
   }, [node]);
 
+  const { dragOffsetPx, isDragging, touchHandlers } = useDrawerSlideGesture({
+    direction: 'right',
+    enabled: Boolean(isOpen && node),
+    onDismiss: onClose,
+  });
+
   if (!isOpen || !node) return null;
 
   const isClusterHub =
@@ -434,27 +444,39 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
   const technicalInlineSummary =
     techSummaryParts.length > 0 ? techSummaryParts.join(' · ') : 'ID & provenance';
 
-  const primaryQuoteText =
+  const primaryQuoteText = sanitizePhilosophicalProse(
     node.quoteText ||
-    node.citations?.find((c) => c.quoteSnippet?.trim())?.quoteSnippet ||
-    null;
+      node.citations?.find((c) => c.quoteSnippet?.trim())?.quoteSnippet ||
+      ''
+  );
+
+  const modalityTags = detectNihiltheismModalityTags({
+    title: node.title,
+    stage: node.thematicGroup,
+    tradition: noteContext.attribution,
+    text: primaryQuoteText || cleanedPassage.text,
+  });
 
   return (
     <div
       ref={drawerRef}
       role="dialog"
       aria-modal="false"
-      aria-label={`Note Inspector: ${node.title}`}
-      className="fixed top-0 right-0 h-full w-full sm:w-[416px] z-40 flex flex-col border-l border-[rgba(180,192,208,0.14)] text-[#e6ecf5] shadow-[-16px_0_42px_rgba(0,0,0,0.55)]"
+      aria-label={`Node Inspector: ${node.title}`}
+      {...touchHandlers}
+      className="fixed top-0 right-0 h-full w-full sm:w-[424px] z-40 flex flex-col border-l border-white/[0.08] text-[#E6E8EC] shadow-[-16px_0_42px_rgba(8,10,14,0.62)]"
       style={{
-        backgroundColor: 'rgba(24, 28, 36, 0.92)',
+        backgroundColor: 'rgba(24, 27, 32, 0.94)',
         backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
+        transform: dragOffsetPx > 0 ? `translate3d(${dragOffsetPx}px, 0, 0)` : undefined,
+        transition: isDragging ? 'none' : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
       {/* 1. Clean Reading-First Header */}
-      <header className="px-5 pt-4 pb-3.5 border-b border-[rgba(180,192,208,0.14)] bg-[#161a22]/90 shrink-0">
+      <header className="px-5 pt-4 pb-3.5 border-b border-white/[0.08] bg-[#181B20] shrink-0">
         <div className="flex items-center justify-between gap-2 mb-2.5">
-          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#242b37] border border-[rgba(180,192,208,0.2)] text-[11px] font-medium text-[#cbd5e1]">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#22262E] border border-white/[0.08] text-[11px] font-medium text-[#E6E8EC]">
             {noteContext.roleLabel}
           </span>
 
@@ -466,9 +488,9 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
                   setDraftTitle(node.title);
                   setIsEditingTitle(true);
                 }}
-                title="Edit note title"
-                aria-label="Edit note title"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition-colors cursor-pointer"
+                title="Edit node title"
+                aria-label="Edit node title"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#22262E] transition-colors cursor-pointer"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>Edit</span>
@@ -478,9 +500,9 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => onDeleteNode?.(node.id)}
-                title="Remove note"
-                aria-label="Remove note"
-                className="p-1.5 rounded-md text-[#9aa6b8] hover:text-[#d99494] hover:bg-[#2c1f22] transition-colors cursor-pointer"
+                title="Remove node"
+                aria-label="Remove node"
+                className="p-2 rounded-lg text-[#949BA8] hover:text-[#d99494] hover:bg-[#2c1f22] transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -488,9 +510,9 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close note inspector"
+              aria-label="Close node inspector"
               title="Close (Esc)"
-              className="p-1.5 rounded-md text-[#9aa6b8] hover:text-[#e6ecf5] hover:bg-[#242b37] transition-colors cursor-pointer"
+              className="w-10 h-10 -mr-1.5 rounded-xl flex items-center justify-center text-[#949BA8] hover:text-[#E6E8EC] hover:bg-[#22262E] transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -515,14 +537,14 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
                   setDraftTitle(node.title);
                 }
               }}
-              aria-label="Note title"
-              className="w-full px-2.5 py-1.5 rounded-md bg-[#12151a] border border-[rgba(184,198,216,0.44)] text-[15px] font-serif font-semibold text-[#e6ecf5] focus:outline-none"
+              aria-label="Node title"
+              className="w-full px-2.5 py-1.5 rounded-md bg-[#111317] border border-white/[0.18] text-[15px] font-serif font-semibold text-[#E6E8EC] focus:outline-none"
             />
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleSaveRename}
-                className="px-2.5 py-1 rounded-md bg-[#2c3442] hover:bg-[#353f50] border border-[rgba(184,198,216,0.44)] text-xs font-medium text-[#e6ecf5] cursor-pointer"
+                className="px-2.5 py-1 rounded-md bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.16] text-xs font-medium text-[#E6E8EC] cursor-pointer"
               >
                 Save Title
               </button>
@@ -532,73 +554,86 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
                   setIsEditingTitle(false);
                   setDraftTitle(node.title);
                 }}
-                className="px-2.5 py-1 rounded-md text-xs text-[#9aa6b8] hover:text-[#e6ecf5] cursor-pointer"
+                className="px-2.5 py-1 rounded-md text-xs text-[#949BA8] hover:text-[#E6E8EC] cursor-pointer"
               >
                 Cancel
               </button>
             </div>
           </div>
         ) : (
-          <h2 className="text-[19px] font-serif font-semibold text-[#e6ecf5] leading-snug break-words">
+          <h2 className="text-[19px] font-serif font-semibold text-[#E6E8EC] leading-snug break-words">
             {node.title}
           </h2>
         )}
 
-        <p className="mt-1.5 text-xs text-[#9aa6b8] truncate">
+        <p className="mt-1.5 text-xs text-[#949BA8] truncate">
           {subtitleParts.join(' · ')}
         </p>
+
+        {modalityTags.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {modalityTags.map((tag) => (
+              <span
+                key={tag}
+                className="px-2 py-0.5 rounded bg-[#22262E] border border-white/[0.08] text-[10.5px] font-medium text-[#949BA8]"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
       </header>
 
-      {/* Scrollable Reading Surface */}
-      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
-        {/* 2. Primary Passage & Notes */}
+      {/* Scrollable Reading Surface (iOS Momentum Safe) */}
+      <div className="ios-scroll flex-1 overflow-y-auto px-5 py-5 space-y-5 bg-[#111317]/60">
+        {/* 2. Primary Testimony */}
         <section className="space-y-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9aa6b8]">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#949BA8]">
             <BookOpen className="w-3.5 h-3.5 text-[#7e97b0]" />
-            <span>Primary Passage &amp; Notes</span>
+            <span>{CANONICAL_NIHILTHEISM_LEXICON.primaryTestimony}</span>
           </div>
 
-          <div className="rounded-lg bg-[#1b2029] border border-[rgba(180,192,208,0.14)] p-4 space-y-3">
+          <div className="rounded-xl bg-[#22262E] border border-white/[0.08] p-4 space-y-3">
             {!cleanedPassage.isRedundantEcho && cleanedPassage.text ? (
               renderReadingBlocks(cleanedPassage.text)
             ) : primaryQuoteText ? (
-              <blockquote className="pl-3.5 py-1.5 border-l-2 border-[#7e97b0] font-serif italic text-[14px] leading-relaxed text-[#e6ecf5]">
+              <blockquote className="pl-3.5 py-1.5 border-l-2 border-[#7e97b0] font-serif italic text-[14px] leading-relaxed text-[#E6E8EC]">
                 “{primaryQuoteText}”
               </blockquote>
             ) : (
-              <p className="text-xs italic text-[#8a97aa] leading-relaxed">
-                No passage or notes added yet — click Edit to record an excerpt or commentary.
+              <p className="text-xs italic text-[#949BA8] leading-relaxed">
+                No primary testimony recorded yet — select Edit to enter an excerpt or note.
               </p>
             )}
 
             {primaryQuoteText && !cleanedPassage.isRedundantEcho && cleanedPassage.text && (
-              <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#9aa6b8]">
+              <div className="pt-2.5 border-t border-white/[0.08] space-y-1.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#949BA8]">
                   <Quote className="w-3 h-3 text-[#b59a72]" />
-                  <span>Source Excerpt</span>
+                  <span>Attested Excerpt</span>
                 </div>
-                <blockquote className="pl-3 border-l-2 border-[#b59a72]/60 font-serif italic text-[13px] leading-relaxed text-[#dce4ee]">
+                <blockquote className="pl-3 border-l-2 border-[#b59a72]/60 font-serif italic text-[13px] leading-relaxed text-[#E6E8EC]">
                   “{primaryQuoteText}”
                 </blockquote>
               </div>
             )}
 
             {node.citations && node.citations.length > 1 && (
-              <div className="pt-2.5 border-t border-[rgba(180,192,208,0.12)] space-y-2">
-                <div className="text-[11px] font-medium text-[#9aa6b8]">
-                  Additional Excerpts ({node.citations.length - 1})
+              <div className="pt-2.5 border-t border-white/[0.08] space-y-2">
+                <div className="text-[11px] font-medium text-[#949BA8]">
+                  Additional Testimonies ({node.citations.length - 1})
                 </div>
                 {node.citations.slice(1, 5).map((cit, idx) => (
                   <div
                     key={cit.id || idx}
-                    className="p-2.5 rounded-md bg-[#161a22] border border-[rgba(180,192,208,0.12)] space-y-1"
+                    className="p-2.5 rounded-lg bg-[#181B20] border border-white/[0.08] space-y-1"
                   >
-                    <div className="text-[11px] font-medium text-[#cbd5e1]">
+                    <div className="text-[11px] font-medium text-[#E6E8EC]">
                       {cit.sourceTitle || 'Primary Source'}
                     </div>
                     {cit.quoteSnippet && (
-                      <p className="text-xs font-serif italic text-[#b5c0cf] leading-relaxed">
-                        “{cit.quoteSnippet}”
+                      <p className="text-xs font-serif italic text-[#949BA8] leading-relaxed">
+                        “{sanitizePhilosophicalProse(cit.quoteSnippet)}”
                       </p>
                     )}
                   </div>
@@ -608,10 +643,10 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
           </div>
         </section>
 
-        {/* 3. Warrants, Tensions & Defeaters (shown when present) */}
+        {/* 3. Apophatic Anchors & Active Tensions */}
         {(noteContext.warrant || noteContext.statusLabel || noteContext.tensions.length > 0) && (
           <section className="space-y-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#9aa6b8]">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#949BA8]">
               <Scale className="w-3.5 h-3.5 text-[#c89b54]" />
               <span>Warrants, Tensions &amp; Defeaters</span>
             </div>
@@ -699,51 +734,48 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
           )}
         </section>
 
-        {/* 5. Collapsed-by-Default Source & Technical Details Accordion */}
-        <section className="pt-1 border-t border-[rgba(180,192,208,0.12)]">
+        {/* 5. Collapsed-by-Default Corpus Coordinates Accordion */}
+        <section className="pt-2 border-t border-white/[0.08]">
           <button
             type="button"
             onClick={() => setTechnicalOpen((prev) => !prev)}
             aria-expanded={technicalOpen}
-            className="w-full flex items-center justify-between gap-2 py-2 px-1 text-left text-xs text-[#9aa6b8] hover:text-[#e6ecf5] transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between gap-2 py-2 px-1 text-left text-xs text-[#949BA8] hover:text-[#E6E8EC] transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-1.5 font-medium">
               <ChevronRight
-                className={`w-3.5 h-3.5 text-[#6b778a] transition-transform duration-150 ${
+                className={`w-3.5 h-3.5 text-[#949BA8] transition-transform duration-150 ${
                   technicalOpen ? 'rotate-90' : ''
                 }`}
               />
-              <span>Source &amp; Technical Details</span>
-            </span>
-            <span className="text-[11px] font-mono text-[#6b778a] truncate max-w-[160px]">
-              {technicalInlineSummary}
+              <span>{CANONICAL_NIHILTHEISM_LEXICON.corpusCoordinates}</span>
             </span>
           </button>
 
           {technicalOpen && (
-            <div className="mt-1.5 rounded-lg bg-[#161a22] border border-[rgba(180,192,208,0.14)] p-3 space-y-2.5 text-[11px] font-mono text-[#9aa6b8]">
+            <div className="mt-1.5 rounded-lg bg-[#181B20] border border-white/[0.08] p-3 space-y-2.5 text-[11px] font-mono text-[#949BA8]">
               {noteContext.sourceFile && (
                 <div className="flex items-start justify-between gap-3">
-                  <span className="text-[#6b778a] shrink-0">Source File</span>
-                  <span className="text-[#cbd5e1] text-right break-all">{noteContext.sourceFile}</span>
+                  <span className="shrink-0">Source File</span>
+                  <span className="text-[#E6E8EC] text-right break-all">{noteContext.sourceFile}</span>
                 </div>
               )}
               {noteContext.sourceLines && (
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[#6b778a]">Line Range</span>
-                  <span className="text-[#cbd5e1]">{noteContext.sourceLines}</span>
+                  <span>Line Range</span>
+                  <span className="text-[#E6E8EC]">{noteContext.sourceLines}</span>
                 </div>
               )}
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[#6b778a]">Attached Excerpts</span>
-                <span className="text-[#cbd5e1] tabular-nums">{noteContext.citationCount}</span>
+                <span>Attached Testimonies</span>
+                <span className="text-[#E6E8EC] tabular-nums">{noteContext.citationCount}</span>
               </div>
 
               {node.sourceSpans && node.sourceSpans.length > 0 && (
-                <div className="pt-2 border-t border-[rgba(180,192,208,0.1)] space-y-1">
-                  <div className="text-[#6b778a]">Verified Byte Spans</div>
+                <div className="pt-2 border-t border-white/[0.08] space-y-1">
+                  <div>Attested Byte Spans</div>
                   {node.sourceSpans.slice(0, 4).map((span, sIdx) => (
-                    <div key={span.spanId || sIdx} className="text-[10.5px] text-[#9aa6b8] truncate">
+                    <div key={span.spanId || sIdx} className="text-[10.5px] text-[#E6E8EC]/80 truncate">
                       {span.fileName || 'Registered Source'}
                       {span.charStart !== undefined && span.charEnd !== undefined
                         ? ` · ${span.charStart}–${span.charEnd}`
@@ -756,24 +788,24 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
               )}
 
               {noteContext.metadataRows.length > 0 && (
-                <div className="pt-2 border-t border-[rgba(180,192,208,0.1)] space-y-1 max-h-36 overflow-y-auto">
+                <div className="pt-2 border-t border-white/[0.08] space-y-1 max-h-36 overflow-y-auto">
                   {noteContext.metadataRows.slice(0, 14).map((row, idx) => (
                     <div key={idx} className="flex items-start justify-between gap-3">
-                      <span className="text-[#6b778a] shrink-0">{row.label}</span>
-                      <span className="text-[#cbd5e1] text-right break-words">{row.value}</span>
+                      <span className="shrink-0">{row.label}</span>
+                      <span className="text-[#E6E8EC] text-right break-words">{row.value}</span>
                     </div>
                   ))}
                 </div>
               )}
 
-              <div className="pt-2 border-t border-[rgba(180,192,208,0.1)] flex items-center justify-between gap-2">
-                <span className="text-[#6b778a] truncate" title={node.id}>
+              <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between gap-2">
+                <span className="truncate" title={node.id}>
                   ID: {node.id}
                 </span>
                 <button
                   type="button"
                   onClick={() => void handleCopyId()}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.2)] text-[10.5px] text-[#e6ecf5] transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[10.5px] text-[#E6E8EC] transition-colors cursor-pointer shrink-0"
                 >
                   {copiedId ? (
                     <>
@@ -793,33 +825,33 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
         </section>
       </div>
 
-      {/* 6. Brushed Gunmetal Steel Footer Actions (Zero Purple/Neon) */}
-      <footer className="px-4 py-3 border-t border-[rgba(180,192,208,0.14)] bg-[#161a22]/95 shrink-0">
+      {/* 6. Matte Gunmetal Footer Actions */}
+      <footer className="px-4 py-3 border-t border-white/[0.08] bg-[#181B20] shrink-0">
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => onCenterNode(node)}
-            className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.2)] hover:border-[rgba(184,198,216,0.44)] text-[11.5px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
-            title="Center the map camera on this note"
+            className="flex items-center justify-center gap-1.5 min-h-[38px] py-2 px-2 rounded-lg bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[11.5px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap"
+            title="Center the map camera on this node"
           >
-            <LocateFixed className="w-3.5 h-3.5 text-[#9aa6b8] shrink-0" />
-            <span>Locate on Graph</span>
+            <LocateFixed className="w-3.5 h-3.5 text-[#949BA8] shrink-0" />
+            <span>{CANONICAL_NIHILTHEISM_LEXICON.centerNode}</span>
           </button>
 
           <button
             type="button"
             onClick={() => onFilterConnected(node)}
-            className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-[#242b37] hover:bg-[#2c3442] border border-[rgba(180,192,208,0.2)] hover:border-[rgba(184,198,216,0.44)] text-[11.5px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+            className="flex items-center justify-center gap-1.5 min-h-[38px] py-2 px-2 rounded-lg bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.08] text-[11.5px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap"
             title="Filter the map to highlight direct neighbors"
           >
-            <Filter className="w-3.5 h-3.5 text-[#9aa6b8] shrink-0" />
+            <Filter className="w-3.5 h-3.5 text-[#949BA8] shrink-0" />
             <span>Show Neighbors</span>
           </button>
 
           <button
             type="button"
             onClick={handleIsolateClick}
-            className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-[#2c3442] hover:bg-[#353f50] border border-[rgba(184,198,216,0.38)] text-[11.5px] font-medium text-[#e6ecf5] transition-colors cursor-pointer whitespace-nowrap"
+            className="flex items-center justify-center gap-1.5 min-h-[38px] py-2 px-2 rounded-lg bg-[#22262E] hover:bg-[#2A2F3A] border border-white/[0.16] text-[11.5px] font-medium text-[#E6E8EC] transition-colors cursor-pointer whitespace-nowrap"
             title={
               isClusterHub && onToggleClusterExpansion && !onIsolateBranch
                 ? isClusterExpanded
@@ -828,7 +860,7 @@ export const NodeInspectorDrawer: React.FC<NodeInspectorDrawerProps> = ({
                 : 'Isolate this branch on the map'
             }
           >
-            <GitBranch className="w-3.5 h-3.5 text-[#cbd5e1] shrink-0" />
+            <GitBranch className="w-3.5 h-3.5 text-[#E6E8EC] shrink-0" />
             <span>
               {isClusterHub && onToggleClusterExpansion && !onIsolateBranch
                 ? isClusterExpanded
